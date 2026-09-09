@@ -1,3 +1,4 @@
+import { Brand } from './Brand';
 import { useEffect, useState } from 'react';
 import { message, request, type Session } from './api';
 import { EntryForm, Loading } from './components';
@@ -32,9 +33,7 @@ export function JoinCompany({
   }, [token]);
   return (
     <main className="join-shell">
-      <div className="brand">
-        <span className="brand-mark">Z</span>ZamPayroll
-      </div>
+      <Brand />
       <section className="join-panel">
         <p className="eyebrow">YOUR TEAM IS EXPECTING YOU</p>
         <h1>Join your company.</h1>
