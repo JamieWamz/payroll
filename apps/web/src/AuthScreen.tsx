@@ -99,10 +99,12 @@ export function AuthScreen({
     <main className="access-shell">
       <section className="access-panel">
         <div className="access-topline">
-          <Brand />
           <ThemeToggle theme={theme} toggle={toggleTheme} />
         </div>
         <div className="access-content">
+          <div className="access-logo">
+            <Brand />
+          </div>
           <PhotoSlideshow
             name="access"
             className="access-band"
