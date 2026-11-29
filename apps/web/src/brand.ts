@@ -17,7 +17,14 @@ export interface BrandConfig {
   makerShortName: string;
   attribution: string;
   tagline: string;
-  logo: { src: string | null; alt: string };
+  /** Full logo and mark, each with a reversed version for dark mode. */
+  logo: {
+    src: string | null;
+    srcReversed?: string;
+    mark?: string;
+    markReversed?: string;
+    alt: string;
+  };
   accent: { light: string; dark: string };
   documentAttribution: boolean;
   imagery: {

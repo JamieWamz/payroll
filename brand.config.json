@@ -4,7 +4,13 @@
   "makerShortName": "Telos",
   "attribution": "ZamPayroll, by Telos Technologies",
   "tagline": "Payroll for Zambian employers",
-  "logo": { "src": null, "alt": "ZamPayroll" },
+  "logo": {
+    "src": "/brand/zampayroll-logo.svg",
+    "srcReversed": "/brand/zampayroll-logo-reversed.svg",
+    "mark": "/brand/zampayroll-mark.svg",
+    "markReversed": "/brand/zampayroll-mark-reversed.svg",
+    "alt": "ZamPayroll"
+  },
   "accent": { "light": "#0E2B25", "dark": "#6FD3A3" },
   "documentAttribution": false,
   "imagery": {
