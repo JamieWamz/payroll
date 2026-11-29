@@ -1,0 +1,23 @@
+/* Telos Technologies / ZamPayroll brand tokens */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+
+:root {
+  /* Core palette */
+  --brand-ink: #0E2B25;        /* Forest Ink: primary text, dark surfaces */
+  --brand-copper: #C8692F;     /* Copper: the shared arrow bar, accents, never body text */
+  --brand-malachite: #1E7B55;  /* Malachite: ZamPayroll primary, success, positive amounts */
+  --brand-mint: #6FD3A3;       /* Mint: Malachite's stand-in on dark backgrounds */
+  --brand-paper: #F6F3EE;      /* Paper: warm page background */
+  --brand-sage: #3D5A52;       /* Secondary text on light */
+  --brand-sage-light: #B9C8C2; /* Secondary text on dark */
+  --brand-line: #DDD6CB;       /* Borders, dividers */
+
+  /* Type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif; /* headings, figures */
+  --font-body: 'Inter', system-ui, sans-serif;            /* UI and body */
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}
