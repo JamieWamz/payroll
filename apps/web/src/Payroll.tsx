@@ -1,35 +1,73 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { download, request } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
-import { useRemote } from './useRemote';
-import type { CompanyProps, Configuration, Page } from './Workspace';
+import { ExplainNetPay } from './ExplainNetPay';
 import {
   currency,
   date,
   type Employee,
+  type Money,
   type Run,
   type RunDetail,
 } from './payroll-types';
+import { longDate, monthName, type Period } from './readiness';
+import { StatusIcon, type StatusKind } from './ui/StatusIcon';
+import './ui/payroll.css';
+import { useRemote } from './useRemote';
+import type { CompanyProps, Configuration, Page } from './Workspace';
+
+type Navigate = ((page: Page) => void) | undefined;
+
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+function runStatus(run: Run): { label: string; kind: StatusKind } {
+  if (run.cancelledAt) return { label: 'Cancelled', kind: 'info' };
+  switch (run.status) {
+    case 'draft':
+      return { label: 'Draft', kind: 'info' };
+    case 'calculated':
+      return { label: 'Ready for review', kind: 'warning' };
+    case 'approved':
+      return { label: 'Approved, not final', kind: 'warning' };
+    default:
+      return { label: 'Finalized', kind: 'success' };
+  }
+}
+
+function RunStatus({ run }: { run: Run }) {
+  const status = runStatus(run);
+  return (
+    <span className={`status-badge status-badge--${status.kind}`}>
+      <StatusIcon kind={status.kind} />
+      {status.label}
+    </span>
+  );
+}
 
 export function Payroll({
   base,
   csrf,
   navigate,
-}: CompanyProps & { navigate?: ((page: Page) => void) | undefined }) {
+  permissions,
+}: CompanyProps & { navigate?: Navigate }) {
+  const can = (permission: string) =>
+    !permissions || permissions.includes(permission);
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState('');
-  const [create, setCreate] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const { data, error } = useRemote<{ items: Run[] }>(
     `${base}/payroll-runs?limit=100`,
     revision,
   );
   if (selected)
     return (
-      <PayrollReview
+      <PayrollRun
         key={selected}
         base={base}
         csrf={csrf}
         runId={selected}
+        runs={data?.items ?? []}
+        can={can}
         navigate={navigate}
         back={() => {
           setSelected('');
@@ -37,276 +75,453 @@ export function Payroll({
         }}
       />
     );
+  if (preparing && data)
+    return (
+      <PreparePayroll
+        base={base}
+        csrf={csrf}
+        runs={data.items}
+        navigate={navigate}
+        cancel={() => setPreparing(false)}
+        done={(id) => {
+          setPreparing(false);
+          setSelected(id);
+        }}
+      />
+    );
   return (
-    <>
-      <div className="page-intro">
+    <div className="payroll">
+      <div className="payroll-intro">
         <p>
-          Prepare monthly pay, review each deduction and finalize a permanent
-          payroll record.
+          Pay one month at a time: create a draft, calculate, review and
+          approve, then finalize.
         </p>
-        <button onClick={() => setCreate(!create)}>
-          {create ? 'Close preparation' : 'Prepare payroll'}
-        </button>
-      </div>
-      {create && <PreparePayroll base={base} csrf={csrf} done={setSelected} />}
-      <section className="card">
-        <div className="section-heading">
-          <h2>Payroll runs</h2>
-          <span className="muted">Latest 100 periods · ZMW</span>
-        </div>
-        {data ? (
-          <DataTable
-            columns={[
-              'Payroll period',
-              'Pay date',
-              'Status',
-              'Last action',
-              '',
-            ]}
-            rows={data.items.map((r) => [
-              <strong>{r.code}</strong>,
-              date(r.paymentDate),
-              <span className={`badge ${r.status}`}>
-                {r.cancelledAt
-                  ? 'Cancelled'
-                  : r.status === 'calculated'
-                    ? 'Ready for approval'
-                    : r.status === 'approved'
-                      ? 'Approved'
-                      : r.status}
-              </span>,
-              date(
-                r.finalizedAt ?? r.approvedAt ?? r.calculatedAt ?? r.createdAt,
-              ),
-              <button className="text-button" onClick={() => setSelected(r.id)}>
-                {r.status === 'finalized' ? 'View payroll' : 'Review payroll'} →
-              </button>,
-            ])}
-            empty="Your first payroll starts here. Set up employees, monthly salaries and verified statutory rules, then choose Prepare payroll."
-          />
-        ) : (
-          <Loading error={error} />
+        {can('payroll.calculate') && (
+          <button type="button" onClick={() => setPreparing(true)}>
+            Run payroll
+          </button>
         )}
-      </section>
-    </>
+      </div>
+      {data ? (
+        <DataTable
+          caption="Payroll runs"
+          columns={['Month', 'Pay date', 'Status', '']}
+          rows={data.items.map((r) => [
+            <strong>{monthName(r.startsOn)}</strong>,
+            date(r.paymentDate),
+            <RunStatus run={r} />,
+            <button
+              type="button"
+              className="text-button"
+              aria-label={`Open ${monthName(r.startsOn)} payroll`}
+              onClick={() => setSelected(r.id)}
+            >
+              Open
+            </button>,
+          ])}
+          empty="No payrolls yet. Choose Run payroll to start your first month."
+        />
+      ) : (
+        <Loading error={error} />
+      )}
+    </div>
   );
 }
+
+const steps = [
+  'Create draft',
+  'Calculate',
+  'Review and approve',
+  'Finalize',
+  'Payslips and filing',
+];
+
+function Stepper({ current }: { current: number }) {
+  return (
+    <ol className="run-steps" aria-label="Payroll steps">
+      {steps.map((label, index) => (
+        <li
+          key={label}
+          className={index < current ? 'done' : ''}
+          aria-current={index === current ? 'step' : undefined}
+        >
+          <span className="run-step-marker" aria-hidden="true">
+            {index < current ? <StatusIcon kind="success" /> : index + 1}
+          </span>
+          <span className="run-step-label">
+            {label}
+            {index < current && <span className="visually-hidden">, done</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function PreparePayroll({
   base,
   csrf,
+  runs,
+  navigate,
+  cancel,
   done,
-}: CompanyProps & { done: (id: string) => void }) {
-  const periods = useRemote<{ items: (Run & { kind: string })[] }>(
-    `${base}/payroll-periods?limit=100`,
+}: CompanyProps & {
+  runs: Run[];
+  navigate: Navigate;
+  cancel: () => void;
+  done: (id: string) => void;
+}) {
+  const formId = useId();
+  const periods = useRemote<{ items: Period[] }>(
+    `${base}/payroll-periods?kind=regular&limit=100`,
   );
   const configurations = useRemote<{ items: Configuration[] }>(
     `${base}/statutory-configurations?status=verified&limit=100`,
   );
-  const [selected, setSelected] = useState<string[]>([]);
   const [employeePage, setEmployeePage] = useState(0);
-  const people = useRemote<{ items: Employee[] }>(
+  const staff = useRemote<{ items: Employee[] }>(
     `${base}/employees?status=active&limit=100&offset=${employeePage * 100}`,
   );
+  const taken = useMemo(
+    () =>
+      new Set(
+        runs
+          .filter((r) => !r.cancelledAt)
+          .map((r) => `${r.startsOn}:${r.endsOn}`),
+      ),
+    [runs],
+  );
+  const open = useMemo(
+    () =>
+      (periods.data?.items ?? [])
+        .filter(
+          (p) =>
+            p.kind === 'regular' && !taken.has(`${p.startsOn}:${p.endsOn}`),
+        )
+        .sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
+    [periods.data, taken],
+  );
+  const [periodId, setPeriodId] = useState('');
+  const period = open.find((p) => p.id === periodId) ?? open[0];
+  const covering = (configurations.data?.items ?? []).filter(
+    (c) =>
+      period &&
+      c.effectiveFrom <= period.startsOn &&
+      (!c.effectiveTo || c.effectiveTo >= period.endsOn),
+  );
+  const [configurationId, setConfigurationId] = useState('');
+  const configuration =
+    covering.find((c) => c.id === configurationId) ?? covering[0];
+  // Everyone active is included by default (derived, not stored) until the
+  // person changes the selection.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const chosen = picked ?? new Set((staff.data?.items ?? []).map((e) => e.id));
+  const setChosen = (update: (current: Set<string>) => Set<string>) =>
+    setPicked(update(chosen));
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+
+  const loadError = periods.error || configurations.error || staff.error;
+  const loading = !periods.data || !configurations.data || !staff.data;
+
   return (
-    <EntryForm
-      title="1. Choose period and employees"
-      submit={`Create draft · ${selected.length} employees`}
-      fields={[
-        {
-          name: 'payrollPeriodId',
-          label: 'Payroll period',
-          options: (periods.data?.items ?? [])
-            .filter((p) => p.kind === 'regular')
-            .map((p) => ({
-              value: p.id,
-              label: `${p.code} · ${p.startsOn} to ${p.endsOn}`,
-            })),
-        },
-        {
-          name: 'statutoryConfigurationId',
-          label: 'Verified statutory rules',
-          options: (configurations.data?.items ?? []).map((c) => ({
-            value: c.id,
-            label: `${c.version} · from ${c.effectiveFrom}`,
-          })),
-        },
-      ]}
-      action={async (values) => {
-        if (!selected.length) throw new Error('Select at least one employee.');
-        const run = await request<{ id: string }>(`${base}/payroll-runs`, {
-          csrf,
-          body: { ...values, employeeIds: selected },
-        });
-        done(run.id);
-        return 'Draft created.';
-      }}
-    >
-      <div className="full-width">
-        <p className="muted">
-          The period must be a full calendar month. Set up missing periods under
-          Payroll periods and verify rules under Statutory rules.
-        </p>
-        {periods.error && <Loading error={periods.error} />}{' '}
-        {configurations.error && <Loading error={configurations.error} />}{' '}
-        {configurations.data && !configurations.data.items.length && (
-          <p className="notice">
-            No verified rules available. Add sourced rules and record reviewer
-            verification before creating a payroll run.
-          </p>
-        )}
-        <div className="section-heading">
-          <h3>Employees included</h3>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() =>
-              setSelected((current) => [
-                ...new Set([
-                  ...current,
-                  ...(people.data?.items ?? []).map((e) => e.id),
-                ]),
-              ])
-            }
-          >
-            Select this page
-          </button>
+    <section className="run" aria-labelledby={`${formId}-title`}>
+      <button type="button" className="text-button run-back" onClick={cancel}>
+        Back to payroll runs
+      </button>
+      <h2 id={`${formId}-title`} className="run-title">
+        {period ? `${monthName(period.startsOn)} payroll` : 'Run payroll'}
+      </h2>
+      <Stepper current={0} />
+      {loading ? (
+        <Loading error={loadError} />
+      ) : !open.length ? (
+        <div className="notice">
+          Every saved month already has a payroll.{' '}
+          {navigate && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => navigate('Payroll periods')}
+            >
+              Add the next pay month
+            </button>
+          )}
         </div>
-        {people.data ? (
-          <>
-            <div className="selection-list">
-              {people.data.items.map((e) => (
-                <label className="selection-row" key={e.id}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(e.id)}
-                    onChange={(event) =>
-                      setSelected((current) =>
-                        event.target.checked
-                          ? [...current, e.id]
-                          : current.filter((id) => id !== e.id),
-                      )
-                    }
-                  />
-                  <span>
-                    <strong>
-                      {e.givenName} {e.familyName}
-                    </strong>
-                    <small>{e.employeeNumber}</small>
-                  </span>
-                </label>
+      ) : (
+        <form
+          className="run-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy || !period || !configuration) return;
+            if (!chosen.size) {
+              setFailure('Choose at least one person to pay.');
+              return;
+            }
+            setBusy(true);
+            setFailure('');
+            void request<{ id: string }>(`${base}/payroll-runs`, {
+              csrf,
+              body: {
+                payrollPeriodId: period.id,
+                statutoryConfigurationId: configuration.id,
+                employeeIds: [...chosen],
+              },
+            })
+              .then((run) => done(run.id))
+              .catch((e: unknown) =>
+                setFailure(e instanceof Error ? e.message : String(e)),
+              )
+              .finally(() => setBusy(false));
+          }}
+        >
+          <div className="form-field">
+            <label htmlFor={`${formId}-month`}>Month</label>
+            <select
+              id={`${formId}-month`}
+              value={period?.id ?? ''}
+              onChange={(e) => {
+                setPeriodId(e.target.value);
+                setConfigurationId('');
+              }}
+            >
+              {open.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {monthName(p.startsOn)}, paid {longDate(p.paymentDate)}
+                </option>
               ))}
-            </div>
-            <div className="pagination">
-              <button
-                type="button"
-                className="secondary"
-                disabled={!employeePage}
-                onClick={() => setEmployeePage((v) => v - 1)}
-              >
-                Previous employees
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={people.data.items.length < 100}
-                onClick={() => setEmployeePage((v) => v + 1)}
-              >
-                More employees
-              </button>
-              <span>{selected.length} selected across pages</span>
-            </div>
-          </>
-        ) : (
-          <Loading error={people.error} />
-        )}
-      </div>
-    </EntryForm>
+            </select>
+            <small>
+              Payroll covers the whole month. Part months are not supported yet.
+            </small>
+          </div>
+
+          <div className="form-field">
+            {covering.length > 1 ? (
+              <>
+                <label htmlFor={`${formId}-rules`}>Statutory rules</label>
+                <select
+                  id={`${formId}-rules`}
+                  value={configuration?.id ?? ''}
+                  onChange={(e) => setConfigurationId(e.target.value)}
+                >
+                  {covering.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.version}, from {longDate(c.effectiveFrom)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : configuration ? (
+              <p className="run-rules">
+                <StatusIcon kind="success" />
+                <span>
+                  Using verified rules {configuration.version}, from{' '}
+                  {longDate(configuration.effectiveFrom)}.
+                </span>
+              </p>
+            ) : (
+              <div className="notice error">
+                No verified statutory rules cover this month.{' '}
+                {navigate && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => navigate('Statutory rules')}
+                  >
+                    Review statutory rules
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <fieldset className="run-people">
+            <legend>
+              People to pay: {chosen.size} of {staff.data!.items.length} active
+            </legend>
+            <details>
+              <summary>Choose who to include</summary>
+              <div className="run-people-actions">
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    setChosen(
+                      (current) =>
+                        new Set([
+                          ...current,
+                          ...staff.data!.items.map((e) => e.id),
+                        ]),
+                    )
+                  }
+                >
+                  Include everyone shown
+                </button>
+              </div>
+              <div className="selection-list">
+                {staff.data!.items.map((e) => (
+                  <label className="selection-row" key={e.id}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(e.id)}
+                      onChange={(event) =>
+                        setChosen((current) => {
+                          const next = new Set(current);
+                          if (event.target.checked) next.add(e.id);
+                          else next.delete(e.id);
+                          return next;
+                        })
+                      }
+                    />
+                    <span>
+                      <strong>
+                        {e.givenName} {e.familyName}
+                      </strong>
+                      <small>{e.employeeNumber}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {(employeePage > 0 || staff.data!.items.length === 100) && (
+                <div className="pagination">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!employeePage}
+                    onClick={() => setEmployeePage((v) => v - 1)}
+                  >
+                    Previous 100
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={staff.data!.items.length < 100}
+                    onClick={() => setEmployeePage((v) => v + 1)}
+                  >
+                    Next 100
+                  </button>
+                </div>
+              )}
+            </details>
+          </fieldset>
+
+          {failure && (
+            <p className="notice error" role="alert">
+              {failure}
+            </p>
+          )}
+          <div className="run-actions">
+            <button type="submit" disabled={busy || !configuration}>
+              {busy ? 'Creating draft…' : 'Create draft'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
-function PayrollReview({
+
+/** Net-pay change from the previous finalized month, from two API responses. */
+function netChange(current: Money | undefined, previous: Money | undefined) {
+  if (!current || !previous) return undefined;
+  const minor = (m: Money) => {
+    const [whole = '0', fraction = ''] = m.amount.replace(/^-/, '').split('.');
+    const value =
+      BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+    return m.amount.startsWith('-') ? -value : value;
+  };
+  const diff = minor(current) - minor(previous);
+  if (diff === 0n) return 'No change';
+  const absolute = diff < 0n ? -diff : diff;
+  const text = currency({
+    amount: `${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`,
+    currency: 'ZMW',
+    scale: 2,
+  });
+  return `${diff > 0n ? '+' : '−'} ${text}`;
+}
+
+function PayrollRun({
   base,
   csrf,
   runId,
+  runs,
+  can,
   back,
   navigate,
 }: CompanyProps & {
   runId: string;
+  runs: Run[];
+  can: (permission: string) => boolean;
   back: () => void;
-  navigate?: ((page: Page) => void) | undefined;
+  navigate: Navigate;
 }) {
   const [revision, setRevision] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
-  const [employee, setEmployee] = useState('');
+  const [explaining, setExplaining] = useState('');
   const path = `${base}/payroll-runs/${runId}`;
   const { data, error } = useRemote<RunDetail>(path, revision);
+  const previousRun = data
+    ? runs
+        .filter(
+          (r) =>
+            r.status === 'finalized' &&
+            !r.cancelledAt &&
+            r.startsOn < data.startsOn,
+        )
+        .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0]
+    : undefined;
+  const previous = useRemote<RunDetail>(
+    previousRun ? `${base}/payroll-runs/${previousRun.id}` : '',
+  );
   if (!data) return <Loading error={error} />;
   const finalized = data.status === 'finalized';
   const cancelled = !!data.cancelledAt;
   const calculated = data.status === 'calculated' && !cancelled;
   const approved = data.status === 'approved' && !cancelled;
-  const detail = data.employees.find((e) => e.id === employee);
+  const draft = data.status === 'draft' && !cancelled;
+  const current = cancelled
+    ? -1
+    : draft
+      ? 1
+      : calculated
+        ? 2
+        : approved
+          ? 3
+          : 5;
+  const month = monthName(data.startsOn);
+  const explained = data.employees.find((e) => e.id === explaining);
+  const previousNet = new Map(
+    (previous.data?.employees ?? []).map((e) => [e.id, e.outcome?.netPay]),
+  );
+  const showChange = !!previous.data && data.status !== 'draft';
+  const total = (key: string) => currency(data.totals[key]);
+
   return (
-    <>
-      <button className="text-button" onClick={back}>
-        ← Payroll runs
+    <section className="run" aria-labelledby="run-title">
+      <button type="button" className="text-button run-back" onClick={back}>
+        Back to payroll runs
       </button>
-      <div className="page-intro">
-        <div>
-          <h2>{data.code}</h2>
-          <p>
-            {date(data.startsOn)} – {date(data.endsOn)} · Pay date{' '}
-            {date(data.paymentDate)}
-          </p>
-        </div>
-        <span className={`badge ${data.status}`}>
-          {cancelled
-            ? 'Cancelled'
-            : finalized
-              ? 'Finalized'
-              : approved
-                ? 'Approved'
-                : calculated
-                  ? 'Ready for approval'
-                  : 'Draft'}
-        </span>
+      <div className="run-heading">
+        <h2 id="run-title" className="run-title">
+          {month} payroll
+        </h2>
+        <RunStatus run={data} />
       </div>
-      <ol className="workflow-steps">
-        <li className="done">1. Prepare</li>
-        <li className={calculated || approved || finalized ? 'done' : ''}>
-          2. Calculate & review
-        </li>
-        <li className={approved || finalized ? 'done' : ''}>3. Approve</li>
-        <li className={finalized ? 'done' : ''}>4. Finalize</li>
-        <li>5. Documents & filing</li>
-      </ol>
-      {data.status !== 'draft' && (
-        <div className="metrics">
-          {[
-            ['Net payroll', 'netPay'],
-            ['Gross earnings', 'grossPay'],
-            ['PAYE liability', 'paye'],
-            ['Total employer cost', 'employerCost'],
-          ].map(([label, key]) => (
-            <div key={key}>
-              <span>{label}</span>
-              <strong>{currency(data.totals[key!])}</strong>
-            </div>
-          ))}
-        </div>
-      )}
-      <section className="card">
-        <div className="section-heading">
-          <div>
-            <h2>
-              {data.employees.length}{' '}
-              {data.employees.length === 1 ? 'employee' : 'employees'} included
-            </h2>
-            <p className="muted">
-              Rules: {data.configurationVersion}. Amounts are calculated by the
-              payroll engine.
-            </p>
-          </div>
-          {!finalized && !approved && !cancelled && (
+      <p className="run-meta">
+        Paid on {longDate(data.paymentDate)} to {people(data.employees.length)}.
+      </p>
+      {!cancelled && <Stepper current={current} />}
+
+      {/* One next step per state */}
+      {draft && (
+        <div className="run-next">
+          <p>
+            Calculate to work out pay, PAYE, NAPSA and NHIMA for each person. If
+            someone can't be calculated, you'll see why here.
+          </p>
+          {can('payroll.calculate') ? (
             <ActionButton
               className="primary"
               action={async () => {
@@ -318,174 +533,187 @@ function PayrollReview({
                 setRevision((v) => v + 1);
               }}
             >
-              {calculated ? 'Recalculate payroll' : 'Calculate payroll'}
+              Calculate draft
             </ActionButton>
+          ) : (
+            <p className="run-waiting">
+              <StatusIcon kind="info" />A payroll operator will calculate it.
+            </p>
           )}
         </div>
+      )}
+
+      {data.status !== 'draft' && (
+        <dl className="run-totals">
+          <div className="run-total-net">
+            <dt>Net pay</dt>
+            <dd>{total('netPay')}</dd>
+          </div>
+          <div>
+            <dt>Gross pay</dt>
+            <dd>{total('grossPay')}</dd>
+          </div>
+          <div>
+            <dt>PAYE</dt>
+            <dd>{total('paye')}</dd>
+          </div>
+          <div>
+            <dt>NAPSA, employees</dt>
+            <dd>{total('napsa')}</dd>
+          </div>
+          <div>
+            <dt>NHIMA, employees</dt>
+            <dd>{total('nhima')}</dd>
+          </div>
+          <div>
+            <dt>Other deductions</dt>
+            <dd>{total('otherDeductions')}</dd>
+          </div>
+          <div>
+            <dt>Cost to the business</dt>
+            <dd>{total('employerCost')}</dd>
+          </div>
+        </dl>
+      )}
+
+      <section className="run-people-list" aria-labelledby="run-people-title">
+        <h3 id="run-people-title">People</h3>
         <DataTable
+          caption={`People in ${month} payroll`}
+          // Phones: person, net pay, change and Explain; the rest is in Explain.
+          phoneColumns={showChange ? [0, 6, 7, 8] : [0, 6, 7]}
           columns={[
-            'Employee',
-            'Gross',
+            'Person',
+            'Gross pay',
             'PAYE',
             'NAPSA',
             'NHIMA',
             'Other',
             'Net pay',
+            ...(showChange ? ['Change from last month'] : []),
             '',
           ]}
-          rows={data.employees.map((e) => [
-            <div>
-              <strong>{e.identity?.name ?? e.id}</strong>
-              <small>{e.identity?.employeeNumber}</small>
-            </div>,
-            currency(e.outcome?.grossPay),
-            currency(e.outcome?.paye),
-            currency(e.outcome?.napsa),
-            currency(e.outcome?.nhima),
-            currency(e.outcome?.otherDeductions),
-            <strong>{currency(e.outcome?.netPay)}</strong>,
-            <button
-              className="text-button"
-              disabled={!e.outcome}
-              onClick={() => setEmployee(employee === e.id ? '' : e.id)}
-            >
-              Breakdown
-            </button>,
-          ])}
+          rows={data.employees.map((e) => {
+            const name = e.identity?.name ?? 'Employee';
+            return [
+              <span className="run-person">
+                <strong>{name}</strong>
+                <small>{e.identity?.employeeNumber}</small>
+              </span>,
+              currency(e.outcome?.grossPay),
+              currency(e.outcome?.paye),
+              currency(e.outcome?.napsa),
+              currency(e.outcome?.nhima),
+              currency(e.outcome?.otherDeductions),
+              <strong>{currency(e.outcome?.netPay)}</strong>,
+              ...(showChange
+                ? [
+                    netChange(e.outcome?.netPay, previousNet.get(e.id)) ??
+                      'New this month',
+                  ]
+                : []),
+              <button
+                type="button"
+                className="text-button"
+                disabled={!e.outcome}
+                aria-label={`Explain net pay for ${name}`}
+                onClick={() => setExplaining(e.id)}
+              >
+                Explain
+              </button>,
+            ];
+          })}
         />
-        {detail?.outcome && (
-          <div className="breakdown">
-            <div className="section-heading">
-              <h3>{detail.identity?.name} · Calculation detail</h3>
-              <button className="text-button" onClick={() => setEmployee('')}>
-                Close breakdown
-              </button>
-            </div>
-            <DataTable
-              columns={['Component', 'Treatment', 'Amount']}
-              rows={detail.outcome.breakdown.map((line) => [
-                line.code,
-                line.kind.replaceAll('_', ' '),
-                currency(line.amount),
-              ])}
-            />
-          </div>
-        )}
       </section>
-      {data.status === 'draft' && !cancelled && (
-        <p className="notice">
-          Calculate payroll to check salary coverage, component treatments and
-          cumulative tax history. Resolve any employee issues in People, then
-          calculate again.
-        </p>
-      )}
+
       {calculated && (
-        <section className="review-panel">
-          <div>
-            <h2>Approve this payroll for finalization</h2>
-            <p>
-              Review earnings, deductions, opening tax balances and employee
-              identifiers. Approval freezes this reviewed calculation; only an
-              approved payroll can be finalized.
-            </p>
-            <label className="review-confirmation">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I have reviewed this payroll and its statutory deductions.
-            </label>
-          </div>
-          <ActionButton
-            disabled={!confirmed}
-            className="primary"
-            action={async () => {
-              await request(`${path}/approve`, {
-                csrf,
-                body: { expectedVersion: data.version, confirmed: true },
-              });
-              setRevision((v) => v + 1);
-            }}
-          >
-            Approve payroll
-          </ActionButton>
-        </section>
-      )}
-      {approved && (
-        <section className="review-panel">
-          <div>
-            <h2>Finalize approved payroll</h2>
-            <p>
-              This locks the approved amounts and enables payslips and reports.
-            </p>
-            <label className="review-confirmation">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              I confirm this approved payroll is ready to finalize.
-            </label>
-          </div>
-          <ActionButton
-            disabled={!confirmed}
-            className="primary"
-            action={async () => {
-              await request(`${path}/finalize`, {
-                csrf,
-                body: { expectedVersion: data.version, confirmed: true },
-              });
-              setRevision((v) => v + 1);
-            }}
-          >
-            Finalize payroll
-          </ActionButton>
-        </section>
-      )}
-      {cancelled && (
-        <p className="notice">
-          Cancelled payroll: {data.cancellationReason}. Its evidence is
-          retained. Prepare a replacement run for the same period.
-        </p>
-      )}
-      {!finalized && !cancelled && (
-        <details className="advanced-section">
-          <summary>Cancel and prepare a replacement</summary>
-          <EntryForm
-            title="Cancel this payroll"
-            submit="Cancel payroll run"
-            fields={[
-              {
-                name: 'reason',
-                label: 'Reason for cancellation',
-                maxLength: 500,
-              },
-            ]}
-            action={async (values) => {
-              await request(`${path}/cancel`, {
-                csrf,
-                body: { reason: values.reason, expectedVersion: data.version },
-              });
-              setRevision((v) => v + 1);
-              return 'Payroll cancelled.';
-            }}
-          >
-            <p className="muted">
-              Use this to change employee selection or statutory configuration.
-              Existing calculation evidence is retained; you can create a new
-              run for this period.
-            </p>
-          </EntryForm>
-        </details>
-      )}
-      {finalized && (
-        <>
-          <p className="notice success">
-            Payroll finalized {date(data.finalizedAt!)}. Payment and statutory
-            submission are separate steps.
+        <div className="run-next">
+          <h3>Review and approve</h3>
+          <p>
+            Check each person's pay and deductions, including tax paid earlier
+            this year. Approval freezes this calculation so it can be finalized.
           </p>
-          <div className="button-row">
+          {can('payroll.finalize') ? (
+            <>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                />
+                I have reviewed this payroll and its statutory deductions.
+              </label>
+              <ActionButton
+                disabled={!confirmed}
+                className="primary"
+                action={async () => {
+                  await request(`${path}/approve`, {
+                    csrf,
+                    body: { expectedVersion: data.version, confirmed: true },
+                  });
+                  setConfirmed(false);
+                  setRevision((v) => v + 1);
+                }}
+              >
+                Approve payroll
+              </ActionButton>
+            </>
+          ) : (
+            <p className="run-waiting">
+              <StatusIcon kind="info" />A payroll reviewer will approve it.
+            </p>
+          )}
+        </div>
+      )}
+
+      {approved && (
+        <div className="run-next run-next--final">
+          <h3>Finalize {month} payroll</h3>
+          <p>
+            Finalizing locks these amounts permanently and makes payslips and
+            reports available. Finalized payroll can't be edited; a correction
+            would need a separate correction payroll, which isn't available yet.
+          </p>
+          {can('payroll.finalize') ? (
+            <>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                />
+                I confirm this approved payroll is ready to finalize.
+              </label>
+              <ActionButton
+                disabled={!confirmed}
+                className="primary"
+                action={async () => {
+                  await request(`${path}/finalize`, {
+                    csrf,
+                    body: { expectedVersion: data.version, confirmed: true },
+                  });
+                  setRevision((v) => v + 1);
+                }}
+              >
+                Finalize payroll
+              </ActionButton>
+            </>
+          ) : (
+            <p className="run-waiting">
+              <StatusIcon kind="info" />A payroll reviewer will finalize it.
+            </p>
+          )}
+        </div>
+      )}
+
+      {finalized && (
+        <div className="run-next">
+          <p className="notice success">
+            Payroll finalized on {date(data.finalizedAt!)}. Paying people and
+            filing returns are separate steps.
+          </p>
+          <h3>Payslips and records</h3>
+          <div className="run-documents">
             <ActionButton
               action={() =>
                 download(`${path}/documents/payslips`, 'payslips.pdf')
@@ -511,37 +739,96 @@ function PayrollReview({
               Payment instructions
             </ActionButton>
           </div>
-          <p className="muted">
-            Open Reports for statutory schedules, and ZRA returns to record
-            external filing references.
-          </p>
           {navigate && (
-            <div className="button-row" style={{ marginTop: '0.75rem' }}>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => navigate('Bank batches')}
-              >
-                Bank Batches & Payments →
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => navigate('ZRA returns')}
-              >
-                ZRA Tax Returns →
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => navigate('Reports')}
-              >
-                Statutory Reports →
-              </button>
-            </div>
+            <>
+              <h3>Next</h3>
+              <div className="run-documents">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => navigate('ZRA returns')}
+                >
+                  Record filings
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => navigate('Bank batches')}
+                >
+                  Bank files and reconciliation
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => navigate('Reports')}
+                >
+                  Statutory schedules
+                </button>
+              </div>
+            </>
           )}
-        </>
+        </div>
       )}
-    </>
+
+      {cancelled && (
+        <p className="notice">
+          This payroll was cancelled: {data.cancellationReason}. Its records are
+          kept. You can run this month again.
+        </p>
+      )}
+
+      {!finalized && !cancelled && (
+        <details className="run-more">
+          <summary>More actions</summary>
+          {calculated && can('payroll.calculate') && (
+            <ActionButton
+              action={async () => {
+                await request(`${path}/calculate`, {
+                  csrf,
+                  body: { expectedVersion: data.version },
+                });
+                setConfirmed(false);
+                setRevision((v) => v + 1);
+              }}
+            >
+              Recalculate
+            </ActionButton>
+          )}
+          <EntryForm
+            title="Cancel this payroll"
+            submit="Cancel payroll"
+            fields={[
+              {
+                name: 'reason',
+                label: 'Reason for cancelling',
+                maxLength: 500,
+              },
+            ]}
+            action={async (values) => {
+              await request(`${path}/cancel`, {
+                csrf,
+                body: { reason: values.reason, expectedVersion: data.version },
+              });
+              setRevision((v) => v + 1);
+              return 'Payroll cancelled.';
+            }}
+          >
+            <p className="muted">
+              Use this to change who is included or which rules apply. The
+              calculation records are kept and you can run the month again.
+            </p>
+          </EntryForm>
+        </details>
+      )}
+
+      <ExplainNetPay
+        open={!!explained}
+        onClose={() => setExplaining('')}
+        name={explained?.identity?.name ?? 'Employee'}
+        startsOn={data.startsOn}
+        outcome={explained?.outcome ?? null}
+        rulesVersion={data.configurationVersion}
+      />
+    </section>
   );
 }

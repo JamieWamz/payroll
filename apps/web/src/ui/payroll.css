@@ -1,0 +1,330 @@
+/* Payroll list and run flow. Phone-first. */
+.payroll {
+  display: grid;
+  gap: var(--space-4);
+}
+.payroll-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.payroll-intro p {
+  margin: 0;
+  color: var(--text-muted);
+}
+.payroll-intro button {
+  min-height: 48px;
+  font-size: var(--text-body);
+}
+
+/* Status: icon + words, never colour alone */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+.status-badge .status-icon {
+  width: 16px;
+  height: 16px;
+}
+.status-badge--success {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+.status-badge--warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.status-badge--danger {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+.status-badge--info {
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+/* Run */
+.run {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.run-back {
+  justify-self: start;
+  margin-left: -10px;
+}
+.run-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.run-title {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.run-meta {
+  margin: calc(var(--space-2) * -1) 0 0;
+  color: var(--text-muted);
+}
+
+/* Stepper: a real sequence, so the numbers carry meaning */
+.run-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.run-steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 3px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+  min-width: 0;
+}
+.run-steps li.done {
+  border-top-color: var(--success-text);
+}
+.run-steps li[aria-current='step'] {
+  border-top-color: var(--accent);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+.run-step-marker {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  font-size: 0.75rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.run-steps li.done .run-step-marker {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+.run-steps li.done .status-icon {
+  width: 14px;
+  height: 14px;
+}
+.run-steps li[aria-current='step'] .run-step-marker {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.run-step-label {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 559px) {
+  /* Phones: only the current step's name, so nothing crowds. */
+  .run-steps li:not([aria-current='step']) .run-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* The next step: one tinted panel, one primary action */
+.run-next {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.run-next h3 {
+  margin: 0;
+  font-size: var(--text-lead);
+}
+.run-next p {
+  margin: 0;
+}
+.run-next--final {
+  background: var(--warning-bg);
+  border-color: color-mix(in srgb, var(--warning-text) 25%, transparent);
+}
+.run-next .primary,
+.run-next button.primary {
+  min-height: 48px;
+}
+.run-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--info-text);
+  font-weight: var(--weight-strong);
+}
+
+/* Totals: net pay first and largest */
+.run-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+.run-totals div {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+  min-width: 0;
+}
+.run-totals dt {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.run-totals dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.run-total-net {
+  grid-column: 1 / -1;
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+.run-total-net dd {
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.run-people-list h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lead);
+}
+.run-person {
+  display: flex;
+  flex-direction: column;
+}
+.run-person small {
+  font-weight: 400;
+}
+
+.run-documents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.run-more {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+.run-more summary {
+  cursor: pointer;
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+.run-more > * + * {
+  margin-top: var(--space-3);
+}
+
+/* Preparation form */
+.run-form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.run-form .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.run-form label,
+.run-people legend {
+  font-weight: var(--weight-strong);
+}
+.run-rules {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+}
+.run-rules .status-icon {
+  color: var(--success-text);
+  flex: none;
+}
+.run-people {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.run-people details summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+}
+.run-people .selection-list {
+  display: grid;
+  gap: 2px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.run-people .selection-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+}
+.run-people .selection-row span {
+  display: flex;
+  flex-direction: column;
+}
+.run-actions button {
+  min-height: 48px;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .payroll-intro {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .run-totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .run-actions button {
+    width: auto;
+    padding-inline: var(--space-6);
+  }
+  .run-next {
+    padding: var(--space-5);
+  }
+}
+@media (min-width: 1024px) {
+  .run-totals {
+    grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+  }
+  .run-total-net {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+}

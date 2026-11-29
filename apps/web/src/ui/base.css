@@ -327,6 +327,9 @@ tr:last-child td {
   .table-wrap.cards td[data-label='']::before {
     content: none;
   }
+  .table-wrap.cards td.hide-on-phone {
+    display: none;
+  }
   .table-wrap.cards td:first-child {
     font-weight: var(--weight-strong);
     text-align: left;

@@ -125,12 +125,17 @@ export function DataTable({
   rows,
   empty = 'No records yet.',
   caption,
+  phoneColumns,
 }: {
   columns: string[];
   rows: ReactNode[][];
   empty?: string;
   caption?: string;
+  /** Column indexes kept on phone cards; the rest stay in the table view. */
+  phoneColumns?: number[];
 }) {
+  const phoneOnly = (index: number) =>
+    phoneColumns && !phoneColumns.includes(index) ? 'hide-on-phone' : undefined;
   return rows.length === 0 ? (
     <p className="empty">{empty}</p>
   ) : (
@@ -156,7 +161,11 @@ export function DataTable({
             <tr key={index}>
               {row.map((cell, cellIndex) => (
                 // On phones each row becomes a card labelled by its columns.
-                <td key={cellIndex} data-label={columns[cellIndex] ?? ''}>
+                <td
+                  key={cellIndex}
+                  data-label={columns[cellIndex] ?? ''}
+                  className={phoneOnly(cellIndex)}
+                >
                   {cell}
                 </td>
               ))}
