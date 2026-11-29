@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 
-import { Brand } from './Brand';
+import { Attribution, Brand } from './Brand';
+import { brand } from './brand';
 import { message, request, type Session } from './api';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
-import { WorkspaceImage } from './WorkspaceImage';
 
 type AccessMode = 'register' | 'sign-in';
 
@@ -102,7 +102,6 @@ export function AuthScreen({
           <ThemeToggle theme={theme} toggle={toggleTheme} />
         </div>
         <div className="access-content">
-          <p className="eyebrow">ZAMPAYROLL</p>
           <h1>{isRegistration ? 'Create your workspace.' : 'Welcome back.'}</h1>
           <p className="access-description">
             {isRegistration
@@ -225,7 +224,6 @@ export function AuthScreen({
                   : isRegistration
                     ? 'Create workspace'
                     : 'Sign in'}
-                <span aria-hidden="true">→</span>
               </button>
             </fieldset>
           </form>
@@ -243,7 +241,7 @@ export function AuthScreen({
               </p>
             ) : (
               <p>
-                New to ZamPayroll?{' '}
+                New to {brand.productName}?{' '}
                 <button
                   className="text-button"
                   type="button"
@@ -256,22 +254,18 @@ export function AuthScreen({
           </div>
         </div>
         <footer className="access-footer">
-          <span>Zambia · ZMW</span>
-          <span>Secure payroll workspace</span>
+          <Attribution />
         </footer>
       </section>
-      <aside className="access-story" aria-label="About ZamPayroll">
+      <aside className="access-story" aria-label={`About ${brand.productName}`}>
         <div>
-          <p className="eyebrow">PAYROLL, MADE SIMPLE</p>
-          <h2>
-            People first.
-            <br />
-            <em>Payroll ready.</em>
-          </h2>
-          <p>Keep your people, pay runs, and reports in one place.</p>
-        </div>
-        <div className="access-visual">
-          <WorkspaceImage scene="office" className="access-photo" priority />
+          <p className="access-story-kicker">{brand.tagline}</p>
+          <h2>Pay your people correctly, every month.</h2>
+          <ul className="access-points">
+            <li>Bring your staff across from Excel in minutes.</li>
+            <li>PAYE, NAPSA and NHIMA worked out from rules you verify.</li>
+            <li>Every net pay explained, line by line, in kwacha.</li>
+          </ul>
         </div>
       </aside>
     </main>

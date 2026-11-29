@@ -1,37 +1,130 @@
-import { Brand } from './Brand';
-import { useEffect, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { message, request, type Session } from './api';
+import { Attribution, Brand } from './Brand';
+import { brand } from './brand';
 import { DataTable, EntryForm, Loading, type Field } from './components';
-import { useRemote } from './useRemote';
-import { ExportWorkspace } from './exports';
-import { Banking } from './Banking';
-import { Team } from './Team';
-import { Setup } from './Setup';
 import { Icon } from './Icon';
-import { Employees } from './Employees';
-import { Payroll } from './Payroll';
-import { Dashboard } from './Dashboard';
-import { Reports, Filings } from './Reports';
-import { Settings, StatutoryRules } from './Settings';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
+import { useRemote } from './useRemote';
+
+// Pages load on demand so the first download stays small on mobile data.
+const Dashboard = lazy(() =>
+  import('./Dashboard').then((m) => ({ default: m.Dashboard })),
+);
+const Setup = lazy(() => import('./Setup').then((m) => ({ default: m.Setup })));
+const Employees = lazy(() =>
+  import('./Employees').then((m) => ({ default: m.Employees })),
+);
+const Payroll = lazy(() =>
+  import('./Payroll').then((m) => ({ default: m.Payroll })),
+);
+const Reports = lazy(() =>
+  import('./Reports').then((m) => ({ default: m.Reports })),
+);
+const Filings = lazy(() =>
+  import('./Reports').then((m) => ({ default: m.Filings })),
+);
+const Settings = lazy(() =>
+  import('./Settings').then((m) => ({ default: m.Settings })),
+);
+const StatutoryRules = lazy(() =>
+  import('./Settings').then((m) => ({ default: m.StatutoryRules })),
+);
+const Team = lazy(() => import('./Team').then((m) => ({ default: m.Team })));
+const Banking = lazy(() =>
+  import('./Banking').then((m) => ({ default: m.Banking })),
+);
+const ExportWorkspace = lazy(() =>
+  import('./exports').then((m) => ({ default: m.ExportWorkspace })),
+);
+const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
 
 const pages = [
   'Overview',
+  'Setup',
   'People',
   'Payroll',
   'Payroll periods',
+  'Reports',
+  'ZRA returns',
+  'Bank batches',
+  'Settings',
+  'Statutory rules',
+  'Team',
   'Gratuity',
   'Compliance',
-  'Bank batches',
-  'ZRA returns',
-  'Reports',
-  'Statutory rules',
-  'Settings',
-  'Setup',
-  'Team',
+  'About',
 ] as const;
 export type Page = (typeof pages)[number];
+
+/** Five areas (docs/ui-redesign.md §5); each page belongs to one. */
+const areas: readonly {
+  key: 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
+  pages: readonly Page[];
+}[] = [
+  { key: 'Overview', pages: ['Overview', 'Setup'] },
+  { key: 'People', pages: ['People'] },
+  { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
+  { key: 'Reports', pages: ['Reports', 'ZRA returns', 'Bank batches'] },
+  {
+    key: 'Settings',
+    pages: [
+      'Settings',
+      'Statutory rules',
+      'Team',
+      'Gratuity',
+      'Compliance',
+      'About',
+    ],
+  },
+];
+
+/** Plain-language titles; the hash route keeps the page key. */
+const pageTitle: Readonly<Record<Page, string>> = {
+  Overview: 'Overview',
+  Setup: 'Get set up',
+  People: 'People',
+  Payroll: 'Payroll runs',
+  'Payroll periods': 'Pay schedule',
+  Reports: 'Documents',
+  'ZRA returns': 'Filings',
+  'Bank batches': 'Bank',
+  Settings: 'Company',
+  'Statutory rules': 'Statutory rules',
+  Team: 'Team',
+  Gratuity: 'Gratuity',
+  Compliance: 'Industry checks',
+  About: `About ${brand.productName}`,
+};
+
+const permissionByPage: Readonly<Record<Page, string | null>> = {
+  Overview: 'payroll.read',
+  Setup: 'company.update',
+  People: 'workforce.read',
+  Payroll: 'payroll.read',
+  'Payroll periods': 'payroll.read',
+  Reports: 'reports.read',
+  'ZRA returns': 'reports.read',
+  'Bank batches': 'reports.read',
+  Settings: 'company.update',
+  'Statutory rules': 'statutory-config.read',
+  Team: 'users.manage',
+  Gratuity: 'compensation.read',
+  Compliance: 'workforce.read',
+  About: null,
+};
+
+const areaOf = (page: Page) =>
+  areas.find((area) => area.pages.includes(page)) ?? areas[0]!;
+
 interface Policy {
   id: string;
   name: string;
@@ -86,23 +179,17 @@ export function Workspace({
 }) {
   const [companyId, setCompanyId] = useState(session.companies[0]?.id ?? '');
   const [page, setPage] = useState<Page>(() => readPage());
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   const access = useRemote<{ permissions?: string[] }>(
     `/companies/${companyId}/access`,
   );
-  const permissionByPage: Record<Page, string> = {
-    Overview: 'payroll.read',
-    People: 'workforce.read',
-    Payroll: 'payroll.read',
-    'Payroll periods': 'payroll.read',
-    Gratuity: 'compensation.read',
-    Compliance: 'workforce.read',
-    'Bank batches': 'reports.read',
-    'ZRA returns': 'reports.read',
-    Reports: 'reports.read',
-    'Statutory rules': 'statutory-config.read',
-    Settings: 'company.update',
-    Setup: 'company.update',
-    Team: 'users.manage',
+  const permissions = access.data?.permissions;
+  const allowed = (item: Page) => {
+    const needed = permissionByPage[item];
+    return !needed || !permissions || permissions.includes(needed);
   };
   useEffect(() => {
     const changed = () => setPage(readPage());
@@ -113,8 +200,15 @@ export function Workspace({
       window.removeEventListener('popstate', changed);
     };
   }, []);
+  useEffect(() => {
+    document.title = `${pageTitle[page]} · ${brand.productName}`;
+    // Move focus to the new page heading after in-app navigation.
+    if (moved.current) heading.current?.focus();
+  }, [page]);
   const navigate = (next: Page) => {
     window.history.pushState(null, '', `#${encodeURIComponent(next)}`);
+    moved.current = true;
+    setAccountOpen(false);
     setPage(next);
   };
   const [error, setError] = useState('');
@@ -124,18 +218,27 @@ export function Workspace({
   const [profileError, setProfileError] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const company = session.companies.find((item) => item.id === companyId);
+  const area = areaOf(page);
+  const sections = area.pages.filter(allowed);
+  const initial = session.user.displayName.slice(0, 1).toUpperCase();
   return (
-    <div className="workspace">
+    <div className="app-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar">
+      <header className="app-topbar">
         <Brand />
         <label className="company-switch">
-          COMPANY
+          <span className="company-switch-label">Company</span>
           <select
             value={companyId}
-            onChange={(event) => setCompanyId(event.target.value)}
+            onChange={(event) => {
+              const next = session.companies.find(
+                (item) => item.id === event.target.value,
+              );
+              setCompanyId(event.target.value);
+              if (next) setAnnouncement(`Now working in ${next.name}`);
+            }}
           >
             {session.companies.map((item) => (
               <option key={item.id} value={item.id}>
@@ -144,172 +247,198 @@ export function Workspace({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          className="account-trigger"
+          aria-expanded={accountOpen}
+          aria-controls="account-panel"
+          onClick={() => setAccountOpen((open) => !open)}
+        >
+          <span className="user-avatar" aria-hidden="true">
+            {initial}
+          </span>
+          <span className="visually-hidden">Account and settings</span>
+        </button>
+      </header>
 
-        <nav aria-label="Main navigation">
-          {(
-            [
-              [
-                'WORKSPACE',
-                ['Overview', 'People', 'Payroll', 'Payroll periods'],
-              ],
-              [
-                'REPORTING & COMPLIANCE',
-                [
-                  'Reports',
-                  'ZRA returns',
-                  'Bank batches',
-                  'Compliance',
-                  'Gratuity',
-                ],
-              ],
-              ['MANAGEMENT', ['Setup', 'Team', 'Statutory rules', 'Settings']],
-            ] as [string, Page[]][]
-          ).map(([label, items]) => (
-            <div className="nav-group" key={label}>
-              <p className="nav-label">{label}</p>
-              {items
-                .filter(
-                  (item) =>
-                    !access.data?.permissions ||
-                    access.data.permissions.includes(permissionByPage[item]),
-                )
-                .map((item) => (
-                  <button
-                    key={item}
-                    aria-current={page === item ? 'page' : undefined}
-                    onClick={() => navigate(item)}
-                  >
-                    <Icon name={item} />
-                    <span>{item}</span>
-                  </button>
-                ))}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="user-avatar">
-            {session.user.displayName.slice(0, 1).toUpperCase()}
-          </div>
-          <strong>{session.user.displayName}</strong>
-          <small>{session.user.email}</small>
-          <ThemeToggle theme={theme} toggle={toggleTheme} />
-          <button
-            className="text-button account-profile-trigger"
-            onClick={() => {
-              setEditingProfile((current) => !current);
-              setProfileName(session.user.displayName);
-              setProfileError('');
-            }}
-          >
-            {editingProfile ? 'Close profile' : 'Edit profile'}
-          </button>
-          {editingProfile && (
-            <form
-              className="account-profile-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (savingProfile) return;
-                setSavingProfile(true);
-                setProfileError('');
-                void request<Session>('/auth/profile', {
-                  body: { displayName: profileName },
-                  csrf: session.csrfToken,
-                  method: 'PATCH',
-                })
-                  .then((updated) => {
-                    onSessionUpdated(updated);
-                    setEditingProfile(false);
-                  })
-                  .catch((failure: unknown) =>
-                    setProfileError(message(failure)),
-                  )
-                  .finally(() => setSavingProfile(false));
-              }}
-            >
-              <label htmlFor="account-display-name">Your name</label>
-              <input
-                id="account-display-name"
-                autoComplete="name"
-                value={profileName}
-                onChange={(event) => setProfileName(event.target.value)}
-                required
-                maxLength={120}
-              />
-              {profileError && (
-                <p className="notice error" role="alert">
-                  {profileError}
-                </p>
-              )}
-              <button type="submit" disabled={savingProfile}>
-                {savingProfile ? 'Saving…' : 'Save profile'}
+      <nav className="app-nav" aria-label="Main navigation">
+        {areas
+          .filter((item) => item.pages.some(allowed))
+          .map((item) => {
+            const target = item.pages.find(allowed) ?? item.pages[0]!;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-current={area.key === item.key ? 'page' : undefined}
+                onClick={() => navigate(target)}
+              >
+                <Icon name={item.key} />
+                <span>{item.key}</span>
               </button>
-            </form>
-          )}
-          <button
-            className="secondary"
-            disabled={loggingOut}
-            onClick={() => {
-              setLoggingOut(true);
-              void request('/auth/logout', {
-                method: 'POST',
+            );
+          })}
+      </nav>
+
+      <section
+        id="account-panel"
+        className="account-panel"
+        data-open={accountOpen}
+        aria-label="Account"
+      >
+        <div className="account-identity">
+          <span className="user-avatar" aria-hidden="true">
+            {initial}
+          </span>
+          <div>
+            <strong>{session.user.displayName}</strong>
+            <small>{session.user.email}</small>
+          </div>
+        </div>
+        <ThemeToggle theme={theme} toggle={toggleTheme} />
+        <button
+          type="button"
+          className="text-button account-profile-trigger"
+          onClick={() => {
+            setEditingProfile((current) => !current);
+            setProfileName(session.user.displayName);
+            setProfileError('');
+          }}
+        >
+          {editingProfile ? 'Close profile' : 'Edit profile'}
+        </button>
+        {editingProfile && (
+          <form
+            className="account-profile-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (savingProfile) return;
+              setSavingProfile(true);
+              setProfileError('');
+              void request<Session>('/auth/profile', {
+                body: { displayName: profileName },
                 csrf: session.csrfToken,
+                method: 'PATCH',
               })
-                .then(onLogout)
-                .catch((failure: unknown) => setError(message(failure)))
-                .finally(() => setLoggingOut(false));
+                .then((updated) => {
+                  onSessionUpdated(updated);
+                  setEditingProfile(false);
+                })
+                .catch((failure: unknown) => setProfileError(message(failure)))
+                .finally(() => setSavingProfile(false));
             }}
           >
-            Sign out
-          </button>
-        </div>
-      </aside>
-      <main id="main" className="main-content">
-        <header className="workspace-header">
-          <div>
-            <p className="eyebrow">{company?.name ?? 'No active company'}</p>
-            <h1>{page}</h1>
-          </div>
-          <span className="badge">ZMW · Zambia</span>
+            <label htmlFor="account-display-name">Your name</label>
+            <input
+              id="account-display-name"
+              autoComplete="name"
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+              required
+              maxLength={120}
+            />
+            {profileError && (
+              <p className="notice error" role="alert">
+                {profileError}
+              </p>
+            )}
+            <button type="submit" disabled={savingProfile}>
+              {savingProfile ? 'Saving…' : 'Save profile'}
+            </button>
+          </form>
+        )}
+        <button
+          type="button"
+          className="secondary"
+          disabled={loggingOut}
+          onClick={() => {
+            setLoggingOut(true);
+            void request('/auth/logout', {
+              method: 'POST',
+              csrf: session.csrfToken,
+            })
+              .then(onLogout)
+              .catch((failure: unknown) => setError(message(failure)))
+              .finally(() => setLoggingOut(false));
+          }}
+        >
+          Sign out
+        </button>
+      </section>
+
+      <main id="main" className="app-main">
+        <header className="page-header">
+          <p className="eyebrow">{company?.name ?? 'No active company'}</p>
+          <h1 ref={heading} tabIndex={-1}>
+            {pageTitle[page]}
+          </h1>
         </header>
+        {sections.length > 1 && (
+          <nav className="section-tabs" aria-label={`${area.key} sections`}>
+            {sections.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-current={item === page ? 'page' : undefined}
+                onClick={() => navigate(item)}
+              >
+                {pageTitle[item]}
+              </button>
+            ))}
+          </nav>
+        )}
         {error && (
           <p role="alert" className="notice error">
             {error}
           </p>
         )}
-        {company &&
-        access.data?.permissions &&
-        !access.data.permissions.includes(permissionByPage[page]) ? (
+        {company && !allowed(page) ? (
           <section className="card">
             <h2>Access is limited for your role</h2>
             <p>
-              This page requires additional company permissions. Contact your
+              This page needs company permissions you don't have. Ask your
               company owner if you need access.
             </p>
-            <button onClick={() => navigate('Overview')}>
+            <button type="button" onClick={() => navigate('Overview')}>
               Return to overview
             </button>
           </section>
         ) : company ? (
-          <CompanyPage
-            key={`${company.id}:${page}`}
-            page={page}
-            base={`/companies/${company.id}`}
-            csrf={session.csrfToken}
-            navigate={navigate}
-            {...(access.data?.permissions
-              ? { permissions: access.data.permissions }
-              : {})}
-          />
+          <Suspense fallback={<Loading error="" />}>
+            <CompanyPage
+              key={`${company.id}:${page}`}
+              page={page}
+              base={`/companies/${company.id}`}
+              csrf={session.csrfToken}
+              navigate={navigate}
+              {...(permissions ? { permissions } : {})}
+            />
+          </Suspense>
         ) : (
           <p className="empty">
             Your account has no active company membership.
           </p>
         )}
+        <footer className="app-footer">
+          <Attribution />
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => navigate('About')}
+          >
+            About
+          </button>
+        </footer>
       </main>
+      {/* Announces company switches without adding another status region. */}
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
     </div>
   );
 }
 
+/** Reads the page from the URL; older links such as #Setup keep working. */
 function readPage(): Page {
   let value: string;
   try {
@@ -324,7 +453,7 @@ function CompanyPage({
   page,
   navigate,
   ...props
-}: CompanyProps & { page: Page; navigate: (page: Page) => void }) {
+}: CompanyProps & { page: Page; navigate: (page: Page) => void }): ReactNode {
   if (page === 'Team') return <Team {...props} />;
   if (page === 'Setup') return <Setup {...props} navigate={navigate} />;
   if (page === 'People') return <Employees {...props} />;
@@ -335,6 +464,7 @@ function CompanyPage({
   if (page === 'Payroll periods') return <Periods {...props} />;
   if (page === 'Gratuity') return <Gratuity {...props} />;
   if (page === 'Compliance') return <Compliance {...props} />;
+  if (page === 'About') return <About />;
   if (page === 'ZRA returns')
     return (
       <>

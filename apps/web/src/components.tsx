@@ -124,19 +124,21 @@ export function DataTable({
   columns,
   rows,
   empty = 'No records yet.',
+  caption,
 }: {
   columns: string[];
   rows: ReactNode[][];
   empty?: string;
+  caption?: string;
 }) {
   return rows.length === 0 ? (
     <p className="empty">{empty}</p>
   ) : (
     <div
-      className="table-wrap"
+      className="table-wrap cards"
       tabIndex={0}
       role="region"
-      aria-label="Scrollable data table"
+      aria-label={caption ?? 'Data table'}
     >
       <table>
         <thead>
@@ -152,7 +154,10 @@ export function DataTable({
           {rows.map((row, index) => (
             <tr key={index}>
               {row.map((cell, cellIndex) => (
-                <td key={cellIndex}>{cell}</td>
+                // On phones each row becomes a card labelled by its columns.
+                <td key={cellIndex} data-label={columns[cellIndex] ?? ''}>
+                  {cell}
+                </td>
               ))}
             </tr>
           ))}

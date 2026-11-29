@@ -22,7 +22,12 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['apps/api/**/*.{ts,tsx}', 'tests/**/*.ts', 'playwright.config.ts'],
+    files: [
+      'apps/api/**/*.{ts,tsx}',
+      'tests/**/*.ts',
+      'playwright.config.ts',
+      'scripts/**/*.mjs',
+    ],
     languageOptions: {
       globals: globals.node,
     },

@@ -1,3 +1,8 @@
+> **Historical record (superseded 29 November 2026).** ZamPayroll is now made by
+> Telos Technologies, and the Wamz Technologies endorsement and logo have been
+> removed from the application. Branding is configured in
+> [`brand.config.json`](../../brand.config.json). This page is kept for history only.
+
 # Wamz Technologies identity
 
 ZamPayroll carries a **Powered by Wamz Technologies** endorsement below its

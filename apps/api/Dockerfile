@@ -12,7 +12,7 @@ ENV NODE_ENV=development
 RUN npm ci
 
 FROM dependencies AS build
-COPY tsconfig.base.json ./
+COPY tsconfig.base.json brand.config.json ./
 COPY apps/api ./apps/api
 RUN npm run build --workspace @zampayroll/api
 
@@ -37,6 +37,7 @@ COPY apps/web/package.json apps/web/package.json
 RUN npm ci --omit=dev --workspace @zampayroll/api \
   && npm cache clean --force
 
+COPY --chown=node:node brand.config.json ./
 COPY --from=build --chown=node:node /workspace/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /workspace/apps/api/assets ./apps/api/assets
 

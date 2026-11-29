@@ -10,7 +10,7 @@
     "npm": ">=11 <12"
   },
   "scripts": {
-    "build": "tsc --build && vite build",
+    "build": "tsc --build && NODE_ENV=production vite build && node ../../scripts/check-bundle-size.mjs dist",
     "dev": "vite",
     "preview": "vite preview",
     "test": "vitest run",

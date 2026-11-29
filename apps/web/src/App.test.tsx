@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -45,6 +46,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Opens an area from the main navigation, then one of its section tabs. */
+async function openSection(area: string, section: string) {
+  const nav = await screen.findByRole('navigation', {
+    name: 'Main navigation',
+  });
+  fireEvent.click(within(nav).getByRole('button', { name: area }));
+  fireEvent.click(await screen.findByRole('button', { name: section }));
+}
+
 describe('authenticated payroll workspace', () => {
   it('saves a PAYE template using operator headings and explicit layout settings', async () => {
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
@@ -65,11 +75,11 @@ describe('authenticated payroll workspace', () => {
     });
     vi.stubGlobal('fetch', fetcher);
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: /ZRA returns/ }));
+    await openSection('Reports', 'Filings');
     fireEvent.click(
-      screen.getByText('PAYE export templates & reference guides'),
+      await screen.findByText('PAYE export templates & reference guides'),
     );
-    fireEvent.change(screen.getByLabelText('Template name'), {
+    fireEvent.change(await screen.findByLabelText('Template name'), {
       target: { value: 'PAYE review layout' },
     });
     fireEvent.change(screen.getByLabelText(/Layout source/), {
@@ -152,10 +162,10 @@ describe('authenticated payroll workspace', () => {
         <App />
       </StrictMode>,
     );
+    await openSection('Reports', 'Bank');
     fireEvent.click(
-      await screen.findByRole('button', { name: /Bank batches/ }),
+      await screen.findByRole('button', { name: 'Salary files' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Salary files' }));
     await screen.findAllByRole('option', { name: 'Salary review' });
     fireEvent.change(screen.getByLabelText('Export template'), {
       target: { value: 'template' },
@@ -337,7 +347,9 @@ describe('authenticated payroll workspace', () => {
     vi.stubGlobal('fetch', fetcher);
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /People/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add employee' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add employee' }),
+    );
     for (const [label, value] of [
       ['Employee number', 'EMP001'],
       ['First name', 'Jane'],
@@ -400,12 +412,14 @@ describe('authenticated payroll workspace', () => {
     );
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /People/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add employee' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add employee' }),
+    );
     fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Unsaved Alpha' },
     });
     await waitFor(() => expect(finishOld).toBeDefined());
-    fireEvent.change(screen.getByLabelText('COMPANY'), {
+    fireEvent.change(screen.getByLabelText('Company'), {
       target: { value: 'company-b' },
     });
     expect(await screen.findByText('Beta Person')).toBeInTheDocument();
@@ -485,15 +499,15 @@ describe('authenticated payroll workspace', () => {
       ),
     );
     render(<App />);
+    await openSection('Reports', 'Bank');
     fireEvent.click(
-      await screen.findByRole('button', { name: /Bank batches/ }),
+      await screen.findByRole('button', { name: 'Salary files' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Salary files' }));
     expect(await screen.findByText('Not connected')).toBeInTheDocument();
     expect(screen.getByText(/No funds can be sent/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /ZRA returns/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filings' }));
     fireEvent.click(
-      screen.getByText('PAYE export templates & reference guides'),
+      await screen.findByText('PAYE export templates & reference guides'),
     );
     expect(screen.getByText(/not certified return files/)).toBeInTheDocument();
     expect(

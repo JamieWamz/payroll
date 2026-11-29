@@ -1,0 +1,10 @@
+{
+  "productName": "ZamPayroll",
+  "makerName": "Telos Technologies",
+  "makerShortName": "Telos",
+  "attribution": "ZamPayroll, by Telos Technologies",
+  "tagline": "Payroll for Zambian employers",
+  "logo": { "src": null, "alt": "ZamPayroll" },
+  "accent": { "light": "#1d4e89", "dark": "#7fb0e8" },
+  "documentAttribution": false
+}
