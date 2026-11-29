@@ -5,6 +5,7 @@ import { ExportWorkspace } from './exports';
 import { useRemote } from './useRemote';
 import { currency, type Run } from './payroll-types';
 import type { CompanyProps } from './Workspace';
+import { monthName } from './readiness';
 
 interface Bank {
   name: string;
@@ -217,7 +218,7 @@ function ReconciliationWorkspace(props: CompanyProps & { bank: string }) {
             <option value="">Select finalized payroll</option>
             {finalized.map((run) => (
               <option key={run.id} value={run.id}>
-                {run.code} · {run.paymentDate}
+                {monthName(run.startsOn)}
               </option>
             ))}
           </select>

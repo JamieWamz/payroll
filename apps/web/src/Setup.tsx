@@ -43,11 +43,23 @@ export function Setup({
           sizes="(min-width: 768px) 200px, calc(100vw - 32px)"
         />
         <div className="setup-heading-copy">
-          <h2>Your first pay day starts here.</h2>
-          <p>
-            Work through the essentials in your own time. Progress reflects the
-            records saved in your company.
-          </p>
+          {data.completed === data.total ? (
+            <>
+              <h2>You’re set up.</h2>
+              <p>
+                Every step has saved records. Run each month’s payroll from
+                Payroll runs, and come back here to review your setup.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Your first pay day starts here.</h2>
+              <p>
+                Work through the essentials in your own time. Progress reflects
+                the records saved in your company.
+              </p>
+            </>
+          )}
         </div>
         <div className="setup-completion">
           <strong>

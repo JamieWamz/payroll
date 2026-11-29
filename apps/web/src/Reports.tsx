@@ -4,6 +4,7 @@ import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import { currency, date, type Run, type RunDetail } from './payroll-types';
+import { monthName } from './readiness';
 
 export function Reports({ base }: CompanyProps) {
   const { data, error } = useRemote<{ items: Run[] }>(
@@ -27,7 +28,7 @@ export function Reports({ base }: CompanyProps) {
               .filter((r) => r.status === 'finalized')
               .map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.code} · {date(r.paymentDate)}
+                  {monthName(r.startsOn)}
                 </option>
               ))}
           </select>
@@ -37,10 +38,12 @@ export function Reports({ base }: CompanyProps) {
       {selected ? (
         <ReportDetail key={selected} base={base} runId={selected} />
       ) : (
-        <p className="empty">
-          Finalize a payroll run to generate payslips, payroll registers and
-          statutory schedules.
-        </p>
+        data && (
+          <p className="empty">
+            Finalize a payroll run to generate payslips, payroll registers and
+            statutory schedules.
+          </p>
+        )
       )}
       <EntryForm
         title="Annual employee tax summary"
@@ -88,7 +91,7 @@ function ReportDetail({ base, runId }: { base: string; runId: string }) {
         ))}
       </div>
       <section className="card">
-        <h2>Available documents · {data.code}</h2>
+        <h2>Documents for {monthName(data.startsOn)}</h2>
         <DataTable
           columns={['Report', 'Purpose', 'Download']}
           rows={[
@@ -212,20 +215,22 @@ export function Filings({ base, csrf }: CompanyProps) {
               .filter((r) => r.status === 'finalized')
               .map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.code}
+                  {monthName(r.startsOn)}
                 </option>
               ))}
           </select>
         </label>
       </section>
-      {!runs.data && <Loading error={runs.error} />}{' '}
+      {!runs.data && <Loading error={runs.error} />}
       {id ? (
         <FilingDetail key={id} base={base} csrf={csrf} runId={id} />
       ) : (
-        <p className="empty">
-          Finalize payroll to prepare statutory schedules and track filing
-          history.
-        </p>
+        runs.data && (
+          <p className="empty">
+            Finalize payroll to prepare statutory schedules and track filing
+            history.
+          </p>
+        )
       )}
     </>
   );
