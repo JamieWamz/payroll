@@ -129,32 +129,34 @@ describe.runIf(migrationUrl && runtimeUrl)(
         },
       });
     }
-    it('blocks direct public registration without creating accounts or companies', async () => {
+    it('allows self-service registration without an invitation, creating one owner company', async () => {
+      // Self-service sign-up is intentional since 20261003190000; invitations
+      // remain an optional, operator-issued path.
       const details = payload();
-      expect((await register(details)).statusCode).toBe(403);
+      expect((await register(details)).statusCode).toBe(201);
       expect(
         (
           await pool.query('SELECT 1 FROM app.user_accounts WHERE email=$1', [
             details.email,
           ])
         ).rowCount,
-      ).toBe(0);
+      ).toBe(1);
       expect(
         (
           await pool.query('SELECT 1 FROM app.companies WHERE code=$1', [
             details.companyCode,
           ])
         ).rowCount,
-      ).toBe(0);
+      ).toBe(1);
     });
-    it('prevents the runtime role from issuing invitations or using the old registration function', async () => {
+    it('lets the runtime role register owners but never issue invitations', async () => {
       expect(
         (
           await runtime.query(`SELECT
       has_table_privilege(current_user,'app.workspace_invitations','INSERT') AS issue,
       has_function_privilege(current_user,'app.register_company_owner(uuid,uuid,uuid,uuid,text,text,text,text,text,uuid,text,text)','EXECUTE') AS register`)
         ).rows,
-      ).toEqual([{ issue: false, register: false }]);
+      ).toEqual([{ issue: false, register: true }]);
       await expect(
         issueWorkspaceInvitation(runtime, { ...payload(), operator: 'tenant' }),
       ).rejects.toThrow('deployment operator');
