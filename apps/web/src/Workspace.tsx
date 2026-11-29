@@ -16,8 +16,8 @@ import { ThemeToggle } from './ThemeToggle';
 import { useRemote } from './useRemote';
 
 // Pages load on demand so the first download stays small on mobile data.
-const Dashboard = lazy(() =>
-  import('./Dashboard').then((m) => ({ default: m.Dashboard })),
+const Overview = lazy(() =>
+  import('./Overview').then((m) => ({ default: m.Overview })),
 );
 const Setup = lazy(() => import('./Setup').then((m) => ({ default: m.Setup })));
 const Employees = lazy(() =>
@@ -183,6 +183,33 @@ export function Workspace({
   const [announcement, setAnnouncement] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  const accountPanel = useRef<HTMLElement>(null);
+  const accountTrigger = useRef<HTMLButtonElement>(null);
+  // Phone account menu: focus moves in, Escape or a tap outside closes it,
+  // and focus returns to the button that opened it.
+  useEffect(() => {
+    if (!accountOpen) return;
+    const panel = accountPanel.current;
+    panel?.querySelector<HTMLElement>('button, input, select')?.focus();
+    const close = (restore: boolean) => {
+      setAccountOpen(false);
+      if (restore) accountTrigger.current?.focus();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close(true);
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!panel?.contains(target) && !accountTrigger.current?.contains(target))
+        close(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [accountOpen]);
   const access = useRemote<{ permissions?: string[] }>(
     `/companies/${companyId}/access`,
   );
@@ -248,6 +275,7 @@ export function Workspace({
           </select>
         </label>
         <button
+          ref={accountTrigger}
           type="button"
           className="account-trigger"
           aria-expanded={accountOpen}
@@ -281,6 +309,7 @@ export function Workspace({
       </nav>
 
       <section
+        ref={accountPanel}
         id="account-panel"
         className="account-panel"
         data-open={accountOpen}
@@ -368,7 +397,6 @@ export function Workspace({
 
       <main id="main" className="app-main">
         <header className="page-header">
-          <p className="eyebrow">{company?.name ?? 'No active company'}</p>
           <h1 ref={heading} tabIndex={-1}>
             {pageTitle[page]}
           </h1>
@@ -476,7 +504,7 @@ function CompanyPage({
       </>
     );
   if (page === 'Bank batches') return <Banking {...props} />;
-  return <Dashboard {...props} navigate={navigate} />;
+  return <Overview {...props} navigate={navigate} />;
 }
 
 export function Periods({ base, csrf }: CompanyProps) {

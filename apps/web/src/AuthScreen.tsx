@@ -259,7 +259,6 @@ export function AuthScreen({
       </section>
       <aside className="access-story" aria-label={`About ${brand.productName}`}>
         <div>
-          <p className="access-story-kicker">{brand.tagline}</p>
           <h2>Pay your people correctly, every month.</h2>
           <ul className="access-points">
             <li>Bring your staff across from Excel in minutes.</li>

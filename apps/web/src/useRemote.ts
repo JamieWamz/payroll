@@ -5,6 +5,8 @@ export function useRemote<T>(path: string, revision = 0) {
   const [snapshot, setSnapshot] = useState<{ path: string; data: T }>();
   const [error, setError] = useState('');
   useEffect(() => {
+    // An empty path means "don't fetch" (e.g. the role lacks permission).
+    if (!path) return;
     const controller = new AbortController();
     void request<T>(path, { signal: controller.signal })
       .then((value) => {

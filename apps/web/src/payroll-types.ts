@@ -58,10 +58,12 @@ export interface Employment {
   endsOn: string | null;
   version: number;
 }
+/** One ZMW format everywhere: "K 12,500.00"; negatives (refunds) "−K 120.00". */
 export function currency(value: Money | undefined) {
   if (!value) return '—';
-  const [whole, fraction = '00'] = value.amount.split('.');
-  return `ZMW ${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
+  const negative = value.amount.startsWith('-');
+  const [whole, fraction = '00'] = value.amount.replace(/^-/, '').split('.');
+  return `${negative ? '−' : ''}K ${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction.padEnd(2, '0')}`;
 }
 export function date(value: string) {
   return new Intl.DateTimeFormat('en-ZM', {

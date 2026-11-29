@@ -1,0 +1,191 @@
+/*
+ * Overview: one bold element (the pay-day panel), everything else quiet.
+ * Phone-first; side by side from 1024px.
+ */
+.overview {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* Pay-day panel */
+.payday {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: var(--space-5) var(--space-4);
+}
+.payday-month {
+  margin: 0 0 var(--space-2);
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.payday-detail {
+  margin: 0 0 var(--space-4);
+  color: var(--text-muted);
+}
+.payday-action {
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--text-body);
+}
+.payday-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-weight: var(--weight-strong);
+}
+
+/* Readiness: a ruled checklist, not a stack of cards */
+.readiness {
+  margin-top: var(--space-5);
+}
+.readiness-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.readiness-heading h3 {
+  margin: 0;
+  font-size: var(--text-body);
+}
+.readiness-heading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.checklist {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+.check {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: start;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.check .status-icon {
+  margin-top: 2px;
+}
+.check--ready .status-icon {
+  color: var(--success-text);
+}
+.check--todo .status-icon {
+  color: var(--warning-text);
+}
+.check-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.check-text strong {
+  font-size: var(--text-body);
+}
+.check-text span {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.check-fix {
+  grid-column: 2;
+  justify-self: start;
+  margin-left: -10px;
+}
+
+/* Last payroll: quiet, figures first */
+.last-payroll,
+.recent-runs {
+  min-width: 0;
+}
+.last-payroll h2,
+.recent-runs h2 {
+  font-size: var(--text-lead);
+  margin: 0 0 var(--space-3);
+}
+.last-payroll-lead {
+  margin: 0;
+  color: var(--text-muted);
+}
+.last-payroll-amount {
+  display: block;
+  color: var(--text);
+  font-size: 1.75rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--space-1);
+}
+.last-payroll-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+.last-payroll-figures div {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.last-payroll-figures dt {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.last-payroll-figures dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.last-payroll-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.last-payroll-links button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .payday {
+    padding: var(--space-6);
+  }
+  .payday-month {
+    font-size: 2.25rem;
+  }
+  .payday-action {
+    width: auto;
+    padding-inline: var(--space-6);
+  }
+  .check {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .check-fix {
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .overview {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+  }
+  .recent-runs {
+    grid-column: 1 / -1;
+  }
+  .last-payroll {
+    padding-top: var(--space-5);
+  }
+}
