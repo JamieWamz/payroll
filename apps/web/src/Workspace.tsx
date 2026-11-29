@@ -53,6 +53,9 @@ const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
 const Notifications = lazy(() =>
   import('./Notifications').then((m) => ({ default: m.Notifications })),
 );
+const AccountSecurity = lazy(() =>
+  import('./AccountSecurity').then((m) => ({ default: m.AccountSecurity })),
+);
 const MyWork = lazy(() =>
   import('./MyWork').then((m) => ({ default: m.MyWork })),
 );
@@ -60,6 +63,7 @@ const MyWork = lazy(() =>
 const pages = [
   'My Work',
   'Notifications',
+  'Security',
   'Overview',
   'Setup',
   'People',
@@ -82,7 +86,7 @@ const areas: readonly {
   key: 'My Work' | 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
   pages: readonly Page[];
 }[] = [
-  { key: 'My Work', pages: ['My Work', 'Notifications'] },
+  { key: 'My Work', pages: ['My Work', 'Notifications', 'Security'] },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
   { key: 'People', pages: ['People'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
@@ -104,6 +108,7 @@ const areas: readonly {
 const pageTitle: Readonly<Record<Page, string>> = {
   'My Work': 'My work',
   Notifications: 'Notifications',
+  Security: 'Password and sign-in',
   Overview: 'Overview',
   Setup: 'Get set up',
   People: 'People',
@@ -123,6 +128,7 @@ const pageTitle: Readonly<Record<Page, string>> = {
 const permissionByPage: Readonly<Record<Page, string | null>> = {
   'My Work': 'self.profile.view',
   Notifications: 'self.notifications.view',
+  Security: null,
   Overview: 'payroll.view',
   Setup: 'company.edit',
   People: 'employee.view',
@@ -395,6 +401,13 @@ export function Workspace({
         >
           {editingProfile ? 'Close profile' : 'Edit profile'}
         </button>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => navigate('Security')}
+        >
+          Password and sign-in
+        </button>
         {editingProfile && (
           <form
             className="account-profile-form"
@@ -552,6 +565,7 @@ function CompanyPage({
   onNotificationsChanged: () => void;
 }): ReactNode {
   if (page === 'My Work') return <MyWork {...props} />;
+  if (page === 'Security') return <AccountSecurity {...props} />;
   if (page === 'Notifications')
     return <Notifications {...props} onChanged={onNotificationsChanged} />;
   if (page === 'Team') return <Team {...props} />;

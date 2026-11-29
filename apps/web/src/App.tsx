@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { message, request, RequestError, type Session } from './api';
 import { JoinCompany } from './JoinCompany';
+import { ResetPassword } from './ResetPassword';
 import { ActivateWorkspace } from './ActivateWorkspace';
 import { AuthScreen } from './AuthScreen';
 import { Workspace } from './Workspace';
@@ -44,6 +45,17 @@ export function App() {
     };
     window.addEventListener('hashchange', readInvitation);
     return () => window.removeEventListener('hashchange', readInvitation);
+  }, []);
+  const [resetToken, setResetToken] = useState(
+    () => /^#reset=([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] ?? '',
+  );
+  useEffect(() => {
+    const readReset = () =>
+      setResetToken(
+        /^#reset=([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] ?? '',
+      );
+    window.addEventListener('hashchange', readReset);
+    return () => window.removeEventListener('hashchange', readReset);
   }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
@@ -95,6 +107,18 @@ export function App() {
         cancel={() => {
           window.history.replaceState(null, '', '/');
           setWorkspaceToken('');
+        }}
+      />
+    );
+  if (resetToken)
+    return (
+      <ResetPassword
+        key={resetToken}
+        token={resetToken}
+        done={() => {
+          window.history.replaceState(null, '', '/');
+          setResetToken('');
+          setSession(null);
         }}
       />
     );
