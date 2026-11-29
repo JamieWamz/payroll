@@ -25,6 +25,7 @@ import type {
   TenantTransaction,
 } from '../infrastructure/database.js';
 import { ApiError } from './api-error.js';
+import { mfaStatusFor } from './mfa-status.js';
 import { csrfCookieName, sessionCookieName } from './authentication-cookies.js';
 
 interface AuthenticationRoutesOptions {
@@ -44,14 +45,14 @@ interface AuthenticationRecord {
   userAccountId: string;
 }
 
-interface MembershipRecord {
+export interface MembershipRecord {
   companyCode: string;
   companyId: string;
   companyName: string;
   membershipId: string;
 }
 
-interface SessionRecord {
+export interface SessionRecord {
   absoluteExpiresAt: Date;
   csrfTokenDigest: string;
   displayName: string;
@@ -85,6 +86,10 @@ export const authenticationRoutes: FastifyPluginAsync<
   const passwordBlocklist =
     options.passwordBlocklist ?? commonPasswordBlocklist;
   const dummyPasswordHash = await hashPassword(dummyPassword);
+  const mfaOf = (sessionTokenDigest: string) =>
+    options.database.withSystemTransaction((transaction) =>
+      mfaStatusFor(transaction, options.environment, sessionTokenDigest),
+    );
 
   await app.register(rateLimit, { global: false });
 
@@ -159,6 +164,7 @@ export const authenticationRoutes: FastifyPluginAsync<
             .send({
               companies: serializeMemberships(authenticated.memberships),
               csrfToken: session.secrets.csrfToken,
+              mfa: await mfaOf(session.secrets.sessionTokenDigest),
               user: {
                 displayName: authenticated.user.displayName,
                 email: authenticated.user.email,
@@ -313,6 +319,7 @@ export const authenticationRoutes: FastifyPluginAsync<
         .send({
           companies: serializeMemberships(authenticated.memberships),
           csrfToken: session.secrets.csrfToken,
+          mfa: await mfaOf(session.secrets.sessionTokenDigest),
           user: {
             displayName: authenticated.user.displayName,
             email: authenticated.user.email,
@@ -423,6 +430,7 @@ export const authenticationRoutes: FastifyPluginAsync<
       await reply.header('cache-control', 'no-store').send({
         companies: serializeMemberships(authentication.memberships),
         csrfToken: authentication.session.secrets.csrfToken,
+        mfa: await mfaOf(authentication.session.secrets.sessionTokenDigest),
         user: {
           displayName: authentication.record.displayName,
           email: authentication.record.email,
@@ -456,6 +464,7 @@ export const authenticationRoutes: FastifyPluginAsync<
     await reply.header('cache-control', 'no-store').send({
       companies: serializeMemberships(authenticated.memberships),
       csrfToken,
+      mfa: await mfaOf(digestSecurityToken(parseOpaqueSecurityToken(token!))),
       user: {
         displayName: authenticated.session.displayName,
         email: authenticated.session.email,
@@ -528,6 +537,7 @@ export const authenticationRoutes: FastifyPluginAsync<
       return reply.header('cache-control', 'no-store').send({
         companies: serializeMemberships(authenticated.memberships),
         csrfToken: csrfCookie,
+        mfa: await mfaOf(digestSecurityToken(parseOpaqueSecurityToken(token!))),
         user: updated,
       });
     },
@@ -691,6 +701,7 @@ export const authenticationRoutes: FastifyPluginAsync<
         .send({
           companies: serializeMemberships(authenticated.memberships),
           csrfToken: authenticated.session.secrets.csrfToken,
+          mfa: await mfaOf(authenticated.session.secrets.sessionTokenDigest),
           user: {
             id: authenticated.user.id,
             displayName: authenticated.user.displayName,

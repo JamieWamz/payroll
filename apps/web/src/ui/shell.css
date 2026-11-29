@@ -568,3 +568,51 @@
   min-height: var(--target);
   margin-top: var(--space-1);
 }
+
+/* Two-step sign-in */
+.two-step-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.two-step-form input {
+  font-size: 1.375rem;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+  max-width: 14rem;
+}
+.two-step-form button,
+.two-step-links button {
+  min-height: var(--target);
+}
+.two-step-steps {
+  padding-left: var(--space-5);
+}
+.two-step-steps li + li {
+  margin-top: var(--space-3);
+}
+.setup-key code,
+.recovery-codes code {
+  font-size: 1.0625rem;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+.setup-key {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-control);
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+.two-step-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}

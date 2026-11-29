@@ -21,6 +21,8 @@ import {
 import { enqueueEmail } from '../modules/notifications/outbox.js';
 import type { DataKeyring } from '../shared/security/data-encryption.js';
 import { ApiError } from './api-error.js';
+import { mfaStatusFor } from './mfa-status.js';
+import { twoStepRequiredMessage } from './tenant-authorization.js';
 import { csrfCookieName, sessionCookieName } from './authentication-cookies.js';
 import {
   clearAuthenticationCookies,
@@ -62,34 +64,22 @@ export const accountSecurityRoutes: FastifyPluginAsync<Options> = async (
   const blocklist = options.passwordBlocklist ?? commonPasswordBlocklist;
   await app.register(rateLimit, { global: false });
 
-  async function requireSession(request: FastifyRequest, write: boolean) {
-    const token = request.cookies[sessionCookieName];
-    const authenticated = await resolveSession(
+  // Password and session changes need two-step sign-in first when the
+  // account uses it, so a stolen password alone can't take over the account.
+  const requireSession = async (request: FastifyRequest, write: boolean) => {
+    const authenticated = await authenticateSessionRequest(
       options.database,
       options.environment,
-      token,
+      request,
+      write,
     );
-    if (authenticated === undefined || token === undefined)
-      throw new ApiError(401, 'Authentication is required');
-    if (write) {
-      const cookie = request.cookies[csrfCookieName];
-      const header = readSingleHeader(request.headers['x-csrf-token']);
-      if (
-        cookie === undefined ||
-        header === undefined ||
-        cookie !== header ||
-        !securityTokenMatchesDigest(
-          header,
-          parseSecurityTokenDigest(authenticated.session.csrfTokenDigest),
-        )
-      )
-        throw new ApiError(403, 'CSRF validation failed');
-    }
-    return {
-      ...authenticated,
-      tokenDigest: digestSecurityToken(parseOpaqueSecurityToken(token)),
-    };
-  }
+    const mfa = await options.database.withSystemTransaction((tx) =>
+      mfaStatusFor(tx, options.environment, authenticated.tokenDigest),
+    );
+    if (mfa.required && !mfa.verified)
+      throw new ApiError(403, twoStepRequiredMessage);
+    return authenticated;
+  };
 
   app.post(
     '/auth/password-reset',
@@ -272,3 +262,34 @@ export const accountSecurityRoutes: FastifyPluginAsync<Options> = async (
     },
   );
 };
+
+/** The caller's live session, with the CSRF double submit checked on writes. */
+export async function authenticateSessionRequest(
+  database: Database,
+  environment: Environment,
+  request: FastifyRequest,
+  write: boolean,
+) {
+  const token = request.cookies[sessionCookieName];
+  const authenticated = await resolveSession(database, environment, token);
+  if (authenticated === undefined || token === undefined)
+    throw new ApiError(401, 'Authentication is required');
+  if (write) {
+    const cookie = request.cookies[csrfCookieName];
+    const header = readSingleHeader(request.headers['x-csrf-token']);
+    if (
+      cookie === undefined ||
+      header === undefined ||
+      cookie !== header ||
+      !securityTokenMatchesDigest(
+        header,
+        parseSecurityTokenDigest(authenticated.session.csrfTokenDigest),
+      )
+    )
+      throw new ApiError(403, 'CSRF validation failed');
+  }
+  return {
+    ...authenticated,
+    tokenDigest: digestSecurityToken(parseOpaqueSecurityToken(token)),
+  };
+}

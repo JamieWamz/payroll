@@ -1,8 +1,19 @@
+export interface MfaStatus {
+  enrolled: boolean;
+  verified: boolean;
+  required: boolean;
+  recoveryCodesLeft: number;
+}
 export interface Session {
   companies: { id: string; code: string; name: string; membershipId: string }[];
   csrfToken: string;
   user: { id: string; displayName: string; email: string };
+  /** Two-step sign-in state for this session (ADR 0017). */
+  mfa?: MfaStatus;
 }
+/** The session still has to set up or pass two-step sign-in. */
+export const needsTwoStep = (session: Session) =>
+  session.mfa !== undefined && session.mfa.required && !session.mfa.verified;
 export class RequestError extends Error {
   constructor(
     message: string,

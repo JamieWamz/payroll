@@ -21,6 +21,84 @@ afterEach(() => {
 });
 
 describe('account access', () => {
+  it('asks for a code after the password, then opens the workspace', async () => {
+    const base = {
+      companies: [],
+      csrfToken: 'csrf',
+      user: { id: 'u', email: 'owner@example.com', displayName: 'Owner' },
+    };
+    let verified = false;
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/mfa/verify')) {
+        verified = true;
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith('/auth/session'))
+        return json({
+          ...base,
+          mfa: {
+            enrolled: true,
+            verified,
+            required: true,
+            recoveryCodesLeft: 10,
+          },
+        });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Enter your code.' }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Six-digit code'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Enter your code.' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/auth/mfa/verify',
+      expect.objectContaining({ body: JSON.stringify({ code: '123456' }) }),
+    );
+  });
+  it('makes an Owner set up an authenticator app before anything else', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/mfa/enrol'))
+        return json({
+          setupKey: 'ABCD EFGH IJKL MNOP',
+          otpauthUri: 'otpauth://totp/ZamPayroll:owner?secret=ABCD',
+        });
+      if (url.endsWith('/auth/session'))
+        return json({
+          companies: [],
+          csrfToken: 'csrf',
+          user: { id: 'u', email: 'owner@example.com', displayName: 'Owner' },
+          mfa: {
+            enrolled: false,
+            verified: false,
+            required: true,
+            recoveryCodesLeft: 0,
+          },
+        });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Set up my authenticator app',
+      }),
+    );
+    expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {
+        name: 'open the link in your authenticator app',
+      }),
+    ).toHaveAttribute('href', 'otpauth://totp/ZamPayroll:owner?secret=ABCD');
+  });
   it('sends a reset link without saying whether the account exists', async () => {
     const answer =
       'If that email belongs to an account, we’ve sent a link to reset the password. It works for 30 minutes.';

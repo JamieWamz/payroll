@@ -87,6 +87,8 @@ const environmentSchema = z
       .max(200)
       .default('ZamPayroll <no-reply@zampayroll.invalid>'),
     MAIL_OUTBOX_DIR: z.string().trim().min(1).max(500).default('.mail-outbox'),
+    /** Two-step sign-in for Owners, Administrators and enrolled users. */
+    MFA_ENFORCEMENT: z.enum(['required', 'off']).optional(),
     EMAIL_OUTBOX_POLL_MS: z.coerce
       .number()
       .int()
@@ -138,6 +140,16 @@ const environmentSchema = z
         });
       }
     }
+    if (
+      environment.MFA_ENFORCEMENT === 'off' &&
+      environment.NODE_ENV !== 'test'
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['MFA_ENFORCEMENT'],
+        message: 'can be off only in automated tests',
+      });
+    }
     if (['staging', 'production'].includes(environment.DEPLOYMENT_ENV)) {
       if (environment.DATA_ENCRYPTION_KEY === undefined)
         context.addIssue({
@@ -173,6 +185,13 @@ const environmentSchema = z
       });
     }
   })
+  // Tests default to off; MFA tests turn it on. Everything else is required.
+  .transform((environment) => ({
+    ...environment,
+    MFA_ENFORCEMENT:
+      environment.MFA_ENFORCEMENT ??
+      (environment.NODE_ENV === 'test' ? 'off' : 'required'),
+  }))
   .readonly();
 
 export type Environment = z.infer<typeof environmentSchema>;
