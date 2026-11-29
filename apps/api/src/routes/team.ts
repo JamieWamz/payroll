@@ -35,129 +35,142 @@ export const teamRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
 }> = async (app, options) => {
-  app.get('/companies/:companyId/access', async (request, reply) => {
-    const { companyId } = parse(companyParams, request.params);
-    const access = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'company.view',
-      },
-      async (_tx, principal) => ({
-        permissions: principal.permissionIdentifiers,
-      }),
-    );
-    return reply.header('cache-control', 'no-store').send(access);
-  });
-  app.get('/companies/:companyId/team', async (request, reply) => {
-    const { companyId } = parse(companyParams, request.params);
-    const result = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'users.manage',
-      },
-      async (tx, principal) => ({
-        currentMembershipId: principal.membershipId,
-        members: (
-          await tx.query(
-            'SELECT id,display_name AS "displayName",email,status,version::int,role_codes AS roles FROM app.list_company_team() ORDER BY display_name,id',
-          )
-        ).rows,
-        invitations: (
-          await tx.query(
-            `SELECT id,email,role_code AS role,CASE WHEN status='pending' AND expires_at<=statement_timestamp() THEN 'expired' ELSE status END AS status,expires_at AS "expiresAt",version FROM app.company_invitations WHERE company_id=app.current_company_id() ORDER BY created_at DESC,id LIMIT 100`,
-          )
-        ).rows,
-      }),
-    );
-    return reply.header('cache-control', 'no-store').send(result);
-  });
-  app.post('/companies/:companyId/team/invitations', async (request, reply) => {
-    const { companyId } = parse(companyParams, request.params);
-    const body = parse(
-      z
-        .object({
-          email: z.string().max(254),
-          role: z.enum(invitableStaffRoles),
-        })
-        .strict(),
-      request.body,
-    );
-    const email = createUserAccount({
-      id: randomUUID(),
-      email: body.email,
-      displayName: 'Invitation',
-    }).email;
-    const token = createOpaqueSecurityToken();
-    const invitation = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'users.manage',
-        requireCsrf: true,
-      },
-      async (tx, principal) => {
-        if (!canGrantRole(principal.permissionIdentifiers, body.role))
-          throw new ApiError(403, adminGrantMessage);
-        if (
-          (
+  app.get(
+    '/companies/:companyId/access',
+    { config: { permission: 'company.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(companyParams, request.params);
+      const access = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'company.view',
+        },
+        async (_tx, principal) => ({
+          permissions: principal.permissionIdentifiers,
+        }),
+      );
+      return reply.header('cache-control', 'no-store').send(access);
+    },
+  );
+  app.get(
+    '/companies/:companyId/team',
+    { config: { permission: 'users.manage' } },
+    async (request, reply) => {
+      const { companyId } = parse(companyParams, request.params);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'users.manage',
+        },
+        async (tx, principal) => ({
+          currentMembershipId: principal.membershipId,
+          members: (
             await tx.query(
-              'SELECT 1 FROM app.list_company_team() WHERE email=$1',
-              [email],
+              'SELECT id,display_name AS "displayName",email,status,version::int,role_codes AS roles FROM app.list_company_team() ORDER BY display_name,id',
             )
-          ).rows.length
-        )
-          throw new ApiError(
-            409,
-            'This account already belongs to the company. Manage its access below.',
-          );
-        if (
-          (
+          ).rows,
+          invitations: (
             await tx.query(
-              "SELECT 1 FROM app.company_invitations WHERE company_id=app.current_company_id() AND email=$1 AND status='pending' AND expires_at>statement_timestamp()",
-              [email],
+              `SELECT id,email,role_code AS role,CASE WHEN status='pending' AND expires_at<=statement_timestamp() THEN 'expired' ELSE status END AS status,expires_at AS "expiresAt",version FROM app.company_invitations WHERE company_id=app.current_company_id() ORDER BY created_at DESC,id LIMIT 100`,
             )
-          ).rows.length
-        )
-          throw new ApiError(
-            409,
-            'An active invitation already exists. Revoke it before creating a replacement.',
-          );
-        const id = randomUUID();
-        const result = (
-          await tx.query(
-            'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,statement_timestamp()+interval \'7 days\') RETURNING id,expires_at AS "expiresAt"',
-            [
-              id,
-              email,
-              body.role,
-              digestSecurityToken(token),
-              principal.membershipId,
-            ],
+          ).rows,
+        }),
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+  app.post(
+    '/companies/:companyId/team/invitations',
+    { config: { permission: 'users.manage' } },
+    async (request, reply) => {
+      const { companyId } = parse(companyParams, request.params);
+      const body = parse(
+        z
+          .object({
+            email: z.string().max(254),
+            role: z.enum(invitableStaffRoles),
+          })
+          .strict(),
+        request.body,
+      );
+      const email = createUserAccount({
+        id: randomUUID(),
+        email: body.email,
+        displayName: 'Invitation',
+      }).email;
+      const token = createOpaqueSecurityToken();
+      const invitation = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'users.manage',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          if (!canGrantRole(principal.permissionIdentifiers, body.role))
+            throw new ApiError(403, adminGrantMessage);
+          if (
+            (
+              await tx.query(
+                'SELECT 1 FROM app.list_company_team() WHERE email=$1',
+                [email],
+              )
+            ).rows.length
           )
-        ).rows[0]!;
-        await appendSuccessfulAuditEvent(tx, principal, request.id, {
-          eventType: 'team.invitation-created',
-          targetType: 'invitation',
-          targetId: id,
-        });
-        return result;
-      },
-    );
-    return reply
-      .header('cache-control', 'no-store')
-      .status(201)
-      .send({ ...invitation, token });
-  });
+            throw new ApiError(
+              409,
+              'This account already belongs to the company. Manage its access below.',
+            );
+          if (
+            (
+              await tx.query(
+                "SELECT 1 FROM app.company_invitations WHERE company_id=app.current_company_id() AND email=$1 AND status='pending' AND expires_at>statement_timestamp()",
+                [email],
+              )
+            ).rows.length
+          )
+            throw new ApiError(
+              409,
+              'An active invitation already exists. Revoke it before creating a replacement.',
+            );
+          const id = randomUUID();
+          const result = (
+            await tx.query(
+              'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,statement_timestamp()+interval \'7 days\') RETURNING id,expires_at AS "expiresAt"',
+              [
+                id,
+                email,
+                body.role,
+                digestSecurityToken(token),
+                principal.membershipId,
+              ],
+            )
+          ).rows[0]!;
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'team.invitation-created',
+            targetType: 'invitation',
+            targetId: id,
+          });
+          return result;
+        },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .status(201)
+        .send({ ...invitation, token });
+    },
+  );
   app.post(
     '/companies/:companyId/team/invitations/:id/revoke',
+    { config: { permission: 'users.manage' } },
     async (request, reply) => {
       const { companyId, id } = parse(
         companyParams.extend({ id: z.uuid() }),
@@ -198,6 +211,7 @@ export const teamRoutes: FastifyPluginAsync<{
   );
   app.patch(
     '/companies/:companyId/team/members/:id',
+    { config: { permission: 'users.manage' } },
     async (request, reply) => {
       const { companyId, id } = parse(
         companyParams.extend({ id: z.uuid() }),
@@ -262,6 +276,7 @@ export const teamRoutes: FastifyPluginAsync<{
   );
   app.put(
     '/companies/:companyId/team/members/:id/role',
+    { config: { permission: 'users.manage' } },
     async (request, reply) => {
       const { companyId, id } = parse(
         companyParams.extend({ id: z.uuid() }),

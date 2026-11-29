@@ -132,42 +132,49 @@ const employmentEndSchema = z
 export const companyWorkforceRoutes: FastifyPluginAsync<
   CompanyWorkforceRoutesOptions
 > = async (app, options) => {
-  app.get('/companies/:companyId', async (request, reply) => {
-    const params = parseInput(companyParamsSchema, request.params);
-    const company = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId: params.companyId,
-        environment: options.environment,
-        permission: 'company.view',
-        request,
-      },
-      async (transaction) => findCompany(transaction),
-    );
-    if (company === undefined) {
-      throw new ApiError(404, 'Company was not found');
-    }
-    await reply
-      .header('cache-control', 'no-store')
-      .send(serializeCompany(company));
-  });
+  app.get(
+    '/companies/:companyId',
+    { config: { permission: 'company.view' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const company = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId: params.companyId,
+          environment: options.environment,
+          permission: 'company.view',
+          request,
+        },
+        async (transaction) => findCompany(transaction),
+      );
+      if (company === undefined) {
+        throw new ApiError(404, 'Company was not found');
+      }
+      await reply
+        .header('cache-control', 'no-store')
+        .send(serializeCompany(company));
+    },
+  );
 
-  app.patch('/companies/:companyId', async (request, reply) => {
-    const params = parseInput(companyParamsSchema, request.params);
-    const body = parseInput(companyUpdateSchema, request.body);
-    const normalizedName = normalizeCompanyName(body.name);
-    const company = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId: params.companyId,
-        environment: options.environment,
-        permission: 'company.edit',
-        request,
-        requireCsrf: true,
-      },
-      async (transaction, principal) => {
-        const updated = await transaction.query<CompanyRecord>(
-          `
+  app.patch(
+    '/companies/:companyId',
+    { config: { permission: 'company.edit' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const body = parseInput(companyUpdateSchema, request.body);
+      const normalizedName = normalizeCompanyName(body.name);
+      const company = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId: params.companyId,
+          environment: options.environment,
+          permission: 'company.edit',
+          request,
+          requireCsrf: true,
+        },
+        async (transaction, principal) => {
+          const updated = await transaction.query<CompanyRecord>(
+            `
             UPDATE app.companies
             SET name = $1,
                 version = version + 1,
@@ -182,39 +189,43 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
               version::text AS version,
               updated_at AS "updatedAt"
           `,
-          [normalizedName, body.expectedVersion],
-        );
-        const companyRecord = updated.rows[0];
-        if (companyRecord === undefined) {
-          throw new ApiError(409, 'Company was changed by another request');
-        }
-        await appendSuccessfulAuditEvent(transaction, principal, request.id, {
-          eventType: 'company.profile-updated',
-          targetId: companyRecord.id,
-          targetType: 'company',
-        });
-        return companyRecord;
-      },
-    );
-    await reply
-      .header('cache-control', 'no-store')
-      .send(serializeCompany(company));
-  });
+            [normalizedName, body.expectedVersion],
+          );
+          const companyRecord = updated.rows[0];
+          if (companyRecord === undefined) {
+            throw new ApiError(409, 'Company was changed by another request');
+          }
+          await appendSuccessfulAuditEvent(transaction, principal, request.id, {
+            eventType: 'company.profile-updated',
+            targetId: companyRecord.id,
+            targetType: 'company',
+          });
+          return companyRecord;
+        },
+      );
+      await reply
+        .header('cache-control', 'no-store')
+        .send(serializeCompany(company));
+    },
+  );
 
-  app.get('/companies/:companyId/employees', async (request, reply) => {
-    const params = parseInput(companyParamsSchema, request.params);
-    const query = parseInput(employeeListSchema, request.query);
-    const employees = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId: params.companyId,
-        environment: options.environment,
-        permission: 'employee.view',
-        request,
-      },
-      async (transaction) => {
-        const result = await transaction.query<EmployeeRecord>(
-          `
+  app.get(
+    '/companies/:companyId/employees',
+    { config: { permission: 'employee.view' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const query = parseInput(employeeListSchema, request.query);
+      const employees = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId: params.companyId,
+          environment: options.environment,
+          permission: 'employee.view',
+          request,
+        },
+        async (transaction) => {
+          const result = await transaction.query<EmployeeRecord>(
+            `
             SELECT
               id,
               company_id AS "companyId",
@@ -232,89 +243,102 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
             ORDER BY CASE WHEN $5 = 'number' THEN employee_number ELSE family_name END, given_name, employee_number, id
             LIMIT $2 OFFSET $4
           `,
-          [
-            query.status ?? null,
-            query.limit,
-            query.search,
-            query.offset,
-            query.sort,
-          ],
-        );
-        return result.rows;
-      },
-    );
-    await reply.header('cache-control', 'no-store').send({
-      items: employees.map(serializeEmployee),
-      limit: query.limit,
-    });
-  });
-
-  app.post('/companies/:companyId/employees', async (request, reply) => {
-    const params = parseInput(companyParamsSchema, request.params);
-    const body = parseInput(employeeCreateSchema, request.body);
-    const employee = createEmployee({
-      companyId: params.companyId,
-      employeeNumber: body.employeeNumber,
-      familyName: body.familyName,
-      givenName: body.givenName,
-      id: randomUUID(),
-      ...(body.middleName === undefined ? {} : { middleName: body.middleName }),
-    });
-    const employment =
-      body.employment === undefined
-        ? undefined
-        : createEmployment(employee, {
-            id: randomUUID(),
-            positionTitle: body.employment.positionTitle,
-            startsOn: body.employment.startsOn,
-            ...(body.employment.endsOn === undefined
-              ? {}
-              : { endsOn: body.employment.endsOn }),
-          });
-
-    try {
-      await withAuthorizedCompanyTransaction(
-        options.database,
-        {
-          companyId: params.companyId,
-          environment: options.environment,
-          permission: 'employee.edit',
-          request,
-          requireCsrf: true,
-        },
-        async (transaction, principal) => {
-          await insertEmployee(transaction, employee);
-          if (employment !== undefined) {
-            await insertEmployment(transaction, employment);
-          }
-          await appendSuccessfulAuditEvent(transaction, principal, request.id, {
-            eventType: 'workforce.employee-created',
-            targetId: employee.id,
-            targetType: 'employee',
-          });
+            [
+              query.status ?? null,
+              query.limit,
+              query.search,
+              query.offset,
+              query.sort,
+            ],
+          );
+          return result.rows;
         },
       );
-    } catch (error) {
-      if (isPostgresError(error, '23505')) {
-        throw new ApiError(409, 'Employee or employment already exists');
-      }
-      throw error;
-    }
-
-    await reply
-      .status(201)
-      .header('cache-control', 'no-store')
-      .send({
-        ...serializeEmployeeDomain(employee),
-        employment:
-          employment === undefined
-            ? null
-            : serializeEmploymentDomain(employment),
+      await reply.header('cache-control', 'no-store').send({
+        items: employees.map(serializeEmployee),
+        limit: query.limit,
       });
-  });
+    },
+  );
+
+  app.post(
+    '/companies/:companyId/employees',
+    { config: { permission: 'employee.edit' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const body = parseInput(employeeCreateSchema, request.body);
+      const employee = createEmployee({
+        companyId: params.companyId,
+        employeeNumber: body.employeeNumber,
+        familyName: body.familyName,
+        givenName: body.givenName,
+        id: randomUUID(),
+        ...(body.middleName === undefined
+          ? {}
+          : { middleName: body.middleName }),
+      });
+      const employment =
+        body.employment === undefined
+          ? undefined
+          : createEmployment(employee, {
+              id: randomUUID(),
+              positionTitle: body.employment.positionTitle,
+              startsOn: body.employment.startsOn,
+              ...(body.employment.endsOn === undefined
+                ? {}
+                : { endsOn: body.employment.endsOn }),
+            });
+
+      try {
+        await withAuthorizedCompanyTransaction(
+          options.database,
+          {
+            companyId: params.companyId,
+            environment: options.environment,
+            permission: 'employee.edit',
+            request,
+            requireCsrf: true,
+          },
+          async (transaction, principal) => {
+            await insertEmployee(transaction, employee);
+            if (employment !== undefined) {
+              await insertEmployment(transaction, employment);
+            }
+            await appendSuccessfulAuditEvent(
+              transaction,
+              principal,
+              request.id,
+              {
+                eventType: 'workforce.employee-created',
+                targetId: employee.id,
+                targetType: 'employee',
+              },
+            );
+          },
+        );
+      } catch (error) {
+        if (isPostgresError(error, '23505')) {
+          throw new ApiError(409, 'Employee or employment already exists');
+        }
+        throw error;
+      }
+
+      await reply
+        .status(201)
+        .header('cache-control', 'no-store')
+        .send({
+          ...serializeEmployeeDomain(employee),
+          employment:
+            employment === undefined
+              ? null
+              : serializeEmploymentDomain(employment),
+        });
+    },
+  );
 
   app.get(
     '/companies/:companyId/employees/:employeeId',
+    { config: { permission: 'employee.view' } },
     async (request, reply) => {
       const params = parseInput(employeeParamsSchema, request.params);
       const employeeId = parseEntityId(params.employeeId, 'Employee');
@@ -347,6 +371,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
 
   app.patch(
     '/companies/:companyId/employees/:employeeId',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const params = parseInput(employeeParamsSchema, request.params);
       const employeeId = parseEntityId(params.employeeId, 'Employee');
@@ -464,6 +489,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/employees/:employeeId/employments',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const params = parseInput(employeeParamsSchema, request.params);
       const employeeId = parseEntityId(params.employeeId, 'Employee');
@@ -524,6 +550,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
 
   app.patch(
     '/companies/:companyId/employees/:employeeId/employments/:employmentId',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const params = parseInput(employmentParamsSchema, request.params);
       const employeeId = parseEntityId(params.employeeId, 'Employee');

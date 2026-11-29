@@ -227,79 +227,88 @@ export const payrollRunRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
 }> = async (app, options) => {
-  app.get('/companies/:companyId/payroll-overview', async (request, reply) => {
-    const { companyId } = parse(
-      z.object({ companyId: z.uuid() }),
-      request.params,
-    );
-    const result = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'payroll.view',
-      },
-      async (tx) => {
-        const counts = (
-          await tx.query<{
-            employees: number;
-            missingSalaries: number;
-            verifiedRules: number;
-            periods: number;
-          }>(`SELECT
+  app.get(
+    '/companies/:companyId/payroll-overview',
+    { config: { permission: 'payroll.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.view',
+        },
+        async (tx) => {
+          const counts = (
+            await tx.query<{
+              employees: number;
+              missingSalaries: number;
+              verifiedRules: number;
+              periods: number;
+            }>(`SELECT
         (SELECT count(*)::int FROM app.employees WHERE company_id=app.current_company_id() AND status='active') AS employees,
         (SELECT count(*)::int FROM app.employees e WHERE e.company_id=app.current_company_id() AND e.status='active' AND NOT EXISTS (SELECT 1 FROM app.employments j JOIN app.salaries s ON s.company_id=j.company_id AND s.employment_id=j.id WHERE j.company_id=e.company_id AND j.employee_id=e.id AND j.starts_on<=CURRENT_DATE AND (j.ends_on IS NULL OR j.ends_on>=CURRENT_DATE) AND s.starts_on<=CURRENT_DATE AND (s.ends_on IS NULL OR s.ends_on>=CURRENT_DATE))) AS "missingSalaries",
         (SELECT count(*)::int FROM app.statutory_configurations WHERE company_id=app.current_company_id() AND status='verified' AND effective_from<=CURRENT_DATE AND (effective_to IS NULL OR effective_to>=CURRENT_DATE)) AS "verifiedRules",
         (SELECT count(*)::int FROM app.payroll_periods WHERE company_id=app.current_company_id()) AS periods`)
-        ).rows[0]!;
-        const runs = (
-          await tx.query<RunRow>(
-            `${selectRun} AND r.cancelled_at IS NULL ORDER BY p.starts_on DESC,r.id LIMIT 6`,
-          )
-        ).rows;
-        const latest = runs[0] ? await runView(tx, runs[0].id) : null;
-        return { counts, runs, latest };
-      },
-    );
-    return reply.header('cache-control', 'no-store').send(result);
-  });
-  app.get('/companies/:companyId/payroll-runs', async (request, reply) => {
-    const { companyId } = parse(
-      z.object({ companyId: z.uuid() }),
-      request.params,
-    );
-    const query = parse(
-      z
-        .object({
-          limit: z.coerce.number().int().min(1).max(100).default(50),
-          employeeId: z.uuid().optional(),
-        })
-        .strict(),
-      request.query,
-    );
-    const items = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'payroll.view',
-      },
-      async (tx) =>
-        (
-          await tx.query(
-            `${selectRun} AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM app.payroll_run_employees re WHERE re.company_id = r.company_id AND re.payroll_run_id = r.id AND re.employee_id = $1)) ORDER BY p.starts_on DESC, r.id LIMIT $2`,
-            [query.employeeId ?? null, query.limit],
-          )
-        ).rows,
-    );
-    return reply
-      .header('cache-control', 'no-store')
-      .send({ items, limit: query.limit });
-  });
+          ).rows[0]!;
+          const runs = (
+            await tx.query<RunRow>(
+              `${selectRun} AND r.cancelled_at IS NULL ORDER BY p.starts_on DESC,r.id LIMIT 6`,
+            )
+          ).rows;
+          const latest = runs[0] ? await runView(tx, runs[0].id) : null;
+          return { counts, runs, latest };
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+  app.get(
+    '/companies/:companyId/payroll-runs',
+    { config: { permission: 'payroll.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      const query = parse(
+        z
+          .object({
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+            employeeId: z.uuid().optional(),
+          })
+          .strict(),
+        request.query,
+      );
+      const items = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.view',
+        },
+        async (tx) =>
+          (
+            await tx.query(
+              `${selectRun} AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM app.payroll_run_employees re WHERE re.company_id = r.company_id AND re.payroll_run_id = r.id AND re.employee_id = $1)) ORDER BY p.starts_on DESC, r.id LIMIT $2`,
+              [query.employeeId ?? null, query.limit],
+            )
+          ).rows,
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .send({ items, limit: query.limit });
+    },
+  );
   app.get(
     '/companies/:companyId/payroll-runs/:runId',
+    { config: { permission: 'payroll.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
       const result = await withAuthorizedCompanyTransaction(
@@ -315,135 +324,140 @@ export const payrollRunRoutes: FastifyPluginAsync<{
       return reply.header('cache-control', 'no-store').send(result);
     },
   );
-  app.post('/companies/:companyId/payroll-runs', async (request, reply) => {
-    const { companyId } = parse(
-      z.object({ companyId: z.uuid() }),
-      request.params,
-    );
-    const body = parse(
-      z
-        .object({
-          payrollPeriodId: z.uuid(),
-          statutoryConfigurationId: z.uuid(),
-          employeeIds: z.array(z.uuid()).min(1).max(1000),
-        })
-        .strict(),
-      request.body,
-    );
-    const id = randomUUID();
-    try {
-      await withAuthorizedCompanyTransaction(
-        options.database,
-        {
-          companyId,
-          environment: options.environment,
-          request,
-          permission: 'payroll.create',
-          requireCsrf: true,
-        },
-        async (tx, principal) => {
-          await tx.query(
-            'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
-            [`${companyId}:payroll`],
-          );
-          const p = (
-            await tx.query<{
-              id: string;
-              companyId: string;
-              code: string;
-              startsOn: string;
-              endsOn: string;
-              paymentDate: string;
-              kind: string;
-            }>(
-              `SELECT id,company_id AS "companyId",code,starts_on::text AS "startsOn",ends_on::text AS "endsOn",payment_date::text AS "paymentDate",kind FROM app.payroll_periods WHERE company_id = app.current_company_id() AND id = $1`,
-              [body.payrollPeriodId],
-            )
-          ).rows[0];
-          if (!p) throw new ApiError(404, 'Payroll period was not found');
-          const run = createDraftPayrollRun({
-            id,
+  app.post(
+    '/companies/:companyId/payroll-runs',
+    { config: { permission: 'payroll.create' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      const body = parse(
+        z
+          .object({
+            payrollPeriodId: z.uuid(),
+            statutoryConfigurationId: z.uuid(),
+            employeeIds: z.array(z.uuid()).min(1).max(1000),
+          })
+          .strict(),
+        request.body,
+      );
+      const id = randomUUID();
+      try {
+        await withAuthorizedCompanyTransaction(
+          options.database,
+          {
             companyId,
-            createdAt: new Date().toISOString(),
-            createdByMembershipId: principal.membershipId,
-            employeeIds: body.employeeIds,
-            payrollPeriod: createPayrollPeriod(p),
-            statutoryConfiguration: await loadPayrollConfiguration(
-              tx,
-              body.statutoryConfigurationId,
-            ),
-          });
-          assertMonthlyPeriod(run);
-          await tx.query(
-            `INSERT INTO app.payroll_runs(id,company_id,payroll_period_id,statutory_configuration_id,created_by_membership_id) VALUES($1,$2,$3,$4,$5)`,
-            [
-              id,
-              companyId,
-              body.payrollPeriodId,
-              body.statutoryConfigurationId,
-              principal.membershipId,
-            ],
-          );
-          for (const employeeId of run.employeeIds) {
-            const employment = (
+            environment: options.environment,
+            request,
+            permission: 'payroll.create',
+            requireCsrf: true,
+          },
+          async (tx, principal) => {
+            await tx.query(
+              'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+              [`${companyId}:payroll`],
+            );
+            const p = (
               await tx.query<{
                 id: string;
-                name: string;
-                employeeNumber: string;
+                companyId: string;
+                code: string;
+                startsOn: string;
+                endsOn: string;
+                paymentDate: string;
+                kind: string;
               }>(
-                `SELECT j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber" FROM app.employments j JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.company_id = app.current_company_id() AND j.employee_id = $1 AND e.status = 'active' AND j.starts_on <= $2::date AND (j.ends_on IS NULL OR j.ends_on >= $3::date)`,
-                [employeeId, p.startsOn, p.endsOn],
+                `SELECT id,company_id AS "companyId",code,starts_on::text AS "startsOn",ends_on::text AS "endsOn",payment_date::text AS "paymentDate",kind FROM app.payroll_periods WHERE company_id = app.current_company_id() AND id = $1`,
+                [body.payrollPeriodId],
               )
             ).rows[0];
-            if (!employment)
-              throw new ApiError(
-                400,
-                `${employeeId}: select an active employee whose employment covers the month.`,
-              );
+            if (!p) throw new ApiError(404, 'Payroll period was not found');
+            const run = createDraftPayrollRun({
+              id,
+              companyId,
+              createdAt: new Date().toISOString(),
+              createdByMembershipId: principal.membershipId,
+              employeeIds: body.employeeIds,
+              payrollPeriod: createPayrollPeriod(p),
+              statutoryConfiguration: await loadPayrollConfiguration(
+                tx,
+                body.statutoryConfigurationId,
+              ),
+            });
+            assertMonthlyPeriod(run);
             await tx.query(
-              `INSERT INTO app.payroll_run_employees(id,company_id,payroll_run_id,employee_id,employment_id,input_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+              `INSERT INTO app.payroll_runs(id,company_id,payroll_period_id,statutory_configuration_id,created_by_membership_id) VALUES($1,$2,$3,$4,$5)`,
               [
-                randomUUID(),
-                companyId,
                 id,
-                employeeId,
-                employment.id,
-                encode({
-                  identity: {
-                    name: employment.name,
-                    employeeNumber: employment.employeeNumber,
-                  },
-                }),
+                companyId,
+                body.payrollPeriodId,
+                body.statutoryConfigurationId,
+                principal.membershipId,
               ],
             );
-          }
-          await appendSuccessfulAuditEvent(tx, principal, request.id, {
-            eventType: 'payroll.run-created',
-            targetType: 'payroll-run',
-            targetId: id,
-          });
-        },
-      );
-    } catch (error) {
-      if (
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        error.code === '23505'
-      )
-        throw new ApiError(
-          409,
-          'This period already has a payroll run. Open the existing run.',
+            for (const employeeId of run.employeeIds) {
+              const employment = (
+                await tx.query<{
+                  id: string;
+                  name: string;
+                  employeeNumber: string;
+                }>(
+                  `SELECT j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber" FROM app.employments j JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.company_id = app.current_company_id() AND j.employee_id = $1 AND e.status = 'active' AND j.starts_on <= $2::date AND (j.ends_on IS NULL OR j.ends_on >= $3::date)`,
+                  [employeeId, p.startsOn, p.endsOn],
+                )
+              ).rows[0];
+              if (!employment)
+                throw new ApiError(
+                  400,
+                  `${employeeId}: select an active employee whose employment covers the month.`,
+                );
+              await tx.query(
+                `INSERT INTO app.payroll_run_employees(id,company_id,payroll_run_id,employee_id,employment_id,input_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+                [
+                  randomUUID(),
+                  companyId,
+                  id,
+                  employeeId,
+                  employment.id,
+                  encode({
+                    identity: {
+                      name: employment.name,
+                      employeeNumber: employment.employeeNumber,
+                    },
+                  }),
+                ],
+              );
+            }
+            await appendSuccessfulAuditEvent(tx, principal, request.id, {
+              eventType: 'payroll.run-created',
+              targetType: 'payroll-run',
+              targetId: id,
+            });
+          },
         );
-      throw error;
-    }
-    return reply
-      .status(201)
-      .header('cache-control', 'no-store')
-      .send({ id, status: 'draft', version: 1 });
-  });
+      } catch (error) {
+        if (
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === '23505'
+        )
+          throw new ApiError(
+            409,
+            'This period already has a payroll run. Open the existing run.',
+          );
+        throw error;
+      }
+      return reply
+        .status(201)
+        .header('cache-control', 'no-store')
+        .send({ id, status: 'draft', version: 1 });
+    },
+  );
   app.post(
     '/companies/:companyId/payroll-runs/:runId/cancel',
+    { config: { permission: 'payroll.create' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
       const body = parse(
@@ -495,6 +509,16 @@ export const payrollRunRoutes: FastifyPluginAsync<{
   for (const action of ['calculate', 'approve', 'finalize'] as const) {
     app.post(
       `/companies/:companyId/payroll-runs/:runId/${action}`,
+      {
+        config: {
+          permission:
+            action === 'calculate'
+              ? 'payroll.create'
+              : action === 'approve'
+                ? 'payroll.approve'
+                : 'payroll.finalize',
+        },
+      },
       async (request, reply) => {
         const { companyId, runId } = parse(runParams, request.params);
         const body = parse(

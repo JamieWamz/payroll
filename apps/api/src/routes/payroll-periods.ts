@@ -55,68 +55,81 @@ const createSchema = z
 export const payrollPeriodRoutes: FastifyPluginAsync<
   PayrollPeriodRoutesOptions
 > = async (app, options) => {
-  app.get('/companies/:companyId/payroll-periods', async (request, reply) => {
-    const params = parseInput(paramsSchema, request.params);
-    const query = parseInput(listSchema, request.query);
-    const records = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId: params.companyId,
-        environment: options.environment,
-        permission: 'payroll.view',
-        request,
-      },
-      (transaction) => findPeriods(transaction, query.kind, query.limit),
-    );
-    await reply.header('cache-control', 'no-store').send({
-      items: records.map(serializePayrollPeriodRecord),
-      limit: query.limit,
-    });
-  });
-
-  app.post('/companies/:companyId/payroll-periods', async (request, reply) => {
-    const params = parseInput(paramsSchema, request.params);
-    const companyId = parseEntityId(params.companyId, 'Company');
-    const body = parseInput(createSchema, request.body);
-    try {
-      const period = await withAuthorizedCompanyTransaction(
+  app.get(
+    '/companies/:companyId/payroll-periods',
+    { config: { permission: 'payroll.view' } },
+    async (request, reply) => {
+      const params = parseInput(paramsSchema, request.params);
+      const query = parseInput(listSchema, request.query);
+      const records = await withAuthorizedCompanyTransaction(
         options.database,
         {
-          companyId,
+          companyId: params.companyId,
           environment: options.environment,
-          permission: 'payroll.create',
+          permission: 'payroll.view',
           request,
-          requireCsrf: true,
         },
-        async (transaction, principal) => {
-          const created = createPayrollPeriod({
-            code: body.code,
-            companyId,
-            endsOn: body.endsOn,
-            id: randomUUID(),
-            paymentDate: body.paymentDate,
-            startsOn: body.startsOn,
-            ...(body.kind === undefined ? {} : { kind: body.kind }),
-          });
-          const current = (await findPeriods(transaction)).map(toDomain);
-          assertPayrollPeriodSchedule(companyId, [...current, created]);
-          await insertPeriod(transaction, created);
-          await appendSuccessfulAuditEvent(transaction, principal, request.id, {
-            eventType: 'payroll.period-created',
-            targetId: created.id,
-            targetType: 'payroll-period',
-          });
-          return created;
-        },
+        (transaction) => findPeriods(transaction, query.kind, query.limit),
       );
-      await reply
-        .status(201)
-        .header('cache-control', 'no-store')
-        .send(serializePayrollPeriod(period));
-    } catch (error) {
-      throw mapPayrollPeriodConflict(error);
-    }
-  });
+      await reply.header('cache-control', 'no-store').send({
+        items: records.map(serializePayrollPeriodRecord),
+        limit: query.limit,
+      });
+    },
+  );
+
+  app.post(
+    '/companies/:companyId/payroll-periods',
+    { config: { permission: 'payroll.create' } },
+    async (request, reply) => {
+      const params = parseInput(paramsSchema, request.params);
+      const companyId = parseEntityId(params.companyId, 'Company');
+      const body = parseInput(createSchema, request.body);
+      try {
+        const period = await withAuthorizedCompanyTransaction(
+          options.database,
+          {
+            companyId,
+            environment: options.environment,
+            permission: 'payroll.create',
+            request,
+            requireCsrf: true,
+          },
+          async (transaction, principal) => {
+            const created = createPayrollPeriod({
+              code: body.code,
+              companyId,
+              endsOn: body.endsOn,
+              id: randomUUID(),
+              paymentDate: body.paymentDate,
+              startsOn: body.startsOn,
+              ...(body.kind === undefined ? {} : { kind: body.kind }),
+            });
+            const current = (await findPeriods(transaction)).map(toDomain);
+            assertPayrollPeriodSchedule(companyId, [...current, created]);
+            await insertPeriod(transaction, created);
+            await appendSuccessfulAuditEvent(
+              transaction,
+              principal,
+              request.id,
+              {
+                eventType: 'payroll.period-created',
+                targetId: created.id,
+                targetType: 'payroll-period',
+              },
+            );
+            return created;
+          },
+        );
+        await reply
+          .status(201)
+          .header('cache-control', 'no-store')
+          .send(serializePayrollPeriod(period));
+      } catch (error) {
+        throw mapPayrollPeriodConflict(error);
+      }
+    },
+  );
 };
 
 function parseInput<Schema extends z.ZodType>(

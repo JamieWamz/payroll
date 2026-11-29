@@ -106,6 +106,7 @@ export const compensationRoutes: FastifyPluginAsync<
 > = async (app, options) => {
   app.get(
     '/companies/:companyId/employments/:employmentId/compensation',
+    { config: { permission: 'compensation.view' } },
     async (request, reply) => {
       const params = parseInput(paramsSchema, request.params);
       const employmentId = parseEntityId(params.employmentId, 'Employment');
@@ -137,6 +138,7 @@ export const compensationRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/employments/:employmentId/salaries',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(paramsSchema, request.params);
       const employmentId = parseEntityId(params.employmentId, 'Employment');
@@ -188,6 +190,7 @@ export const compensationRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/employments/:employmentId/components',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(paramsSchema, request.params);
       const employmentId = parseEntityId(params.employmentId, 'Employment');
@@ -242,6 +245,7 @@ export const compensationRoutes: FastifyPluginAsync<
 
   app.patch(
     '/companies/:companyId/employments/:employmentId/salaries/:salaryId/end',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(salaryParamsSchema, request.params);
       const employmentId = parseEntityId(params.employmentId, 'Employment');
@@ -319,6 +323,7 @@ export const compensationRoutes: FastifyPluginAsync<
 
   app.patch(
     '/companies/:companyId/employments/:employmentId/components/:componentId/end',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(componentParamsSchema, request.params);
       const employmentId = parseEntityId(params.employmentId, 'Employment');
