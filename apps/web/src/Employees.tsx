@@ -597,8 +597,19 @@ function EmployeeDetails({
   const { data, error } = useRemote<{
     details: Record<string, string>;
     version: number;
+    sensitiveHidden?: boolean;
   }>(path, revision);
   if (!data) return <Loading error={error} />;
+  if (data.sensitiveHidden)
+    return (
+      <section className="card">
+        <h2>Tax and bank details are hidden</h2>
+        <p>
+          Your role can’t see NRC, TPIN, NAPSA, NHIMA or bank details. Ask your
+          company’s Owner if you need them.
+        </p>
+      </section>
+    );
   const groups = [
     {
       title: 'Tax & statutory identifiers',
@@ -634,6 +645,10 @@ function EmployeeDetails({
   ];
   return (
     <>
+      <p className="muted sensitive-note">
+        NRC, tax and bank details are personal data. Each time someone opens
+        this tab, your company’s activity log records who it was.
+      </p>
       {groups.map((group) => (
         <EntryForm
           key={`${group.title}:${revision}`}

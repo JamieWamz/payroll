@@ -1,3 +1,4 @@
+import { appendSuccessfulAuditEvent } from './audit.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type {
@@ -141,7 +142,20 @@ export const bankingRoutes: FastifyPluginAsync<{
           request,
           permission: 'reports.view',
         },
-        (tx) => instructions(tx, runId),
+        async (tx, principal) => {
+          const result = await instructions(tx, runId);
+          // Bank account numbers for everyone in the run: record who saw them.
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: {
+              kind: 'bank-instructions',
+              employees: result.items.length,
+            },
+          });
+          return result;
+        },
       );
       return reply.header('cache-control', 'no-store').send(result);
     },
