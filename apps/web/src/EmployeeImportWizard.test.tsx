@@ -1,0 +1,523 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EmployeeImportWizard } from './EmployeeImportWizard';
+import type { Draft, PreviewRow } from './import-wizard';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const fields: Draft['fields'] = [
+  { key: 'employeeNumber', label: 'Employee number', group: 'person' },
+  { key: 'fullName', label: 'Full name (we split it)', group: 'person' },
+  { key: 'givenName', label: 'First name(s)', group: 'person' },
+  { key: 'familyName', label: 'Surname', group: 'person' },
+  { key: 'positionTitle', label: 'Job title', group: 'job' },
+  { key: 'startsOn', label: 'Start date', group: 'job' },
+  { key: 'salary', label: 'Monthly basic salary (ZMW)', group: 'job' },
+  { key: 'accountNumber', label: 'Account number', group: 'bank' },
+  {
+    key: 'openingTaxableIncome',
+    label: 'Taxable income so far this year (ZMW)',
+    group: 'opening',
+  },
+  {
+    key: 'openingPaye',
+    label: 'PAYE paid so far this year (ZMW)',
+    group: 'opening',
+  },
+];
+
+const ready: PreviewRow = {
+  row: 4,
+  status: 'create',
+  values: {
+    employeeNumber: 'EMP-001',
+    givenName: 'Chanda',
+    familyName: 'Phiri',
+    positionTitle: 'Teacher',
+    startsOn: '2015-01-01',
+    salary: '12500.00',
+  },
+  display: {
+    salary: 'K 12,500.00',
+    positionTitle: 'Teacher',
+    startsOn: '2015-01-01',
+  },
+  issues: [],
+  changes: [
+    {
+      field: 'salary',
+      from: 'K12,500',
+      to: 'K 12,500.00',
+      rule: 'money-format',
+    },
+  ],
+  edited: [],
+};
+const broken: PreviewRow = {
+  row: 5,
+  status: 'needs-fixing',
+  values: {
+    employeeNumber: 'EMP-002',
+    givenName: 'Mwila',
+    familyName: 'Tembo',
+    positionTitle: 'Bursar',
+    salary: '9000.00',
+  },
+  display: { salary: 'K 9,000.00', positionTitle: 'Bursar' },
+  issues: [
+    {
+      field: 'startsOn',
+      severity: 'error',
+      message: "We couldn't read this date.",
+    },
+  ],
+  changes: [],
+  edited: [],
+};
+const existing: PreviewRow = {
+  row: 6,
+  status: 'skip',
+  skipReason: 'existing',
+  values: {
+    employeeNumber: 'EMP-003',
+    givenName: 'Natasha',
+    familyName: 'Banda',
+    accountNumber: '0001234567',
+  },
+  display: {},
+  issues: [],
+  changes: [],
+  edited: [],
+  match: {
+    employeeId: 'e3',
+    employeeNumber: 'EMP-003',
+    name: 'Natasha Banda',
+    matchedBy: ['employeeNumber'],
+    action: 'skip',
+    fields: [
+      {
+        field: 'accountNumber',
+        label: 'Account number',
+        current: '999',
+        incoming: '0001234567',
+        selected: false,
+        updatable: true,
+      },
+      {
+        field: 'salary',
+        label: 'Monthly basic salary (ZMW)',
+        current: 'K 8,000.00',
+        incoming: 'K 8,500.00',
+        selected: false,
+        updatable: false,
+        reason: 'Payroll is already finalized for that month.',
+      },
+    ],
+  },
+};
+
+function draft(
+  overrides: Partial<Draft['preview']> = {},
+  state: Partial<Draft['state']> = {},
+): Draft {
+  return {
+    draftId: 'd1',
+    revision: 1,
+    fileName: 'March payroll.xlsx',
+    kind: 'xlsx',
+    sheets: [
+      { index: 0, name: 'Summary', hidden: false, rows: 2 },
+      { index: 1, name: 'March 2026', hidden: false, rows: 15 },
+    ],
+    sheetPreview: [
+      ['Kafue Valley Academy: Payroll'],
+      [],
+      ['Man No.', 'Names', 'Basic Pay', 'Gross Pay'],
+    ],
+    state: {
+      sheet: 1,
+      headerRow: 2,
+      mapping: ['employeeNumber', 'fullName', 'salary', null],
+      nameOrder: 'auto',
+      employeeNumberSource: 'column',
+      opening: {
+        enabled: false,
+        blanksAsZero: { openingTaxableIncome: false, openingPaye: false },
+      },
+      fixes: {},
+      skips: [],
+      decisions: {},
+      ...state,
+    },
+    fields,
+    limits: { employeesPerImport: 250 },
+    preview: {
+      columns: [
+        {
+          index: 0,
+          letter: 'A',
+          header: 'Man No.',
+          field: 'employeeNumber',
+          suggestion: {
+            field: 'employeeNumber',
+            confidence: 'high',
+            reason: 'exact',
+          },
+          samples: ['EMP-001', 'EMP-002'],
+        },
+        {
+          index: 1,
+          letter: 'B',
+          header: 'Names',
+          field: 'fullName',
+          suggestion: {
+            field: 'fullName',
+            confidence: 'high',
+            reason: 'saved',
+          },
+          samples: ['PHIRI, Chanda'],
+        },
+        {
+          index: 2,
+          letter: 'C',
+          header: 'Basic Pay',
+          field: 'salary',
+          suggestion: { field: 'salary', confidence: 'high', reason: 'exact' },
+          samples: ['K12,500'],
+        },
+        {
+          index: 3,
+          letter: 'D',
+          header: 'Gross Pay',
+          field: null,
+          note: 'gross',
+          samples: ['14000'],
+        },
+      ],
+      rows: [ready, broken, existing],
+      blockers: [],
+      counts: {
+        rows: 3,
+        create: 1,
+        update: 0,
+        skip: 1,
+        needsFixing: 1,
+        warnings: 0,
+        changes: 1,
+      },
+      dateOrderEvidence: { dayFirst: true, monthFirst: false },
+      ...overrides,
+    },
+    previewDigest: 'a'.repeat(64),
+  };
+}
+
+function stubApi(responses: { patch?: Draft[]; commit?: unknown } = {}) {
+  const calls: {
+    method: string;
+    url: string;
+    body: unknown;
+    headers: Record<string, string>;
+  }[] = [];
+  const patches = [...(responses.patch ?? [])];
+  const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? 'GET';
+    const body =
+      typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
+    calls.push({
+      method,
+      url,
+      body,
+      headers: (init.headers ?? {}) as Record<string, string>,
+    });
+    if (url.endsWith('/employee-import-batches')) return json({ batches: [] });
+    if (method === 'POST' && url.endsWith('/employee-imports'))
+      return json(draft(), 201);
+    if (method === 'PATCH') return json(patches.shift() ?? draft());
+    if (url.endsWith('/commit'))
+      return json(
+        responses.commit ?? {
+          batchId: 'b1',
+          version: 1,
+          created: 1,
+          updated: 0,
+          skipped: 2,
+        },
+        201,
+      );
+    if (url.endsWith('/cancel')) return new Response(null, { status: 204 });
+    return json({ message: 'unexpected' }, 500);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return calls;
+}
+
+const renderWizard = (done = vi.fn()) =>
+  render(
+    <EmployeeImportWizard base="/companies/c1" csrf="token" done={done} />,
+  );
+
+async function uploadFile(name = 'March payroll.xlsx') {
+  const input = document.querySelector(
+    'input[type="file"]',
+  ) as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [new File(['PK'], name)] } });
+  await screen.findByRole('heading', {
+    name: 'Which sheet has your employees?',
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('employee import wizard', () => {
+  it('rejects legacy and oversized files before uploading', async () => {
+    const calls = stubApi();
+    renderWizard();
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'old.xls')] },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save As');
+    const big = new File(['x'], 'big.xlsx');
+    Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('smaller than 5 MB');
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it(
+    'uploads raw bytes with CSRF, then walks sheet, columns and setup',
+    { timeout: 15_000 },
+    async () => {
+      const calls = stubApi({
+        patch: [
+          draft(),
+          draft(
+            {},
+            {
+              firstPayrollMonth: '2026-12',
+              opening: {
+                enabled: true,
+                blanksAsZero: {
+                  openingTaxableIncome: true,
+                  openingPaye: false,
+                },
+              },
+            },
+          ),
+        ],
+      });
+      renderWizard();
+      await uploadFile();
+      const upload = calls.find((c) => c.method === 'POST')!;
+      expect(upload.headers['x-csrf-token']).toBe('token');
+      expect(upload.headers['content-type']).toContain('spreadsheetml');
+      expect(upload.body).toBeInstanceOf(File);
+      expect(
+        screen.getByText('Man No. · Names · Basic Pay · Gross Pay'),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Match your columns' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Used last time')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Gross pay includes allowances/),
+      ).toBeInTheDocument();
+      expect(screen.getByText('PHIRI, Chanda')).toBeInTheDocument();
+      fireEvent.change(
+        screen.getByLabelText('Field for column D (Gross Pay)'),
+        {
+          target: { value: 'accountNumber' },
+        },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save and continue' }),
+      );
+      await screen.findByRole('heading', {
+        name: 'When is your first payroll in ZamPayroll?',
+      });
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({
+        expectedRevision: 1,
+        mapping: ['employeeNumber', 'fullName', 'salary', 'accountNumber'],
+        employeeNumberSource: 'column',
+      });
+
+      fireEvent.change(screen.getByLabelText('First payroll month'), {
+        target: { value: '2026-12' },
+      });
+      fireEvent.click(
+        screen.getByLabelText(/Include each person's taxable income/),
+      );
+      fireEvent.click(
+        screen.getByLabelText('Treat blank taxable income as K 0.00'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Review employees' }));
+      await screen.findByRole('heading', { name: 'Review employees' });
+      expect(calls.filter((c) => c.method === 'PATCH')[1]!.body).toMatchObject({
+        firstPayrollMonth: '2026-12',
+        opening: {
+          enabled: true,
+          blanksAsZero: { openingTaxableIncome: true, openingPaye: false },
+        },
+      });
+    },
+  );
+
+  async function reachReview() {
+    renderWizard();
+    await uploadFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and continue' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review employees' }),
+    );
+    await screen.findByRole('heading', { name: 'Review employees' });
+  }
+
+  it('shows rows needing fixes first and sends inline fixes and skips', async () => {
+    const calls = stubApi();
+    await reachReview();
+    const card = screen.getByRole('article', { name: 'Row 5: Mwila Tembo' });
+    expect(
+      within(card).getByText("We couldn't read this date."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Continue to import' }),
+    ).toBeDisabled();
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Fix' }));
+    fireEvent.change(within(card).getByLabelText('Start date'), {
+      target: { value: '01/03/2024' },
+    });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save fixes' }));
+    await waitFor(() =>
+      expect(calls.at(-1)!.body).toMatchObject({
+        fixes: [{ row: 5, field: 'startsOn', value: '01/03/2024' }],
+      }),
+    );
+
+    fireEvent.click(
+      within(
+        screen.getByRole('article', { name: 'Row 5: Mwila Tembo' }),
+      ).getByRole('button', { name: 'Skip this row' }),
+    );
+    await waitFor(() =>
+      expect(calls.at(-1)!.body).toMatchObject({ skips: [5] }),
+    );
+  });
+
+  it('shows ZMW amounts and lists automatic changes', async () => {
+    stubApi();
+    await reachReview();
+    fireEvent.click(screen.getByRole('tab', { name: /Ready/ }));
+    const card = screen.getByRole('article', { name: 'Row 4: Chanda Phiri' });
+    expect(within(card).getByText('K 12,500.00')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Changes we made/ }));
+    expect(screen.getByText('K12,500')).toHaveClass('from');
+  });
+
+  it('never pre-ticks updates for existing employees and disables locked fields', async () => {
+    const calls = stubApi();
+    await reachReview();
+    fireEvent.click(screen.getByRole('tab', { name: /Already in ZamPayroll/ }));
+    const card = screen.getByRole('article', { name: 'Row 6: Natasha Banda' });
+    expect(
+      within(card).getByLabelText(/Skip this row, keep what is in ZamPayroll/),
+    ).toBeChecked();
+    fireEvent.click(
+      within(card).getByLabelText('Update only the fields I tick'),
+    );
+    const account = within(card).getByRole('checkbox', {
+      name: /Account number/,
+    });
+    const salary = within(card).getByRole('checkbox', {
+      name: /Monthly basic salary/,
+    });
+    expect(account).not.toBeChecked();
+    expect(salary).toBeDisabled();
+    expect(within(card).getByText(/already finalized/)).toBeInTheDocument();
+    fireEvent.click(account);
+    fireEvent.click(within(card).getByRole('button', { name: 'Save choice' }));
+    await waitFor(() =>
+      expect(calls.at(-1)!.body).toMatchObject({
+        decisions: [{ row: 6, action: 'update', fields: ['accountNumber'] }],
+      }),
+    );
+  });
+
+  it('commits with the reviewed digest, then offers the report and undo', async () => {
+    const clean = draft(
+      {
+        rows: [ready],
+        counts: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          needsFixing: 0,
+          warnings: 0,
+          changes: 1,
+        },
+      },
+      { firstPayrollMonth: '2026-12' },
+    );
+    const calls = stubApi({ patch: [clean, clean] });
+    const done = vi.fn();
+    renderWizard(done);
+    await uploadFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and continue' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review employees' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue to import' }),
+    );
+    expect(
+      screen.getByText(/monthly basic salaries from 1 December 2026/),
+    ).toBeInTheDocument();
+    const importButton = screen.getByRole('button', {
+      name: 'Import 1 employees',
+    });
+    expect(importButton).toBeDisabled();
+    fireEvent.click(
+      screen.getByLabelText('I reviewed these employees and salary amounts.'),
+    );
+    fireEvent.click(importButton);
+    expect(
+      await screen.findByText('Imported: 1 added, 0 updated, 2 skipped.'),
+    ).toBeInTheDocument();
+    expect(calls.find((c) => c.url.endsWith('/commit'))!.body).toEqual({
+      expectedRevision: 1,
+      previewDigest: 'a'.repeat(64),
+      confirmed: true,
+    });
+    expect(
+      screen.getByRole('button', { name: 'Undo import' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to employees' }));
+    expect(done).toHaveBeenCalledWith(1);
+  });
+});

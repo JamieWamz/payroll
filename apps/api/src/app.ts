@@ -20,6 +20,7 @@ import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
+import { employeeImportWizardRoutes } from './routes/employee-imports.js';
 import { workspaceSetupRoutes } from './routes/workspace-setup.js';
 import { healthRoutes } from './routes/health.js';
 import { payrollPeriodRoutes } from './routes/payroll-periods.js';
@@ -100,6 +101,11 @@ export async function buildApp({
   await app.register(bankingRoutes, { database, environment, prefix: '/api' });
   await app.register(teamRoutes, { database, environment, prefix: '/api' });
   await app.register(employeeImportRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(employeeImportWizardRoutes, {
     database,
     environment,
     prefix: '/api',

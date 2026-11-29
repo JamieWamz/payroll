@@ -94,14 +94,57 @@ checks open employment and salary records, and the rules step checks coverage of
 a saved regular period. Calculation still validates exact dates, selected employees,
 statutory identifiers and cumulative balances.
 
-**People → Import employees** downloads a header-only CSV template, accepts up to
-250 employees / 500 KB, validates each row and previews normalized records. Confirm
-review to create employee, employment, salary and optional payroll details in one
-transaction. Repeated employee numbers, stale review digests, invalid dates or
-amounts block the entire import. Existing records are never overwritten. Retrying
-a committed file is rejected as a duplicate. Import requires both workforce-write
-and compensation-write permissions. Opening tax balances are reviewed separately
-in each employee profile.
+**People → Import employees** opens the Excel import wizard
+([ADR 0015](decisions/0015-employee-import-wizard.md)). It accepts an `.xlsx`
+workbook or a CSV file of up to 5 MB and 250 employees. Legacy `.xls` files,
+`.xlsm` files and password-protected workbooks are refused, with instructions
+to save as `.xlsx`.
+
+The wizard has six steps:
+
+1. **Upload.** The API parses the file in a resource-limited worker. Formulas
+   are read as their last saved values, and nothing in the file is executed.
+2. **Sheet.** The API suggests the employee sheet and its heading row, skipping
+   title rows and blank rows.
+3. **Columns.** Each column gets a suggested field with example values.
+   Matching is fuzzy (for example, Basic, Basic Pay or Salary map to salary,
+   and Man No or Emp No map to employee number). Column choices are remembered
+   for the company's next import.
+   - NRC columns fill the NRC field. The NRC becomes the employee number only
+     if the user chooses that, or chooses automatic `EMP-001` numbering.
+   - Gross, net, allowance and deduction-amount columns are never imported.
+4. **Payroll start.** The user picks the first payroll month in ZamPayroll.
+   New salaries start on the 1st of that month, or on the employment start date
+   if later. Optionally, taxable income and PAYE so far this year are recorded
+   as of the end of the previous month. Blank cells must be filled in, or the
+   user explicitly chooses to treat blanks as K 0.00.
+5. **Review.** Rows can be fixed or skipped. The review shows every automatic
+   change, for example:
+   - `K 12,500` read as K 12,500.00
+   - dd/mm/yyyy, `1 Mar 2024` and Excel date numbers converted to dates
+   - zero-padded account numbers restored
+   - full names split into first name and surname
+   - extra spaces removed
+   - totals rows skipped
+
+   Amounts that are negative, ambiguous or have more than two decimals are
+   flagged, never rounded. Rows matching existing employees by employee number,
+   NRC or TPIN default to Skip. "Update only the fields I tick" shows current
+   and new values with nothing pre-ticked. Salary and opening-balance updates
+   are refused where finalized payroll would be contradicted.
+
+6. **Import.** Commit is atomic and requires the reviewed digest. It writes
+   audit events and an import report (CSV download).
+
+**Undo import** removes the employees the import added and restores the details
+it updated. It stays available until a payroll run includes any imported
+employee, and is refused if those records were edited after the import.
+
+Both workforce-write and compensation-write permissions are required.
+Unfinished drafts expire after two hours.
+
+The original CSV endpoint (`POST /employee-import`, exact template headings,
+create-only) remains available, with its header-only template.
 
 ## Team access
 

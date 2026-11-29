@@ -52,10 +52,11 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       fullPage: true,
     });
     await page.setViewportSize({ width: 1280, height: 800 });
+    // Self-service sign-up is offered; this test uses the optional
+    // operator-issued invitation path.
     await expect(
-      page.getByRole('button', { name: 'Create a workspace' }),
-    ).toHaveCount(0);
-    await expect(page.getByText(/Access is by invitation only/)).toBeVisible();
+      page.getByRole('button', { name: 'Create your workspace' }),
+    ).toBeVisible();
     await page.goto(`/#workspace-invite=${invitation.token}`);
     await expect(
       page.getByRole('heading', { name: 'Welcome to your workspace.' }),
@@ -66,7 +67,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       .getByRole('button', { name: 'Accept invitation & set up payroll' })
       .click();
     await expect(
-      page.getByRole('heading', { name: 'Setup', exact: true }),
+      page.getByRole('heading', { name: 'Get set up', exact: true }),
     ).toBeVisible();
     const session = await page.evaluate(async () => {
       const response = await fetch('/api/auth/session');
@@ -110,14 +111,39 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     console.info('Browser: registration complete');
     companyId = session.companies[0]!.id;
     userId = session.user.id;
+    // Pages live in five areas; secondary pages are section tabs.
+    const sections: Record<string, [area: string, section?: string]> = {
+      Overview: ['Overview'],
+      People: ['People'],
+      Payroll: ['Payroll', 'Payroll runs'],
+      'Payroll periods': ['Payroll', 'Pay schedule'],
+      Reports: ['Reports', 'Documents'],
+      'ZRA returns': ['Reports', 'Filings'],
+      'Bank batches': ['Reports', 'Bank'],
+      Settings: ['Settings', 'Company'],
+      'Statutory rules': ['Settings', 'Statutory rules'],
+      Team: ['Settings', 'Team'],
+      Gratuity: ['Settings', 'Gratuity'],
+      Compliance: ['Settings', 'Industry checks'],
+    };
     const nav = async (name: string) => {
       console.info(`Browser: opening ${name}`);
+      const [area, section] = sections[name] ?? [name];
       await page
         .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('button', { name: new RegExp(`\\b${name}$`) })
+        .getByRole('button', { name: area, exact: true })
         .click();
+      if (section)
+        await page
+          .getByRole('navigation', { name: `${area} sections` })
+          .getByRole('button', { name: section, exact: true })
+          .click();
       await expect(
-        page.getByRole('heading', { name, exact: true }),
+        page.getByRole('heading', {
+          level: 1,
+          name: section ?? area,
+          exact: true,
+        }),
       ).toBeVisible();
     };
     await nav('Team');
@@ -186,21 +212,31 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page
       .getByRole('button', { name: 'Import employees', exact: true })
       .click();
-    await page.getByLabel('Choose employee CSV').setInputFiles({
+    // The import wizard reads the template CSV, matches its headings and
+    // imports after review.
+    await page.locator('input[type="file"]').setInputFiles({
       name: 'employees.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
         'employeeNumber,givenName,familyName,positionTitle,startsOn,salary\nIMPORT-001,Import,Example,Clerk,2025-01-01,8000.00',
       ),
     });
-    await page.getByRole('button', { name: 'Validate & preview' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Save and continue' }).click();
+    await page.getByLabel('First payroll month').fill('2025-01');
+    await page.getByRole('button', { name: 'Review employees' }).click();
     await expect(
-      page.getByRole('cell', { name: 'IMPORT-001', exact: true }),
-    ).toBeVisible();
+      page.getByRole('status').filter({ hasText: 'to add' }),
+    ).toContainText('1 to add');
+    await page.getByRole('button', { name: 'Continue to import' }).click();
     await page
       .getByRole('checkbox', { name: /I reviewed these employees/ })
       .check();
     await page.getByRole('button', { name: 'Import 1 employees' }).click();
+    await expect(
+      page.getByText('Imported: 1 added, 0 updated, 0 skipped.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Go to employees' }).click();
     await expect(page.getByRole('status')).toContainText(
       '1 employees and their monthly salaries imported',
     );
@@ -342,7 +378,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       .getByRole('button', { name: 'Save salary', exact: true })
       .click();
     await expect(
-      page.getByRole('cell', { name: 'ZMW 15,000.00', exact: true }),
+      page.getByRole('cell', { name: 'K 15,000.00', exact: true }),
     ).toBeVisible();
     await page.getByRole('tab', { name: 'Tax & banking' }).click();
     const statutory = page.locator('section').filter({
@@ -403,31 +439,53 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     ).toBeVisible();
     await nav('Payroll');
     await page
-      .getByRole('button', { name: 'Prepare payroll', exact: true })
+      .getByRole('button', { name: 'Run payroll', exact: true })
       .click();
     await page
-      .getByLabel('Payroll period', { exact: true })
-      .selectOption({ label: 'JAN-2025 · 2025-01-01 to 2025-01-31' });
+      .getByLabel('Month', { exact: true })
+      .selectOption({ label: 'January 2025, paid 31 January 2025' });
+    // The only verified rules covering January 2025 are chosen automatically.
+    await expect(
+      page.getByText('Using verified rules BROWSER-TEST-2025'),
+    ).toBeVisible();
+    // Everyone active is included by default; leave out the imported person,
+    // who has no statutory numbers yet.
+    await page.getByText('Choose who to include').click();
+    await page.getByRole('checkbox', { name: /Import Example/ }).uncheck();
+    await expect(page.getByText('People to pay: 1 of 2 active')).toBeVisible();
     await page
-      .getByLabel('Verified statutory rules')
-      .selectOption({ label: 'BROWSER-TEST-2025 · from 2025-01-01' });
-    await page.getByRole('checkbox', { name: /Chipo Jane Banda/ }).check();
-    await page
-      .getByRole('button', { name: 'Create draft · 1 employees' })
+      .getByRole('button', { name: 'Create draft', exact: true })
       .click();
     await page
-      .getByRole('button', { name: 'Calculate payroll', exact: true })
+      .getByRole('button', { name: 'Calculate draft', exact: true })
       .click();
     await expect(
-      page.getByRole('cell', { name: 'ZMW 10,924.00', exact: true }),
+      page.getByRole('cell', { name: 'K 10,924.00', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Breakdown', exact: true }).click();
-    await expect(
-      page.getByRole('cell', { name: 'NAPSA-EMPLOYER', exact: true }),
-    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Explain net pay for Chipo Jane Banda' })
+      .click();
+    const explanation = page.getByRole('dialog');
+    await expect(explanation.getByText('NAPSA, employer share')).toBeVisible();
+    await expect(explanation.getByText('Net pay').first()).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('explain-net-pay.png'),
+      fullPage: true,
+    });
+    await explanation.getByRole('button', { name: 'Close' }).click();
+    await expect(explanation).toBeHidden();
     await page
       .getByRole('checkbox', {
         name: 'I have reviewed this payroll and its statutory deductions.',
+      })
+      .check();
+    // Approval sits between calculation and finalization.
+    await page
+      .getByRole('button', { name: 'Approve payroll', exact: true })
+      .click();
+    await page
+      .getByRole('checkbox', {
+        name: 'I confirm this approved payroll is ready to finalize.',
       })
       .check();
     await page
@@ -451,7 +509,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       page.getByRole('heading', { name: 'Documents for January 2025' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('cell', { name: 'ZMW 10,924.00', exact: true }),
+      page.getByRole('cell', { name: 'K 10,924.00', exact: true }),
     ).toBeVisible();
     await nav('ZRA returns');
     const zraRow = page.getByRole('row').filter({
@@ -473,9 +531,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page.getByRole('button', { name: 'Save filing record' }).click();
     await expect(zraRow.getByText('submitted', { exact: true })).toBeVisible();
     await nav('Overview');
-    await expect(
-      page.getByText('ZMW 10,924.00', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText('K 10,924.00', { exact: true })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('overview-desktop.png'),
       fullPage: true,
@@ -563,6 +619,8 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       path: testInfo.outputPath('people-mobile.png'),
       fullPage: true,
     });
+    // On phones, sign-out lives in the account menu.
+    await page.getByRole('button', { name: 'Account and settings' }).click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Sign in', exact: true }),
@@ -615,6 +673,10 @@ async function cleanUpCompany(companyId: string, userIds: string[]) {
   try {
     await client.query('BEGIN');
     for (const table of [
+      'employee_import_column_memory',
+      'employee_import_batch_items',
+      'employee_import_batches',
+      'employee_import_drafts',
       'company_invitations',
       'payroll_filing_events',
       'payroll_run_components',

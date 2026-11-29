@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
-import { EmployeeImport } from './EmployeeImport';
+import { EmployeeImportWizard } from './EmployeeImportWizard';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import {
@@ -73,7 +73,7 @@ export function Employees({ base, csrf }: CompanyProps) {
         </p>
       )}
       {importing && (
-        <EmployeeImport
+        <EmployeeImportWizard
           base={base}
           csrf={csrf}
           done={(count) => {
