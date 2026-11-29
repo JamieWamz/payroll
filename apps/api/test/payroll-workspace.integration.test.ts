@@ -647,6 +647,31 @@ describe.runIf(url && migrationUrl)(
           })
         ).statusCode,
       ).toBe(409);
+      // NAPSA's cap is monthly: a third month at K16,000 still owes the full
+      // 5% (K800), even though the year's contributions exceed one month's cap.
+      await success('POST', `/payroll-runs/${run}/calculate`, {
+        expectedVersion: 2,
+      });
+      await success('POST', `/payroll-runs/${run}/approve`, {
+        expectedVersion: 3,
+        confirmed: true,
+      });
+      await success('POST', `/payroll-runs/${run}/finalize`, {
+        expectedVersion: 4,
+        confirmed: true,
+      });
+      const third = await success(
+        'POST',
+        `/payroll-runs/${replacement.json<{ id: string }>().id}/calculate`,
+        { expectedVersion: 1 },
+      );
+      expect(third.json()).toMatchObject({
+        totals: {
+          paye: { amount: '3546.00' },
+          napsa: { amount: '800.00' },
+          netPay: { amount: '11004.00' },
+        },
+      });
     });
     it('enforces tenant, role and session boundaries on documents and payroll writes', async () => {
       const secondary = await app.inject({

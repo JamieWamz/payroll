@@ -237,21 +237,8 @@ export async function prepareInputs(
           parseCurrencyCode('ZMW'),
           2,
         ).minorUnits;
-        napsaEmployee = parseDecimalMoney(
-          details.openingNapsaEmployee,
-          parseCurrencyCode('ZMW'),
-          2,
-        ).minorUnits;
-        napsaEmployer = parseDecimalMoney(
-          details.openingNapsaEmployer,
-          parseCurrencyCode('ZMW'),
-          2,
-        ).minorUnits;
-        napsaEarnings = parseDecimalMoney(
-          details.openingNapsaEarnings,
-          parseCurrencyCode('ZMW'),
-          2,
-        ).minorUnits;
+        // Opening NAPSA balances end in an earlier month, and NAPSA's cap is
+        // monthly (ADR 0011), so they never count towards this month.
       }
     }
     // Require a complete record since the opening boundary, including zero-income months.
@@ -284,6 +271,9 @@ export async function prepareInputs(
       const previous = decode<PayrollCalculationOutcome>(h.outcome);
       taxable += previous.taxableIncome.minorUnits;
       paye += previous.paye.minorUnits;
+      // PAYE is cumulative over the tax year, but NAPSA's cap is monthly
+      // (ADR 0011): only earlier payroll in this same calendar month counts.
+      if (h.startsOn.slice(0, 7) !== p.period.startsOn.slice(0, 7)) continue;
       napsaEmployee += previous.napsa.minorUnits;
       napsaEmployer +=
         previous.employerContributions.find((c) => c.code === 'NAPSA-EMPLOYER')
