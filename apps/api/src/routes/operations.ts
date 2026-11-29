@@ -52,37 +52,42 @@ export const operationsRoutes: FastifyPluginAsync<{
   environment: Environment;
   prefix?: string;
 }> = async (app, options) => {
-  app.get('/companies/:companyId/operations', async (request, reply) => {
-    const { companyId } = parse(paramsSchema, request.params);
-    const records = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        permission: 'company.view',
-        request,
-      },
-      async (transaction) =>
-        (
-          await transaction.query(
-            `SELECT id, kind, settings, created_at AS "createdAt" FROM app.operations_settings
+  app.get(
+    '/companies/:companyId/operations',
+    { config: { permission: 'company.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(paramsSchema, request.params);
+      const records = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          permission: 'company.view',
+          request,
+        },
+        async (transaction) =>
+          (
+            await transaction.query(
+              `SELECT id, kind, settings, created_at AS "createdAt" FROM app.operations_settings
        WHERE company_id = app.current_company_id() ORDER BY created_at DESC, id DESC LIMIT 100`,
-          )
-        ).rows,
-    );
-    return reply.header('cache-control', 'no-store').send({
-      items: records,
-      resources: integrationResources,
-      banks: bankNames.map((name) => ({
-        name,
-        connectionStatus: 'not_connected',
-      })),
-      bankRegisterSource:
-        'https://www.boz.zm/Public_Notice_Deposit_Insurance_Scheme.pdf',
-    });
-  });
+            )
+          ).rows,
+      );
+      return reply.header('cache-control', 'no-store').send({
+        items: records,
+        resources: integrationResources,
+        banks: bankNames.map((name) => ({
+          name,
+          connectionStatus: 'not_connected',
+        })),
+        bankRegisterSource:
+          'https://www.boz.zm/Public_Notice_Deposit_Insurance_Scheme.pdf',
+      });
+    },
+  );
   app.post(
     '/companies/:companyId/operations/fnb-zambia-preview',
+    { config: { permission: 'payroll.view' } },
     async (request, reply) => {
       const { companyId } = parse(paramsSchema, request.params);
       const parsed = fnbBatchSchema.safeParse(request.body);
@@ -138,38 +143,43 @@ export const operationsRoutes: FastifyPluginAsync<{
         .send(csv);
     },
   );
-  app.post('/companies/:companyId/operations', async (request, reply) => {
-    const { companyId } = parse(paramsSchema, request.params);
-    const body = parse(saveSchema, request.body);
-    const id = randomUUID();
-    await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        permission: 'company.edit',
-        requireCsrf: true,
-        request,
-      },
-      async (transaction, principal) => {
-        await transaction.query(
-          `INSERT INTO app.operations_settings (id, company_id, kind, settings) VALUES ($1,$2,$3,$4::jsonb)`,
-          [id, companyId, body.kind, JSON.stringify(body.settings)],
-        );
-        await appendSuccessfulAuditEvent(transaction, principal, request.id, {
-          eventType: 'operations.settings-created',
-          targetId: id,
-          targetType: body.kind.replaceAll('_', '-'),
-        });
-      },
-    );
-    return reply
-      .status(201)
-      .header('cache-control', 'no-store')
-      .send({ id, ...body });
-  });
+  app.post(
+    '/companies/:companyId/operations',
+    { config: { permission: 'company.edit' } },
+    async (request, reply) => {
+      const { companyId } = parse(paramsSchema, request.params);
+      const body = parse(saveSchema, request.body);
+      const id = randomUUID();
+      await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          permission: 'company.edit',
+          requireCsrf: true,
+          request,
+        },
+        async (transaction, principal) => {
+          await transaction.query(
+            `INSERT INTO app.operations_settings (id, company_id, kind, settings) VALUES ($1,$2,$3,$4::jsonb)`,
+            [id, companyId, body.kind, JSON.stringify(body.settings)],
+          );
+          await appendSuccessfulAuditEvent(transaction, principal, request.id, {
+            eventType: 'operations.settings-created',
+            targetId: id,
+            targetType: body.kind.replaceAll('_', '-'),
+          });
+        },
+      );
+      return reply
+        .status(201)
+        .header('cache-control', 'no-store')
+        .send({ id, ...body });
+    },
+  );
   app.post(
     '/companies/:companyId/operations/export-preview',
+    { config: { permission: 'payroll.view' } },
     async (request, reply) => {
       const { companyId } = parse(paramsSchema, request.params);
       const body = parse(
@@ -226,6 +236,7 @@ export const operationsRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/operations/compliance-preview',
+    { config: { permission: 'compensation.view' } },
     async (request, reply) => {
       const { companyId } = parse(paramsSchema, request.params);
       const body = parse(

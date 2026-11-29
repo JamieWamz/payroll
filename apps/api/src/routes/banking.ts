@@ -41,31 +41,36 @@ export const bankingRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
 }> = async (app, options) => {
-  app.get('/companies/:companyId/banking/catalog', async (request, reply) => {
-    const { companyId } = parse(
-      z.object({ companyId: z.uuid() }),
-      request.params,
-    );
-    await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'reports.view',
-      },
-      async () => undefined,
-    );
-    return reply.header('cache-control', 'no-store').send({
-      banks: bankCatalog,
-      requirements: bankOnboardingRequirements,
-      registerSource: bankRegisterSource,
-      livePaymentsEnabled: false,
-      liveStatementsEnabled: false,
-    });
-  });
+  app.get(
+    '/companies/:companyId/banking/catalog',
+    { config: { permission: 'reports.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'reports.view',
+        },
+        async () => undefined,
+      );
+      return reply.header('cache-control', 'no-store').send({
+        banks: bankCatalog,
+        requirements: bankOnboardingRequirements,
+        registerSource: bankRegisterSource,
+        livePaymentsEnabled: false,
+        liveStatementsEnabled: false,
+      });
+    },
+  );
   app.get(
     '/companies/:companyId/banking/request-brief',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId } = parse(
         z.object({ companyId: z.uuid() }),
@@ -97,6 +102,7 @@ export const bankingRoutes: FastifyPluginAsync<{
   );
   app.get(
     '/companies/:companyId/banking/statement-template',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId } = parse(
         z.object({ companyId: z.uuid() }),
@@ -124,6 +130,7 @@ export const bankingRoutes: FastifyPluginAsync<{
   );
   app.get(
     '/companies/:companyId/payroll-runs/:runId/banking/instructions',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
       const result = await withAuthorizedCompanyTransaction(
@@ -141,6 +148,7 @@ export const bankingRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/payroll-runs/:runId/banking/reconcile',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
       const { format } = parse(

@@ -70,6 +70,15 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
       app.route({
         method,
         url: path,
+        config: {
+          permission: employee
+            ? method === 'PUT'
+              ? 'compensation.edit'
+              : 'compensation.view'
+            : method === 'PUT'
+              ? 'company.edit'
+              : 'company.view',
+        },
         handler: async (request, reply) => {
           const params = paramsSchema.safeParse(request.params);
           if (!params.success)

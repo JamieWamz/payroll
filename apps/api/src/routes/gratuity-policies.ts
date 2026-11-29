@@ -82,27 +82,32 @@ const previewSchema = z
 export const gratuityPolicyRoutes: FastifyPluginAsync<
   GratuityPolicyRoutesOptions
 > = async (app, options) => {
-  app.get('/companies/:companyId/gratuity-policies', async (request, reply) => {
-    const params = parseInput(companyParamsSchema, request.params);
-    const query = parseInput(listSchema, request.query);
-    const records = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId: params.companyId,
-        environment: options.environment,
-        permission: 'compensation.view',
-        request,
-      },
-      (transaction) => findPolicies(transaction, query.limit),
-    );
-    await reply.header('cache-control', 'no-store').send({
-      items: records.map(serializePolicyRecord),
-      limit: query.limit,
-    });
-  });
+  app.get(
+    '/companies/:companyId/gratuity-policies',
+    { config: { permission: 'compensation.view' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const query = parseInput(listSchema, request.query);
+      const records = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId: params.companyId,
+          environment: options.environment,
+          permission: 'compensation.view',
+          request,
+        },
+        (transaction) => findPolicies(transaction, query.limit),
+      );
+      await reply.header('cache-control', 'no-store').send({
+        items: records.map(serializePolicyRecord),
+        limit: query.limit,
+      });
+    },
+  );
 
   app.post(
     '/companies/:companyId/gratuity-policies',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       const companyId = parseEntityId(params.companyId, 'Company');
@@ -155,6 +160,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
 
   app.patch(
     '/companies/:companyId/gratuity-policies/:policyId/end',
+    { config: { permission: 'compensation.edit' } },
     async (request, reply) => {
       const params = parseInput(policyParamsSchema, request.params);
       const policyId = parseEntityId(params.policyId, 'GratuityPolicy');
@@ -201,6 +207,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/gratuity-policies/:policyId/preview',
+    { config: { permission: 'compensation.view' } },
     async (request, reply) => {
       const params = parseInput(policyParamsSchema, request.params);
       const policyId = parseEntityId(params.policyId, 'GratuityPolicy');

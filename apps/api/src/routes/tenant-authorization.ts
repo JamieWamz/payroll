@@ -29,6 +29,8 @@ interface CompanyAuthorizationRecord {
 }
 
 interface AuthorizeCompanyRequestOptions {
+  /** Access pre-check only: skips the payroll write lock. */
+  checkOnly?: boolean;
   companyId: string;
   environment: Environment;
   permission: Permission;
@@ -44,6 +46,13 @@ export async function withAuthorizedCompanyTransaction<Result>(
     principal: Readonly<AuthorizationPrincipal>,
   ) => Promise<Result>,
 ): Promise<Result> {
+  const declared = options.request.routeOptions.config.permission;
+  if (declared !== undefined && declared !== options.permission) {
+    // A handler must check the same permission its route declares.
+    throw new Error(
+      `Route declares ${declared} but its handler checks ${options.permission}`,
+    );
+  }
   const companyId = parseEntityId(options.companyId, 'Company');
   const sessionToken = options.request.cookies[sessionCookieName];
   if (sessionToken === undefined) {
@@ -104,7 +113,7 @@ export async function withAuthorizedCompanyTransaction<Result>(
 
     // Serialize company mutations with payroll calculation/finalization. This also
     // covers new compensation rows, which row locks alone cannot protect.
-    if (options.requireCsrf === true) {
+    if (options.requireCsrf === true && options.checkOnly !== true) {
       await transaction.query(
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
         [`${companyId}:payroll`],

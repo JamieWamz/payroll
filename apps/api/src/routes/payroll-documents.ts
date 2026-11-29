@@ -64,6 +64,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/payroll-runs/:runId/template-export/:templateId',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId, runId, templateId } = parse(
         runParams.extend({ templateId: z.uuid() }),
@@ -129,6 +130,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
   );
   app.get(
     '/companies/:companyId/payroll-runs/:runId/documents/:kind',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId, runId, kind } = parse(
         runParams.extend({
@@ -212,6 +214,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
   );
   app.get(
     '/companies/:companyId/payroll-runs/:runId/filings',
+    { config: { permission: 'reports.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
       const result = await withAuthorizedCompanyTransaction(
@@ -248,6 +251,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/payroll-runs/:runId/filings/:authority',
+    { config: { permission: 'payroll.finalize' } },
     async (request, reply) => {
       const { companyId, runId, authority } = parse(
         runParams.extend({ authority: z.enum(['zra', 'napsa', 'nhima']) }),
@@ -368,98 +372,104 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
       return reply.header('cache-control', 'no-store').send(result);
     },
   );
-  app.get('/companies/:companyId/annual-tax', async (request, reply) => {
-    const { companyId } = parse(
-      z.object({ companyId: z.uuid() }),
-      request.params,
-    );
-    const { year } = parse(
-      z.object({ year: z.coerce.number().int().min(2000).max(2100) }).strict(),
-      request.query,
-    );
-    const file = await withAuthorizedCompanyTransaction(
-      options.database,
-      {
-        companyId,
-        environment: options.environment,
-        request,
-        permission: 'reports.view',
-      },
-      async (tx) => {
-        const rows = (
-          await tx.query<{ input: unknown; outcome: unknown }>(
-            `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
-            [`${year}-01-01`, `${year + 1}-01-01`],
-          )
-        ).rows;
-        if (!rows.length)
-          throw new ApiError(
-            404,
-            'No finalized payroll exists for this tax year.',
-          );
-        const grouped = new Map<
-          string,
-          {
-            number: string;
-            name: string;
-            tpin: string;
-            gross: bigint;
-            taxable: bigint;
-            paye: bigint;
-            months: number;
+  app.get(
+    '/companies/:companyId/annual-tax',
+    { config: { permission: 'reports.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      const { year } = parse(
+        z
+          .object({ year: z.coerce.number().int().min(2000).max(2100) })
+          .strict(),
+        request.query,
+      );
+      const file = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'reports.view',
+        },
+        async (tx) => {
+          const rows = (
+            await tx.query<{ input: unknown; outcome: unknown }>(
+              `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
+              [`${year}-01-01`, `${year + 1}-01-01`],
+            )
+          ).rows;
+          if (!rows.length)
+            throw new ApiError(
+              404,
+              'No finalized payroll exists for this tax year.',
+            );
+          const grouped = new Map<
+            string,
+            {
+              number: string;
+              name: string;
+              tpin: string;
+              gross: bigint;
+              taxable: bigint;
+              paye: bigint;
+              months: number;
+            }
+          >();
+          for (const row of rows) {
+            const i = decode<PreparedInput>(row.input);
+            const o = decode<PayrollCalculationOutcome>(row.outcome);
+            const v = grouped.get(o.employeeId) ?? {
+              number: i.identity.employeeNumber,
+              name: i.identity.name,
+              tpin: i.identity.details.tpin,
+              gross: 0n,
+              taxable: 0n,
+              paye: 0n,
+              months: 0,
+            };
+            v.gross += o.grossPay.minorUnits;
+            v.taxable += o.taxableIncome.minorUnits;
+            v.paye += o.paye.minorUnits;
+            v.months++;
+            grouped.set(o.employeeId, v);
           }
-        >();
-        for (const row of rows) {
-          const i = decode<PreparedInput>(row.input);
-          const o = decode<PayrollCalculationOutcome>(row.outcome);
-          const v = grouped.get(o.employeeId) ?? {
-            number: i.identity.employeeNumber,
-            name: i.identity.name,
-            tpin: i.identity.details.tpin,
-            gross: 0n,
-            taxable: 0n,
-            paye: 0n,
-            months: 0,
-          };
-          v.gross += o.grossPay.minorUnits;
-          v.taxable += o.taxableIncome.minorUnits;
-          v.paye += o.paye.minorUnits;
-          v.months++;
-          grouped.set(o.employeeId, v);
-        }
-        return csv([
-          [
-            'Tax year',
-            'Employee number',
-            'Name',
-            'TPIN',
-            'Finalized periods',
-            'Gross (ZMW)',
-            'Taxable income (ZMW)',
-            'PAYE (ZMW)',
-            'Coverage',
-          ],
-          ...[...grouped.values()].map((v) => [
-            String(year),
-            v.number,
-            v.name,
-            v.tpin,
-            String(v.months),
-            ...[v.gross, v.taxable, v.paye].map((n) => ({
-              amount: formatMoney(money(n)),
-            })),
-            'Finalized payroll only; opening balances excluded; not an official P9 form',
-          ]),
-        ]);
-      },
-    );
-    return reply
-      .header('cache-control', 'no-store')
-      .header(
-        'content-disposition',
-        `attachment; filename="annual-tax-${year}.csv"`,
-      )
-      .type('text/csv; charset=utf-8')
-      .send(file);
-  });
+          return csv([
+            [
+              'Tax year',
+              'Employee number',
+              'Name',
+              'TPIN',
+              'Finalized periods',
+              'Gross (ZMW)',
+              'Taxable income (ZMW)',
+              'PAYE (ZMW)',
+              'Coverage',
+            ],
+            ...[...grouped.values()].map((v) => [
+              String(year),
+              v.number,
+              v.name,
+              v.tpin,
+              String(v.months),
+              ...[v.gross, v.taxable, v.paye].map((n) => ({
+                amount: formatMoney(money(n)),
+              })),
+              'Finalized payroll only; opening balances excluded; not an official P9 form',
+            ]),
+          ]);
+        },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .header(
+          'content-disposition',
+          `attachment; filename="annual-tax-${year}.csv"`,
+        )
+        .type('text/csv; charset=utf-8')
+        .send(file);
+    },
+  );
 };

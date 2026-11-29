@@ -98,6 +98,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 > = async (app, options) => {
   app.get(
     '/companies/:companyId/statutory-configurations/references/zambia-2026',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       await authorizeReferenceRead(request, options, params.companyId);
@@ -109,6 +110,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.get(
     '/companies/:companyId/statutory-configurations/references/zra-paye',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       await authorizeReferenceRead(request, options, params.companyId);
@@ -120,6 +122,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.get(
     '/companies/:companyId/statutory-configurations/references/contributions',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       await authorizeReferenceRead(request, options, params.companyId);
@@ -131,6 +134,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.get(
     '/companies/:companyId/statutory-configurations/references/terminal-benefits',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       await authorizeReferenceRead(request, options, params.companyId);
@@ -142,6 +146,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.get(
     '/companies/:companyId/statutory-configurations',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       const query = parseInput(listSchema, request.query);
@@ -165,6 +170,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.get(
     '/companies/:companyId/statutory-configurations/:configurationId',
+    { config: { permission: 'statutory.view' } },
     async (request, reply) => {
       const params = parseInput(configurationParamsSchema, request.params);
       const configurationId = parseEntityId(
@@ -204,6 +210,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/statutory-configurations',
+    { config: { permission: 'statutory.verify' } },
     async (request, reply) => {
       const params = parseInput(companyParamsSchema, request.params);
       const companyId = parseEntityId(params.companyId, 'Company');
@@ -276,6 +283,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/statutory-configurations/:configurationId/verify',
+    { config: { permission: 'statutory.verify' } },
     async (request, reply) => {
       await transitionConfiguration(request, reply, options, 'verify');
     },
@@ -283,6 +291,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
 
   app.post(
     '/companies/:companyId/statutory-configurations/:configurationId/retire',
+    { config: { permission: 'statutory.verify' } },
     async (request, reply) => {
       await transitionConfiguration(request, reply, options, 'retire');
     },

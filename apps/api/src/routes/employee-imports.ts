@@ -568,7 +568,10 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
     '/companies/:companyId/employee-imports',
     {
       bodyLimit: importLimits.uploadBytes,
-      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      config: {
+        permission: 'employee.edit',
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
     },
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
@@ -652,6 +655,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.get(
     '/companies/:companyId/employee-imports/:draftId',
+    { config: { permission: 'employee.view' } },
     async (request, reply) => {
       const { companyId, draftId } = parse(draftParams, request.params);
       const result = await authorize(
@@ -675,6 +679,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.patch(
     '/companies/:companyId/employee-imports/:draftId',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const { companyId, draftId } = parse(draftParams, request.params);
       const body = parse(patchSchema, request.body);
@@ -718,6 +723,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.post(
     '/companies/:companyId/employee-imports/:draftId/cancel',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const { companyId, draftId } = parse(draftParams, request.params);
       await authorize(
@@ -745,6 +751,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.post(
     '/companies/:companyId/employee-imports/:draftId/commit',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const { companyId, draftId } = parse(draftParams, request.params);
       const body = parse(commitSchema, request.body);
@@ -1062,6 +1069,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.get(
     '/companies/:companyId/employee-import-batches',
+    { config: { permission: 'employee.view' } },
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
       const result = await authorize(
@@ -1095,6 +1103,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.get(
     '/companies/:companyId/employee-import-batches/:batchId/report',
+    { config: { permission: 'employee.view' } },
     async (request, reply) => {
       const { companyId, batchId } = parse(batchParams, request.params);
       const report = await authorize(
@@ -1165,6 +1174,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
 
   app.post(
     '/companies/:companyId/employee-import-batches/:batchId/undo',
+    { config: { permission: 'employee.edit' } },
     async (request, reply) => {
       const { companyId, batchId } = parse(batchParams, request.params);
       const body = parse(

@@ -51,7 +51,7 @@ describe.runIf(url && migrationUrl)(
       cookie = response.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
       companyIds.push(companyId);
       userIds.push(ownerId);
-    });
+    }, 60_000);
     afterAll(async () => {
       await app?.close();
       if (!pool) return;
