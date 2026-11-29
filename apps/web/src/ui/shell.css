@@ -47,8 +47,43 @@
 }
 .brand-logo {
   display: block;
-  height: 32px;
+  height: 28px;
   width: auto;
+}
+.brand-logo--mark {
+  height: 32px;
+}
+/* One logo at a time: reversed in dark mode, the mark where nav collapses. */
+.brand-logo--mark,
+.brand-logo--dark,
+:root[data-theme='dark'] .brand-logo--light {
+  display: none;
+}
+:root[data-theme='dark'] .brand-logo--full.brand-logo--dark {
+  display: block;
+}
+.brand-home {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--target);
+  /* Clear space around the logo (BRAND.md rule 3) */
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-radius: var(--radius-control);
+}
+@media (max-width: 1023px) {
+  .app-topbar .brand-logo--full {
+    display: none !important;
+  }
+  .app-topbar .brand-logo--mark.brand-logo--light {
+    display: block;
+  }
+  :root[data-theme='dark'] .app-topbar .brand-logo--mark.brand-logo--light {
+    display: none;
+  }
+  :root[data-theme='dark'] .app-topbar .brand-logo--mark.brand-logo--dark {
+    display: block;
+  }
 }
 .attribution {
   margin: 0;

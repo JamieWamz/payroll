@@ -256,7 +256,16 @@ export function Workspace({
         Skip to content
       </a>
       <header className="app-topbar">
-        <Brand />
+        <a
+          className="brand-home"
+          href="#Overview"
+          onClick={(event) => {
+            event.preventDefault();
+            navigate('Overview');
+          }}
+        >
+          <Brand />
+        </a>
         <label className="company-switch">
           <span className="company-switch-label">Company</span>
           <select
