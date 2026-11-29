@@ -1,0 +1,130 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+**Every session: read [docs/business-context.md](docs/business-context.md) first.** It holds the customer focus, known product gaps and roadmap priorities that decide what is worth building.
+
+ZamPayroll is a Zambia-specific payroll SaaS (TypeScript npm workspace: Fastify 5 API in `apps/api`, React 19/Vite 8 web app in `apps/web`, PostgreSQL 18 via Docker). Node 24 / npm 11 (`.nvmrc`). Current supported behavior and limits are in [docs/payroll-workflows.md](docs/payroll-workflows.md); design constraints are in [docs/architecture.md](docs/architecture.md) and the ADRs in [docs/decisions/](docs/decisions/).
+
+## Non-negotiable rules
+
+- Finalized payroll is immutable and is never edited directly in the database. Corrections and reversals need an explicit, separately authorized workflow that creates linked records and keeps the original. Don't simulate one with SQL.
+- Money uses bigint minor units (`ZMW`, scale 2). Decimal input arrives as strings. Never use floats, and never round implicitly. API responses serialize money as decimal strings; frontend totals come from the API.
+- Statutory rates (PAYE bands, NAPSA/NHIMA percentages, caps, treatments) come only from verified, effective-dated configuration pinned into a payroll run. Never hardcode them in code, and never use reference data as a calculator fallback. New statutory facts must be verified against ZRA, NAPSA and NHIMA sources before they go into code. If a rule can't be verified, stop and mark the work blocked.
+- Never commit `.env` or credentials. `.env` and `.env.*` are git-ignored, and only `.env.example` is tracked. Don't print secret values or DB URLs in logs or command output.
+
+## Commands
+
+Local setup (DB in Docker, API and web on the host):
+
+```sh
+npm ci
+cp .env.example .env && chmod 600 .env   # then replace every *_PASSWORD placeholder and matching URLs
+npm run db:up        # postgres only, published on 127.0.0.1:${POSTGRES_PORT}
+npm run db:migrate   # runs as zampayroll_migrator
+npm run dev          # API (tsx --watch) + Vite on :5173, which proxies /api to API_PROXY_TARGET
+curl --fail http://127.0.0.1:5173/api/health/ready
+npm run db:down      # keeps the postgres_data volume
+```
+
+On this machine, 5432, 3000 and 8080 are taken by other software. The local `.env` therefore uses `POSTGRES_PORT=55433`, `PORT=API_PORT=3100`, `API_PROXY_TARGET=http://127.0.0.1:3100` and `WEB_PORT=8081`. Role passwords are set only when the `postgres_data` volume is first initialized. Editing them in `.env` later does not rotate them in the DB.
+
+Validation, which must pass before a change is done (export `.env` first so the DB integration suites run instead of being skipped):
+
+```sh
+set -a; . ./.env; set +a
+npm run db:migrate
+npm run format:check
+npm run lint                                              # eslint, --max-warnings=0
+npm run typecheck
+npm run test --workspace @zampayroll/api -- --maxWorkers=1
+npm run test --workspace @zampayroll/web -- --maxWorkers=1
+npm run build
+npx playwright install chromium
+npm run test:e2e                                          # needs `npm run dev` running + TEST_DATABASE_MIGRATION_URL
+```
+
+`npm run check` runs format:check → lint → typecheck → test → build and stops at the first failure.
+
+Single tests (Vitest; API tests live in `apps/api/test/`, web tests sit next to components in `apps/web/src/`):
+
+```sh
+npm run test --workspace @zampayroll/api -- test/zambian-monthly-calculator.test.ts
+npm run test --workspace @zampayroll/api -- -t "carries forward cumulative PAYE"
+npm run test --workspace @zampayroll/web -- src/FnbBatch.test.tsx
+npx playwright test tests/e2e/payroll.spec.ts
+```
+
+`*.integration.test.ts` files skip themselves unless `TEST_DATABASE_URL` (and, for most, `TEST_DATABASE_MIGRATION_URL`) is set. `tests/e2e/external-requests.spec.ts` checks that only the image CDN in `brand.config.json` is contacted, and the Content-Security-Policy header when one is sent. Vite dev doesn't send it; only `vite preview` and Nginx do, so run that spec with `E2E_BASE_URL` pointing at a preview or Compose web server to cover the header. The live-CDN test runs only with `E2E_LIVE_CDN=1`.
+
+Migrations: `npm run db:migrate:create -- describe-the-change` creates a timestamped SQL file in `apps/api/migrations` with `-- Up Migration` and `-- Down Migration` sections. Never edit a migration that has been shared or applied elsewhere; add a corrective one. `db:migrate:down` is for disposable local DBs only.
+
+Migration ordering gotcha: node-pg-migrate reads the 14-digit prefixes `20261003190000`, `20261007000000` and `20261129000000` as epoch milliseconds (around the year 2612). A generated 17-digit UTC name therefore sorts _before_ them and fails `--check-order`. Until this is resolved, name new migrations with a 14-digit prefix greater than the latest one, for example `20261130000000_describe_the_change.sql`.
+
+Full stack: `docker compose --env-file .env up --detach --build` runs postgres → one-shot migrate → api → nginx web.
+
+## Architecture
+
+**Modular monolith.** One API process and one database. No new services, queues or datastores without an ADR. In `apps/api/src`:
+
+- `modules/<module>/domain` contains pure domain values and lifecycle rules. It has no dependency on Fastify, PostgreSQL, React or Docker. The modules are identity-access, companies, workforce, compensation, payroll, statutory-configuration, banking and operations.
+- `modules/payroll/calculation` is the pure, deterministic `PayrollCalculator` (`ZAMBIA-MONTHLY-1`, `ZMW-2DP-HALF-UP`). It doesn't read the clock, the DB or global state. The `*-reference.ts` files are sourced evidence aids for configuration entry, not defaults.
+- `modules/*/application` holds orchestration such as payroll preparation, documents and workspace invitations.
+- `routes/` contains the Fastify HTTP adapters. Keep payroll logic out of handlers and React components.
+- `infrastructure/database.ts` is the pg adapter that sets `app.current_company_id` transaction-locally.
+
+**Tenant boundary, enforced in three layers.**
+
+1. Every tenant route goes through `withAuthorizedCompanyTransaction` in `routes/tenant-authorization.ts`. It parses the company ID from the URL, opens the RLS-scoped transaction, then resolves the opaque session, live membership and role permissions inside that same transaction through a security-definer function. Client-supplied identity or permission headers are never trusted.
+2. Every write also requires the CSRF double-submit check (`zampayroll_csrf` cookie plus `X-CSRF-Token` header plus the stored digest). Its audit event is appended in the same transaction as the mutation.
+3. PostgreSQL forces RLS on every tenant table and uses composite `(company_id, id)` references. The runtime role has no DELETE privilege and no direct access to credential, session or audit tables; it reaches them only through reviewed security-definer functions.
+
+Status codes: `401` bad or expired session, `403` no membership or permission, `409` uniqueness, optimistic-version or concurrency conflicts (no PostgreSQL details returned).
+
+**DB roles.** `POSTGRES_USER` handles bootstrap only. `zampayroll_migrator` owns DDL, and its default privileges grant the runtime role SELECT/INSERT/UPDATE/DELETE plus function EXECUTE, so every migration must explicitly `REVOKE DELETE` (or revoke all and re-grant) on new tables and `REVOKE ALL ... FROM PUBLIC` on new functions. `zampayroll_app` is the restricted runtime and test role and can't create objects. Migration metadata lives in the `zampayroll_internal` schema, application objects in `app`. Review grants, including those to `PUBLIC`, in every migration.
+
+**Payroll run lifecycle** (ADR 0006 plus the approval migration): draft → calculated → approved → finalized, with cancellation (with a reason) allowed before finalization.
+
+- A run pins one period and one verified statutory configuration that covers the _whole_ period, and stores immutable employee input/result snapshots and normalized component lines.
+- Calculation batches are rejected unless there is exactly one result per selected employee, references match, and totals reconcile: gross = earnings; statutory = PAYE + NAPSA + NHIMA; net = gross − statutory − other deductions.
+- Lifecycle rules are enforced in both `modules/payroll/domain/payroll-run.ts` and DB triggers and CHECK constraints. Keep them in sync whenever you add a state.
+- MVP: one run per period; full calendar months only. Partial-month employment and mid-month changes are rejected.
+
+**Statutory configuration** (ADR 0005/0012): company-scoped draft → verified → retired versions with no overlapping effective periods.
+
+- Verification requires HTTPS source records from ZRA, NAPSA and NHIMA, an explicit reviewer attestation, and the verifier's membership and timestamp.
+- Verified parameters are immutable. A re-evaluation is a new draft version.
+- Every earning code must declare its PAYE, NAPSA and NHIMA treatment; unclassified earnings are rejected.
+- The "Use 2026 rates" preset only prefills a draft.
+
+**Calculator semantics** (ADR 0011): PAYE is cumulative over the tax year (chargeable income and PAYE before the run, and a negative result is a refund). NAPSA uses month-to-date earnings with separate employee and employer caps. NHIMA is calculated on explicitly included earnings. Other deductions are applied after statutory ones. Negative final net pay is rejected.
+
+**Domain conventions** (ADR 0001/0003/0004):
+
+- Calendar dates are validated ISO `YYYY-MM-DD` strings, never JS `Date`; instants are UTC `timestamptz`.
+- Effective-dated history (employment, salary, components) uses inclusive intervals, may not overlap, and is end-dated rather than updated or deleted.
+- Overlap rules exist in both the domain and PostgreSQL, with advisory locks or serialized triggers as the concurrency backstop.
+- Users are global identities; company access is via memberships and company-scoped roles.
+
+**Auth** (ADR 0002/0007):
+
+- Passwords are NFC-normalized, 15–128 code points, checked against a blocklist, and stored as Argon2id verifiers.
+- Session and CSRF tokens are separate 32-byte random values; only SHA-256 digests are stored. Sessions have idle and absolute expiry.
+- Login failures return one generic response. An account locks for 15 minutes after 5 failures, and public auth endpoints are rate-limited per route (for example, register allows 3 per minute).
+- Audit metadata is a small flat scalar map that never contains secret-like keys.
+
+**Employee import wizard** (ADR 0015, `modules/workforce/import/`, `routes/employee-imports.ts`):
+
+- `.xlsx` is parsed server-side in a resource-limited worker (`read-upload.ts` → `xlsx-worker.ts` → `xlsx-reader.ts`, which uses fflate and saxes). Limits live in `limits.ts`. Never add a parser that evaluates formulas or expands DTDs.
+- Cleaning (`cleaning.ts`) must list every automatic change and must never round or guess money.
+- `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
+- `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.
+- The legacy CSV endpoint `POST /employee-import` must keep working unchanged.
+
+**Web.** `apps/web/src` is a flat set of screen components (`Workspace.tsx` hosts navigation; `Payroll.tsx`, `Employees.tsx`, `Setup.tsx`, `Reports.tsx` and others) and one API client in `api.ts`. The setup/readiness progress shown in the UI is derived from database records, never from client state. Each file may export only components (`react-refresh/only-export-components` is a lint error); put shared constants in a separate module.
+
+**Integrations.** No bank, ZRA, NAPSA or NHIMA system is connected. Exports are review files (FNB CSV, operator templates, working schedules) for manual submission, and the filing register records events an operator attests to. Don't add a live adapter without the provider's approved specification and credentials.
+
+## Branching
+
+Feature branches (`feature/short-description`) go into `develop`; `develop` is promoted to `main`, which is production. See [docs/production-readiness.md](docs/production-readiness.md).
