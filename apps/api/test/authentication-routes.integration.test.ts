@@ -137,9 +137,13 @@ describe.runIf(
       },
     });
 
+    // Registration allows 3 attempts per client per minute and this file has
+    // already used them; a second client proves the duplicate rule (409)
+    // rather than the rate limit (429).
     const duplicate = await requireApp().inject({
       method: 'POST',
       payload: await registrationPayload(validPassword),
+      remoteAddress: '192.0.2.10',
       url: '/api/auth/register',
     });
     expect(duplicate.statusCode).toBe(409);
