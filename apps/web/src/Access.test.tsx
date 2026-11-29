@@ -33,10 +33,11 @@ describe('account access', () => {
     expect(
       screen.getByRole('button', { name: 'Create your workspace' }),
     ).toBeInTheDocument();
-    expect(screen.getByAltText('Wamz Technologies')).toHaveAttribute(
-      'src',
-      '/brand/wamz-technologies.svg',
-    );
+    // Maker attribution comes from brand.config.json and is shown discreetly.
+    expect(
+      screen.getByText('ZamPayroll, by Telos Technologies'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Wamz/)).not.toBeInTheDocument();
   });
   it('submits a self-service workspace registration', async () => {
     const session = {

@@ -1,0 +1,201 @@
+/*
+ * Sign-in, sign-up and invitation screens. One calm, focused form on phones;
+ * a quiet accent panel beside it from 1024px. No photography (weak data).
+ */
+.access-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  background: var(--bg);
+}
+.access-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4) var(--gutter);
+  background: var(--bg);
+}
+.access-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.access-topline .theme-toggle {
+  min-height: var(--target);
+}
+.access-content {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: var(--space-6) 0 var(--space-5);
+}
+.access-content h1 {
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-2);
+}
+.access-description {
+  color: var(--text-muted);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  margin: 0 0 var(--space-5);
+}
+.access-content fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.access-content .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+.access-content .form-field label {
+  color: var(--text);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+}
+.access-content input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0;
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.access-content input::placeholder {
+  color: var(--text-muted);
+}
+.access-content small {
+  color: var(--text-muted);
+}
+.password-input {
+  position: relative;
+}
+.password-input input {
+  padding-right: 76px;
+}
+.password-input button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+  font-size: var(--text-small);
+}
+.password-input button:hover {
+  background: var(--accent-subtle);
+}
+.access-submit {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--space-5);
+  min-height: 48px;
+  font-size: var(--text-body);
+}
+.access-alternative {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.access-alternative p {
+  margin: 0;
+}
+.access-alternative button {
+  font-size: var(--text-small);
+}
+.access-footer {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4) 0 var(--space-2);
+  margin-top: auto;
+  color: var(--text-muted);
+}
+.access-story {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .access-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    padding: var(--space-5);
+    gap: var(--space-5);
+  }
+  .access-panel {
+    padding: var(--space-2) var(--space-6);
+  }
+  .access-content {
+    margin: auto;
+    padding: var(--space-6) 0;
+  }
+  .access-content h1 {
+    font-size: 2.25rem;
+  }
+  .access-footer {
+    justify-content: flex-start;
+  }
+  .access-story {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: auto;
+    padding: var(--space-7);
+    border-radius: 16px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .access-story h2 {
+    color: var(--accent-contrast);
+    font-family: var(--font-sans);
+    font-weight: var(--weight-strong);
+    letter-spacing: -0.02em;
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: var(--space-3) 0 var(--space-5);
+    max-width: 18ch;
+  }
+  .access-story-kicker {
+    margin: 0;
+    font-size: var(--text-small);
+    font-weight: var(--weight-strong);
+    opacity: 0.85;
+  }
+  .access-points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .access-points li {
+    position: relative;
+    padding-left: var(--space-6);
+    font-size: var(--text-body);
+    color: var(--accent-contrast);
+  }
+  .access-points li::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.75rem;
+    background: color-mix(in srgb, var(--accent-contrast) 20%, transparent);
+  }
+}

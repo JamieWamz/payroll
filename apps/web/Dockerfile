@@ -3,7 +3,7 @@
 FROM node:24.18.0-bookworm-slim AS build
 WORKDIR /workspace
 
-COPY package.json package-lock.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json brand.config.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci

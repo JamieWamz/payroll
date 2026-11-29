@@ -1,7 +1,8 @@
 # ZamPayroll
 
 ZamPayroll is a Zambia-specific payroll SaaS under active development for SMEs
-and accounting firms. Powered by **Wamz Technologies**.
+and accounting firms. Made by **Telos Technologies**. Product and maker names,
+the logo and the accent colour come from [`brand.config.json`](brand.config.json).
 
 Customers can create their own company workspace and owner account. Company
 owners invite staff from Team; the optional operator invitation workflow remains

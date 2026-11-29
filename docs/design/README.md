@@ -21,10 +21,18 @@ role-aware page access, and consistent tables/forms for desktop and mobile.
 Existing authenticated session, CSRF and company authorization contracts remain
 authoritative.
 
-The [Wamz Technologies identity](wamz-identity.md) provides the minimal parent-brand
-endorsement beneath ZamPayroll, with an editable Canva design and locally served SVG.
+ZamPayroll is made by Telos Technologies. All product and maker names, the logo
+and the accent colour come from [`brand.config.json`](../../brand.config.json); the
+attribution "ZamPayroll, by Telos Technologies" appears only on sign-in, the app
+footer and About. The earlier [Wamz Technologies identity](wamz-identity.md) is
+kept as a historical record only. See the [UI redesign brief](../ui-redesign.md).
 
-## CDN photography — 9 September 2026
+## CDN photography — 9 September 2026 (removed 29 November 2026)
+
+> Removed in the UI redesign: decorative photos cost data on weak mobile
+> connections and depended on a third party. The CSP no longer allows
+> `images.unsplash.com`; `tests/e2e/no-third-party.spec.ts` checks that no
+> other origin is contacted. The text below is kept for history.
 
 Login and company setup now use complementary workplace photographs served from
 `images.unsplash.com`. These are decorative stock interiors, not photographs of

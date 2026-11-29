@@ -7,6 +7,11 @@ import { Workspace } from './Workspace';
 import type { Theme } from './ThemeToggle';
 import './styles.css';
 import './product.css';
+import './ui/tokens.css';
+import './ui/base.css';
+import './ui/shell.css';
+import './ui/auth.css';
+import { brand } from './brand';
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = window.localStorage.getItem('zampayroll-theme');
@@ -112,7 +117,7 @@ export function App() {
   if (checking)
     return (
       <main className="boot" role="status">
-        Opening ZamPayroll…
+        Opening {brand.productName}…
       </main>
     );
   if (session)

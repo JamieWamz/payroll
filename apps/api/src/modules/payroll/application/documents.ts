@@ -1,3 +1,4 @@
+import { documentBrand } from '../../../config/brand.js';
 import { fileURLToPath } from 'node:url';
 import { paymentReference } from '../../banking/payment-reference.js';
 import type { PreparedInput } from './preparation.js';
@@ -129,7 +130,7 @@ export async function payrollPdf(
     autoFirstPage: false,
     info: {
       Title: `${kind === 'payslips' ? 'Payslips' : 'Payroll register'} — ${code}`,
-      Author: 'ZamPayroll',
+      Author: documentBrand.productName,
     },
   });
   doc.registerFont(
@@ -237,6 +238,9 @@ export async function payrollPdf(
       .text(
         `Finalized payroll record · Rules ${o.statutoryConfigurationVersion} · ${o.calculationVersion}. This document records payroll calculations; it is not proof of payment or statutory submission.`,
       );
+    // Employer documents stay unbranded unless brand.config.json enables it.
+    if (documentBrand.documentAttribution)
+      doc.moveDown(0.3).text(`Prepared with ${documentBrand.attribution}`);
   }
   doc.end();
   return result;

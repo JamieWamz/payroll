@@ -28,3 +28,9 @@ webServerApiSettings.json
 
 /test-results/
 /playwright-report/
+
+# Files written into the project by design skills (Impeccable, Taste); never commit
+/.impeccable/
+/.taste-skill/
+/PRODUCT.md
+/DESIGN.md
