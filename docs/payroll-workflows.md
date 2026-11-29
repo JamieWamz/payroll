@@ -146,33 +146,54 @@ Unfinished drafts expire after two hours.
 The original CSV endpoint (`POST /employee-import`, exact template headings,
 create-only) remains available, with its header-only template.
 
-## Team access
+## Team access and employee self-service
 
-Owners use **Team** to create expiring, single-use invitation links, review invitation
-history and suspend/restore non-owner access with optimistic version checks.
-The invitation token is shown only at creation; only its digest is stored. Links
-expire after seven days and can be revoked. No invitation email is sent: the owner
-shares the link directly with its intended recipient. Tokens travel in the URL
-fragment and POST body, not API URL paths or query strings.
+Owners and Administrators use **Team** to invite staff with one of the standard
+roles (ADR 0017), change a member's role, and suspend or restore access with
+optimistic version checks:
 
-Recipients can create an account without creating a company. Existing account
-holders must authenticate with their existing password. Failed attempts use the
-existing lockout mechanism. Accepting a link consumes it transactionally and opens
-the invited company. Owner/self access cannot be suspended through this UI.
-Suspension affects subsequent authorized requests immediately; restoring a
-membership does not require changing its account or password.
+| Role            | Can do                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| Owner           | Everything, including billing and granting Owner or Administrator                                    |
+| Administrator   | Everything except billing and granting Owner or Administrator                                        |
+| HR Manager      | Employee records, leave and documents; sees pay and bank details but can't change pay or run payroll |
+| Payroll Manager | Employees and pay; prepares, approves and finalizes payroll; reports and statutory rules (read)      |
+| Manager         | Leave for direct reports (from Phase 2) and their own records                                        |
+| Accountant      | Reads payroll, reports and statutory rules; changes nothing                                          |
+| Employee        | Their own payslips, leave, documents and notifications only                                          |
 
-Available invitation roles:
+Only an Owner grants or removes Owner or Administrator. A company always keeps
+at least one active Owner, and nobody changes their own role.
 
-- Payroll operator: employee/compensation maintenance and calculation; no finalization.
-- Payroll reviewer: employee/payroll reading and finalization; no calculation or employee edits.
-- Report reader: payroll reading and report downloads; no record changes or team management.
+**Employee self-service.** From a person's profile, **Invite to ZamPayroll**
+(HR Manager, Payroll Manager, Administrator, Owner) creates an employee
+invitation. Accepting it links the new login to that employee record. Employees
+land on **My work** and see nothing about anyone else: the API refuses company
+routes, and RLS returns only their own rows (their payroll lines only once a
+run is finalized). Payslips, leave and documents in My work arrive in Phase 2.
 
-These roles can expose sensitive company payroll information as described above.
-There is no employee self-service role. Owner transfer, configurable custom roles,
-email delivery and password recovery are separate capabilities, not implied by
-invitation support. No new environment variables are required for the manual-link
-workflow. A configured delivery provider would be required for future email flows.
+**Invitations.** Links work once, expire after seven days and can be revoked.
+Only the token's digest is stored. The invitation is emailed (see
+`SMTP_URL` / `MAIL_OUTBOX_DIR`), and the inviter can still copy the link.
+Tokens travel in the URL fragment and POST body, never in API paths or query
+strings. Existing account holders accept with their existing password.
+
+**Signing in.**
+
+- **Two-step sign-in** with an authenticator app is required for Owners and
+  Administrators, set up at their next sign-in, and optional for everyone
+  else under **Password and sign-in**. Ten single-use recovery codes are
+  shown once. Promoting someone to Administrator applies on their next
+  request.
+- **Forgot password?** emails a link that works once for 30 minutes. The
+  answer never says whether an account exists, and completing the reset
+  signs out every device.
+- **Password and sign-in** also changes the password and lists where you're
+  signed in, with **Sign out other devices**.
+
+**Notifications.** The bell shows unread notifications, for example when a
+payroll is approved or finalized. Emails are queued with the change that
+causes them and retried up to five times.
 
 ## 2026 monthly statutory starting point
 

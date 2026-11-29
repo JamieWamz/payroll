@@ -30,3 +30,4 @@ it to the relevant ADR or source register and link the evidence.
 | P4  | Field-level encryption for NRC, passport and bank details: which fields, and how will encrypted fields be searched (for example a keyed hash for NRC matching in imports)? Planned for Phase 2. | Engineering           |
 | P5  | How long are audit events, notifications and the email outbox kept, given Data Protection Act 2021 duties?                                                                                      | Product owner, lawyer |
 | P6  | Data Protection Act 2021: registration as a data controller or processor with the Data Protection Commissioner, and the cross-border transfer position for the chosen hosting region.           | Product owner, lawyer |
+| P7  | Account recovery when an Owner loses both their authenticator app and recovery codes: who may reset two-step sign-in, and with what identity check? Today only a database operator can.         | Product owner         |

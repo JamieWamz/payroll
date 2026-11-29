@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { Pool } from 'pg';
+import { cleanUpCompany } from './helpers/cleanup.js';
+import { enrolTwoStepInPage, enterTwoStepCode } from './helpers/two-step.js';
 import { issueWorkspaceInvitation } from '../../apps/api/src/modules/identity-access/application/workspace-invitations.js';
 
 test('accept invitation, manage employee, calculate, finalize, export, record filing and restore session', async ({
@@ -66,6 +68,8 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page
       .getByRole('button', { name: 'Accept invitation & set up payroll' })
       .click();
+    // Owners set up two-step sign-in before reaching company data.
+    const twoStepSecret = await enrolTwoStepInPage(page);
     await expect(
       page.getByRole('heading', { name: 'Get set up', exact: true }),
     ).toBeVisible();
@@ -632,6 +636,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await enterTwoStepCode(page, twoStepSecret);
     await expect(
       page.getByRole('navigation', { name: 'Main navigation' }),
     ).toBeVisible();
@@ -664,62 +669,3 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     }
   }
 });
-
-async function cleanUpCompany(companyId: string, userIds: string[]) {
-  const pool = new Pool({
-    connectionString: process.env['TEST_DATABASE_MIGRATION_URL'],
-  });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    for (const table of [
-      'employee_import_column_memory',
-      'employee_import_batch_items',
-      'employee_import_batches',
-      'employee_import_drafts',
-      'company_invitations',
-      'payroll_filing_events',
-      'payroll_run_components',
-      'payroll_run_employees',
-      'payroll_runs',
-      'employee_payroll_details',
-      'company_payroll_settings',
-      'compensation_components',
-      'salaries',
-      'employments',
-      'employees',
-      'payroll_periods',
-      'statutory_sources',
-      'statutory_configurations',
-      'audit_events',
-      'role_permissions',
-      'membership_roles',
-      'company_memberships',
-      'roles',
-    ])
-      await client.query(`DELETE FROM app.${table} WHERE company_id=$1`, [
-        companyId,
-      ]);
-    await client.query(
-      'DELETE FROM app.audit_events WHERE actor_user_account_id=ANY($1::uuid[])',
-      [userIds],
-    );
-    for (const table of ['sessions', 'password_credentials'])
-      await client.query(
-        `DELETE FROM app.${table} WHERE user_account_id=ANY($1::uuid[])`,
-        [userIds],
-      );
-    await client.query('DELETE FROM app.companies WHERE id=$1', [companyId]);
-    await client.query(
-      'DELETE FROM app.user_accounts WHERE id=ANY($1::uuid[])',
-      [userIds],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}

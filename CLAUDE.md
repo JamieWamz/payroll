@@ -29,6 +29,8 @@ npm run db:down      # keeps the postgres_data volume
 
 On this machine, 5432, 3000 and 8080 are taken by other software. The local `.env` therefore uses `POSTGRES_PORT=55433`, `PORT=API_PORT=3100`, `API_PROXY_TARGET=http://127.0.0.1:3100` and `WEB_PORT=8081`. Role passwords are set only when the `postgres_data` volume is first initialized. Editing them in `.env` later does not rotate them in the DB.
 
+`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets and one-time email tokens; without it, development and tests use a per-process key, so encrypted values don't survive a restart. Without `SMTP_URL`, the API writes email as `.eml` files to `MAIL_OUTBOX_DIR` (git-ignored `.mail-outbox/`; the local `.env` points it at the repo root). Staging and production refuse to start without both. Owners and Administrators must set up two-step sign-in (TOTP) before reaching company data, locally too; `MFA_ENFORCEMENT=off` is accepted only with `NODE_ENV=test`, which is the default there.
+
 Validation, which must pass before a change is done (export `.env` first so the DB integration suites run instead of being skipped):
 
 ```sh
@@ -55,6 +57,8 @@ npm run test --workspace @zampayroll/web -- src/FnbBatch.test.tsx
 npx playwright test tests/e2e/payroll.spec.ts
 ```
 
+Playwright specs that sign up an Owner must complete two-step sign-in: use `tests/e2e/helpers/two-step.ts` (`enrolTwoStepInPage`, `enrolTwoStepByApi`, `enterTwoStepCode`) and clean up with `tests/e2e/helpers/cleanup.ts`. `workforce-access.spec.ts` reads the reset email from `.mail-outbox/`.
+
 `*.integration.test.ts` files skip themselves unless `TEST_DATABASE_URL` (and, for most, `TEST_DATABASE_MIGRATION_URL`) is set. `tests/e2e/external-requests.spec.ts` checks that only the image CDN in `brand.config.json` is contacted, and the Content-Security-Policy header when one is sent. Vite dev doesn't send it; only `vite preview` and Nginx do, so run that spec with `E2E_BASE_URL` pointing at a preview or Compose web server to cover the header. The live-CDN test runs only with `E2E_LIVE_CDN=1`.
 
 Migrations: `npm run db:migrate:create -- describe-the-change` creates a timestamped SQL file in `apps/api/migrations` with `-- Up Migration` and `-- Down Migration` sections. Never edit a migration that has been shared or applied elsewhere; add a corrective one. `db:migrate:down` is for disposable local DBs only.
@@ -67,7 +71,7 @@ Full stack: `docker compose --env-file .env up --detach --build` runs postgres â
 
 **Modular monolith.** One API process and one database. No new services, queues or datastores without an ADR. In `apps/api/src`:
 
-- `modules/<module>/domain` contains pure domain values and lifecycle rules. It has no dependency on Fastify, PostgreSQL, React or Docker. The modules are identity-access, companies, workforce, compensation, payroll, statutory-configuration, banking and operations.
+- `modules/<module>/domain` contains pure domain values and lifecycle rules. It has no dependency on Fastify, PostgreSQL, React or Docker. The modules are identity-access, companies, workforce, compensation, payroll, statutory-configuration, notifications, banking and operations. ADR 0016 sets the platform module map (leave, documents, attendance, expenses and loans come later and feed payroll only through approved pay inputs).
 - `modules/payroll/calculation` is the pure, deterministic `PayrollCalculator` (`ZAMBIA-MONTHLY-1`, `ZMW-2DP-HALF-UP`). It doesn't read the clock, the DB or global state. The `*-reference.ts` files are sourced evidence aids for configuration entry, not defaults.
 - `modules/*/application` holds orchestration such as payroll preparation, documents and workspace invitations.
 - `routes/` contains the Fastify HTTP adapters. Keep payroll logic out of handlers and React components.
@@ -75,9 +79,9 @@ Full stack: `docker compose --env-file .env up --detach --build` runs postgres â
 
 **Tenant boundary, enforced in three layers.**
 
-1. Every tenant route goes through `withAuthorizedCompanyTransaction` in `routes/tenant-authorization.ts`. It parses the company ID from the URL, opens the RLS-scoped transaction, then resolves the opaque session, live membership and role permissions inside that same transaction through a security-definer function. Client-supplied identity or permission headers are never trusted.
+1. Every route under `/api/companies/:companyId` declares `config.permission` (a key from the central catalogue in `modules/identity-access/domain/rbac.ts`); the app refuses to start otherwise. `routes/route-access.ts` checks session, membership, permission and CSRF before any parsing. The handler then goes through `withAuthorizedCompanyTransaction` in `routes/tenant-authorization.ts` with the same permission: it opens the RLS-scoped transaction and resolves the opaque session, live membership, role permissions and two-step state inside it through a security-definer function. Client-supplied identity or permission headers are never trusted. `route-access-matrix.integration.test.ts` covers new routes automatically.
 2. Every write also requires the CSRF double-submit check (`zampayroll_csrf` cookie plus `X-CSRF-Token` header plus the stored digest). Its audit event is appended in the same transaction as the mutation.
-3. PostgreSQL forces RLS on every tenant table and uses composite `(company_id, id)` references. The runtime role has no DELETE privilege and no direct access to credential, session or audit tables; it reaches them only through reviewed security-definer functions.
+3. PostgreSQL forces RLS on every tenant table and uses composite `(company_id, id)` references. Restrictive policies (ADR 0017) add self-access on top: company-wide reads need `company.view`, otherwise only the caller's own employee rows are visible (payroll lines only on finalized runs), and writes need the matching edit permission. The resolver sets `app.current_permissions`, `app.current_membership_id` and `app.current_employee_id`; with nothing set, everything is denied, so direct runtime-role tests use `test/helpers/tenant-context.ts`. The runtime role has no DELETE privilege and no direct access to credential, session, MFA, password-reset, outbox or audit tables; it reaches them only through reviewed security-definer functions.
 
 Status codes: `401` bad or expired session, `403` no membership or permission, `409` uniqueness, optimistic-version or concurrency conflicts (no PostgreSQL details returned).
 
@@ -111,7 +115,9 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - Passwords are NFC-normalized, 15â€“128 code points, checked against a blocklist, and stored as Argon2id verifiers.
 - Session and CSRF tokens are separate 32-byte random values; only SHA-256 digests are stored. Sessions have idle and absolute expiry.
 - Login failures return one generic response. An account locks for 15 minutes after 5 failures, and public auth endpoints are rate-limited per route (for example, register allows 3 per minute).
-- Audit metadata is a small flat scalar map that never contains secret-like keys.
+- Audit metadata is a small flat scalar map that never contains secret-like keys or personal values. TypeScript appends only event types from the typed list in `routes/audit.ts`; viewing NRC/TPIN/bank details appends `employee.sensitive-viewed`.
+- Roles (ADR 0017): Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee, from global catalogue tables the runtime can only read. Only an Owner grants Owner or Administrator; a company keeps one active Owner. In tests, take a permission away by changing the member's role (`test/helpers/roles.ts`), not by editing `role_permissions` (unused history).
+- Two-step sign-in is RFC 6238 TOTP (`identity-access/security/totp.ts`) with an encrypted secret, single-use steps and recovery-code digests. Password reset tokens are single-use, expire in 30 minutes and revoke every session.
 
 **Employee import wizard** (ADR 0015, `modules/workforce/import/`, `routes/employee-imports.ts`):
 
@@ -120,6 +126,8 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
 - `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.
 - The legacy CSV endpoint `POST /employee-import` must keep working unchanged.
+
+**Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox the API drains on a timer (not under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`). Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
 
 **Web.** `apps/web/src` is a flat set of screen components (`Workspace.tsx` hosts navigation; `Payroll.tsx`, `Employees.tsx`, `Setup.tsx`, `Reports.tsx` and others) and one API client in `api.ts`. The setup/readiness progress shown in the UI is derived from database records, never from client state. Each file may export only components (`react-refresh/only-export-components` is a lint error); put shared constants in a separate module.
 
