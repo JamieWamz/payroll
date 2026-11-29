@@ -20,8 +20,18 @@
 .access-topline {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-3);
+}
+/* The ZamPayroll logo, centred above the form (BRAND.md: login screen) */
+.access-logo {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 var(--space-5);
+}
+.access-logo .brand-logo--full {
+  height: 36px;
+  width: auto;
 }
 .access-topline .theme-toggle {
   min-height: var(--target);
