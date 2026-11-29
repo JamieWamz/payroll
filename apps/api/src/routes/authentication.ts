@@ -782,7 +782,7 @@ async function persistSession(
   );
 }
 
-async function findAuthenticationRecord(
+export async function findAuthenticationRecord(
   transaction: TenantTransaction,
   email: string,
 ): Promise<AuthenticationRecord | undefined> {
@@ -835,7 +835,7 @@ async function findMemberships(
   return result.rows;
 }
 
-async function resolveSession(
+export async function resolveSession(
   database: Database,
   environment: Environment,
   token: string | undefined,
@@ -901,7 +901,7 @@ function setAuthenticationCookies(
   });
 }
 
-function clearAuthenticationCookies(
+export function clearAuthenticationCookies(
   reply: FastifyReply,
   environment: Environment,
 ): void {
@@ -923,7 +923,7 @@ function serializeMemberships(memberships: readonly MembershipRecord[]) {
   }));
 }
 
-function readSingleHeader(value: string | string[] | undefined) {
+export function readSingleHeader(value: string | string[] | undefined) {
   return typeof value === 'string' ? value : undefined;
 }
 

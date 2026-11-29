@@ -20,6 +20,7 @@ import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { meRoutes } from './routes/me.js';
+import { accountSecurityRoutes } from './routes/account-security.js';
 import { notificationRoutes } from './routes/notifications.js';
 import {
   createDataKeyring,
@@ -156,6 +157,13 @@ export async function buildApp({
   await app.register(authenticationRoutes, {
     database,
     environment,
+    ...(passwordBlocklist === undefined ? {} : { passwordBlocklist }),
+    prefix: '/api',
+  });
+  await app.register(accountSecurityRoutes, {
+    database,
+    environment,
+    keyring,
     ...(passwordBlocklist === undefined ? {} : { passwordBlocklist }),
     prefix: '/api',
   });

@@ -21,6 +21,58 @@ afterEach(() => {
 });
 
 describe('account access', () => {
+  it('sends a reset link without saying whether the account exists', async () => {
+    const answer =
+      'If that email belongs to an account, we’ve sent a link to reset the password. It works for 30 minutes.';
+    const fetcher = vi.fn(async (url: string) =>
+      url.endsWith('/auth/password-reset')
+        ? json({ message: answer }, 202)
+        : json({ message: 'Authentication is required' }, 401),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Forgot password?' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Reset your password.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'someone@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(await screen.findByText(answer)).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/auth/password-reset',
+      expect.objectContaining({
+        body: JSON.stringify({ email: 'someone@example.com' }),
+      }),
+    );
+  });
+  it('opens the reset screen from an emailed link', async () => {
+    window.history.replaceState(null, '', `/#reset=${'a'.repeat(43)}`);
+    const fetcher = vi.fn(async (url: string) =>
+      url.endsWith('/auth/password-reset/complete')
+        ? new Response(null, { status: 204 })
+        : json({ message: 'Authentication is required' }, 401),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Choose a new password.' }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('New password'), {
+      target: { value: 'A long fixture passphrase 2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), {
+      target: { value: 'A long fixture passphrase 2026' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save new password' }));
+    expect(
+      await screen.findByText(/Your password is changed/),
+    ).toBeInTheDocument();
+  });
   it('shows sign-in and lets a customer begin workspace creation', async () => {
     vi.stubGlobal(
       'fetch',
