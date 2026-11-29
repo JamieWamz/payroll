@@ -82,9 +82,10 @@ list/create/detail/update/archive; and employment-create/end routes now use
 this boundary. Compensation history, salary create/end, and allowance or
 deduction create/end routes use the same boundary. Client identity or
 permission headers are never accepted. Payroll-period list/create routes apply
-the same controls with `payroll.read` and `payroll.calculate` respectively.
+the same controls with `payroll.view` and `payroll.create` respectively.
 Statutory-configuration read/create/verify/retire routes apply the boundary
-with `statutory-config.read` and `statutory-config.verify`.
+with `statutory.view` and `statutory.verify`. Permission names come from the
+central catalogue described below.
 
 The workforce foundation stores only company-scoped employee numbers, names,
 lifecycle state, position titles, and inclusive employment dates. Pure domain
@@ -260,6 +261,76 @@ session access services, authorization enforcement, application-level tenant
 resolution, encryption/key management, application audit integration, backup
 recovery, rate limiting, and production deployment policy remain future work.
 
+## Access control and account security (ADR 0016, ADR 0017)
+
+**Roles and permissions.** Seven standard roles (Owner, Administrator, HR
+Manager, Payroll Manager, Manager, Accountant, Employee) and their permissions
+live in three global tables: `app.permission_catalogue`,
+`app.standard_roles` and `app.standard_role_permissions`. The runtime role
+can only read them. `modules/identity-access/domain/rbac.ts` mirrors them, and
+`rbac-catalogue.integration.test.ts` fails if the two differ. Company roles in
+`app.roles` must use a standard code. Only an Owner grants or removes Owner or
+Administrator, a company keeps at least one active Owner, and nobody changes
+their own role (`app.change_membership_role`).
+
+**Every company route declares a permission.** Routes under
+`/api/companies/:companyId` set `config.permission`, and the app refuses to
+start if one doesn't. An `onRequest` guard checks the session, membership,
+permission and CSRF (on writes) before any parsing, so unauthorized callers
+always get 401 or 403. The handler's `withAuthorizedCompanyTransaction` then
+runs the work inside the RLS scope and must check the same permission.
+`route-access-matrix.integration.test.ts` collects every company route from
+the running app and proves the 401/403 cases for each.
+
+**Employee self-access.** A login is linked to an employee per company
+through `company_memberships.employee_id`, set only when an employee
+invitation is accepted. `resolve_company_authorization` sets
+`app.current_permissions`, `app.current_membership_id` and
+`app.current_employee_id` for the transaction. Restrictive RLS policies then
+require `company.view` for company-wide reads, or limit the caller to their
+own employee's rows; writes need the matching edit permission. Employees see
+their own payroll lines only on finalized runs. With nothing set, everything
+is denied. Direct runtime-role test code uses
+`test/helpers/tenant-context.ts` to set a full company scope explicitly.
+
+**Account security.**
+
+- Password reset by email: single-use tokens stored as digests, a 30-minute
+  expiry, a generic answer whatever the address, and every session revoked
+  when the reset completes.
+- Password change needs the current password and signs out other sessions.
+- People can list their own sessions and sign out everywhere else.
+- Two-step sign-in (TOTP, RFC 6238) is required for Owners and
+  Administrators and optional for others. Secrets are AES-256-GCM encrypted
+  with `DATA_ENCRYPTION_KEY`; recovery codes are stored as digests. The
+  resolver reports whether two-step is required and passed, and company
+  access is refused until it is. `MFA_ENFORCEMENT=off` is accepted only with
+  `NODE_ENV=test`.
+
+**Notifications.** In-app notifications are rows only the recipient reads
+(`app.notifications`). Email goes through `app.email_outbox`, which the
+runtime role reaches only through `enqueue_email`, `claim_email_batch` and
+`complete_email`. The API process drains it on a timer, retrying up to five
+times with backoff. One-time tokens are stored encrypted and cleared once the
+message is sent or abandoned. Senders: SMTP (`SMTP_URL`) or, in development
+only, `.eml` files in the git-ignored `MAIL_OUTBOX_DIR`.
+
+**Audit.** TypeScript appends only event types from the typed list in
+`routes/audit.ts`, with flat metadata that never holds secret-like keys or
+personal values. These are appended inside security-definer functions:
+
+| Event                                                                                                                                                                       | When                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `authentication.registration`, `authentication.login`, `authentication.logout`                                                                                              | Sign-up, sign-in (succeeded or denied) and sign-out    |
+| `authentication.password-reset-requested`, `authentication.password-reset-completed`, `authentication.password-changed`, `authentication.sessions-revoked`                  | Password and session changes                           |
+| `authentication.mfa-enrolled`, `authentication.mfa-verified`, `authentication.mfa-failed`, `authentication.mfa-recovery-used`, `authentication.mfa-recovery-codes-replaced` | Two-step sign-in                                       |
+| `team.invitation-accepted`, `team.role-changed`                                                                                                                             | Team changes                                           |
+| `notification.email-failed`                                                                                                                                                 | An email gave up after five attempts (error code only) |
+
+Opening an employee's NRC, TPIN, NAPSA, NHIMA or bank details appends
+`employee.sensitive-viewed` with the field groups shown, and every payroll
+document or bank-instruction download appends `payroll.document-downloaded`.
+
 ## Internal modular-monolith direction — Future
 
 Future backend code should remain in one deployable API unless a measured need
@@ -272,7 +343,8 @@ Current and candidate module boundaries are:
 
 | Module                  | Future ownership                                                                                                                                                                               |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity and access     | Users, secure sessions, roles, and company-scoped authorization                                                                                                                                |
+| Identity and access     | Users, secure sessions, two-step sign-in, the central role catalogue, invitations, and company-scoped authorization                                                                            |
+| Notifications           | In-app notifications and the email outbox behind a channel interface (SMS and WhatsApp later)                                                                                                  |
 | Company                 | Company profile, payroll settings, and statutory identifiers                                                                                                                                   |
 | Workforce               | Employees and effective-dated employment lifecycle (foundation implemented; workflows remain closed)                                                                                           |
 | Compensation            | Effective-dated salaries, allowances, and deductions with authorized history and lifecycle workflows                                                                                           |

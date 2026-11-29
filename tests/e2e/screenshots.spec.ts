@@ -13,7 +13,8 @@ import {
   type APIRequestContext,
   type Page,
 } from '@playwright/test';
-import { Pool } from 'pg';
+import { cleanUpCompany } from './helpers/cleanup.js';
+import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
 import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-statutory-configuration.js';
 
@@ -39,6 +40,7 @@ async function seed(request: APIRequestContext, marker: string) {
     user: { id: string };
     csrfToken: string;
   };
+  await enrolTwoStepByApi(request, session.csrfToken);
   const api = `/api/companies/${session.companies[0]!.id}`;
   const headers = { 'x-csrf-token': session.csrfToken };
   const ok = async (
@@ -272,7 +274,9 @@ test('capture photo screens', async ({ page }) => {
   const session = (await registration.json()) as {
     companies: { id: string }[];
     user: { id: string };
+    csrfToken: string;
   };
+  await enrolTwoStepByApi(page.request, session.csrfToken);
   try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -281,7 +285,7 @@ test('capture photo screens', async ({ page }) => {
     await openSection(page, 'Settings', 'About ZamPayroll');
     await capture(page, 'about');
   } finally {
-    await cleanUp(session.companies[0]!.id, [session.user.id]);
+    await cleanUpCompany(session.companies[0]!.id, [session.user.id]);
   }
 });
 
@@ -354,65 +358,6 @@ test('capture redesign screenshots', async ({ page }) => {
     await open('Settings', 'About ZamPayroll');
     await capture(page, 'about');
   } finally {
-    await cleanUp(seeded.companyId, [seeded.userId]);
+    await cleanUpCompany(seeded.companyId, [seeded.userId]);
   }
 });
-
-async function cleanUp(companyId: string, userIds: string[]) {
-  const pool = new Pool({
-    connectionString: process.env['TEST_DATABASE_MIGRATION_URL'],
-  });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    for (const table of [
-      'employee_import_column_memory',
-      'employee_import_batch_items',
-      'employee_import_batches',
-      'employee_import_drafts',
-      'payroll_filing_events',
-      'payroll_run_components',
-      'payroll_run_employees',
-      'payroll_runs',
-      'employee_payroll_details',
-      'company_payroll_settings',
-      'compensation_components',
-      'salaries',
-      'employments',
-      'employees',
-      'payroll_periods',
-      'statutory_sources',
-      'statutory_configurations',
-      'audit_events',
-      'role_permissions',
-      'membership_roles',
-      'company_invitations',
-      'company_memberships',
-      'roles',
-    ])
-      await client.query(`DELETE FROM app.${table} WHERE company_id = $1`, [
-        companyId,
-      ]);
-    await client.query(
-      'DELETE FROM app.audit_events WHERE actor_user_account_id = ANY($1::uuid[])',
-      [userIds],
-    );
-    for (const table of ['sessions', 'password_credentials'])
-      await client.query(
-        `DELETE FROM app.${table} WHERE user_account_id = ANY($1::uuid[])`,
-        [userIds],
-      );
-    await client.query('DELETE FROM app.companies WHERE id = $1', [companyId]);
-    await client.query(
-      'DELETE FROM app.user_accounts WHERE id = ANY($1::uuid[])',
-      [userIds],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}

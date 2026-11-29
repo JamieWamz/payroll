@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { Pool } from 'pg';
+import { cleanUpCompany } from './helpers/cleanup.js';
+import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
 
 const noHorizontalScroll = (page: Page) =>
@@ -45,6 +47,7 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     };
     companyId = session.companies[0]!.id;
     userId = session.user.id;
+    await enrolTwoStepByApi(page.request, session.csrfToken);
     const api = `/api/companies/${companyId}`;
     const headers = { 'x-csrf-token': session.csrfToken };
 
@@ -234,56 +237,6 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     });
     expect(errors).toEqual([]);
   } finally {
-    if (companyId) await cleanUp(companyId, [userId]);
+    if (companyId) await cleanUpCompany(companyId, [userId]);
   }
 });
-
-async function cleanUp(companyId: string, userIds: string[]) {
-  const pool = new Pool({
-    connectionString: process.env['TEST_DATABASE_MIGRATION_URL'],
-  });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    for (const table of [
-      'employee_import_column_memory',
-      'employee_import_batch_items',
-      'employee_import_batches',
-      'employee_import_drafts',
-      'employee_payroll_details',
-      'compensation_components',
-      'salaries',
-      'employments',
-      'employees',
-      'audit_events',
-      'role_permissions',
-      'membership_roles',
-      'company_memberships',
-      'roles',
-    ])
-      await client.query(`DELETE FROM app.${table} WHERE company_id = $1`, [
-        companyId,
-      ]);
-    await client.query(
-      'DELETE FROM app.audit_events WHERE actor_user_account_id = ANY($1::uuid[])',
-      [userIds],
-    );
-    for (const table of ['sessions', 'password_credentials'])
-      await client.query(
-        `DELETE FROM app.${table} WHERE user_account_id = ANY($1::uuid[])`,
-        [userIds],
-      );
-    await client.query('DELETE FROM app.companies WHERE id = $1', [companyId]);
-    await client.query(
-      'DELETE FROM app.user_accounts WHERE id = ANY($1::uuid[])',
-      [userIds],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}

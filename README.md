@@ -32,7 +32,10 @@ and [branches and production preparation](docs/production-readiness.md).
   `brand.config.json` and fall back locally.
 - A dated 2026 statutory preset with unchanged PAYE/NHIMA/NAPSA percentages and the revised NAPSA cap.
 - Validated employee CSV imports with review, atomic persistence and duplicate protection.
-- Expiring team invitation links, password-verified acceptance, fixed access roles and membership suspension/restoration. Invitations are shared manually; no email is sent.
+- Seven standard roles from one central catalogue (Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee), enforced on every company route and in PostgreSQL row-level security (ADR 0017).
+- Emailed, expiring team and employee invitations; employees sign in to **My work** and see only their own records.
+- Two-step sign-in with an authenticator app (required for Owners and Administrators), password reset by email, password change and session sign-out.
+- In-app notifications and an email outbox (SMTP, or `.eml` files in `.mail-outbox/` during development).
 
 - A live payroll overview, URL-backed workspace navigation, searchable/paginated
   employee directory, grouped profiles, salary/component maintenance and settings.
