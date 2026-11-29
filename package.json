@@ -33,7 +33,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "screenshots": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -58,6 +58,44 @@ export async function request<T>(
         : await response.json()
   ) as T;
 }
+/** Sends a file's raw bytes (not JSON) with the session's CSRF token. */
+export async function uploadFile<T>(
+  path: string,
+  file: File,
+  csrf: string,
+): Promise<T> {
+  const csv = /\.csv$/i.test(file.name);
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      accept: 'application/json',
+      'content-type': csv
+        ? 'text/csv'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'x-csrf-token': csrf,
+      'x-import-file-name': encodeURIComponent(file.name.slice(0, 160)),
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    if (response.status === 401)
+      window.dispatchEvent(new Event('payroll-session-expired'));
+    throw new RequestError(
+      payload.message ??
+        (response.status === 413
+          ? 'Choose a file smaller than 5 MB.'
+          : `Upload failed (${response.status})`),
+      response.status,
+    );
+  }
+  return (await response.json()) as T;
+}
+
 export function message(error: unknown): string {
   return error instanceof Error
     ? error.message
