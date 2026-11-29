@@ -27,42 +27,72 @@ attribution "ZamPayroll, by Telos Technologies" appears only on sign-in, the app
 footer and About. The earlier [Wamz Technologies identity](wamz-identity.md) is
 kept as a historical record only. See the [UI redesign brief](../ui-redesign.md).
 
-## CDN photography — 9 September 2026 (removed 29 November 2026)
+## CDN photography
 
-> Removed in the UI redesign: decorative photos cost data on weak mobile
-> connections and depended on a third party. The CSP no longer allows
-> `images.unsplash.com`; `tests/e2e/no-third-party.spec.ts` checks that no
-> other origin is contacted. The text below is kept for history.
+_Reinstated 29 November 2026 at the product owner's request (first added
+9 September 2026, briefly removed in the UI redesign)._
 
-Login and company setup now use complementary workplace photographs served from
-`images.unsplash.com`. These are decorative stock interiors, not photographs of
-ZamPayroll customers or claims about a Zambian location. The existing Canva
-concept remains the editable reference for colour and layout; this enhancement
-is implemented in responsive React/CSS.
+Decorative photographs from `images.unsplash.com` appear where a person is
+getting oriented, never inside payroll work:
 
-| Placement     | Fixed CDN source                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------- |
-| Login         | [Office corridor](https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=960&q=75) |
-| Company setup | [Meeting space](https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=960&q=75)   |
+| Placement                   | Photos (configured in `brand.config.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in and sign-up         | Slideshow: [two colleagues at a laptop](https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&w=960&q=70), [a boardroom meeting](https://images.unsplash.com/photo-1573165231977-3f0e27806045?auto=format&w=960&q=70), [a hand signing a document](https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&w=960&q=70), [colleagues by a window](https://images.unsplash.com/photo-1573497491208-6b1acb260507?auto=format&w=960&q=70) |
+| Get set up                  | [Open-plan office](https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&w=960&q=70)                                                                                                                                                                                                                                                                                                                                                                   |
+| Settings → About ZamPayroll | [Office corridor](https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&w=960&q=70)                                                                                                                                                                                                                                                                                                                                                                    |
 
-The [Unsplash license](https://unsplash.com/license) was reviewed on 9 September 2026. Photography is credited on the login composition. The fixed URLs avoid
-random image endpoints or API credentials. `WorkspaceImage.tsx` owns the two
-sources, responsive widths and quality. Images have reserved dimensions,
-decorative empty alternative text, asynchronous decoding and a CSS fallback;
-setup imagery loads lazily. Login imagery receives priority. Failure never blocks
-a form or replaces essential instructions.
+They are stock photographs, not ZamPayroll customers, and make no claim about a
+Zambian workplace. Photos showing foreign tax forms or other companies' logos
+were rejected. Payroll runs, people records, reports and settings forms stay
+photo-free: those screens are for work, and every byte there should be data.
 
-Requests use anonymous CORS and no referrer; URLs contain only fixed artwork and
-size/quality parameters. The CDN receives ordinary network request metadata, but
-no company names, employee records, account numbers or application credentials
-are sent in image URLs. Nginx permits only this additional image origin, with
-scripts and connections still restricted to the application. Vite's built
-preview reads the same CSP from the Nginx configuration so browser verification
-exercises the deployed policy. The development server retains Vite's normal
-style-injection support. No Canva runtime dependency is introduced.
+**Motion.** On sign-in and sign-up (`ui/PhotoSlideshow.tsx`) each photo shows
+for 7 seconds while it drifts slowly (a 14-second zoom and pan, alternating
+direction), then the next fades in over it in 1.2 seconds. On Get set up and
+About (`ui/Photo.tsx`) the photo fades in and settles once, finishing within
+5 seconds, so nothing keeps moving beside the work. Only opacity and transform
+animate. People who ask their device for less motion see one still photo, and
+the slideshow rests while the tab is in the background.
 
-Browser verification includes an intentionally blocked CDN check, plus setup and
-bank reconciliation at desktop/mobile widths. Run with `E2E_LIVE_CDN=1` to enable
-the separate live photography check, which requires network access to
-`images.unsplash.com`. CI uses the fallback path so external image availability
-does not block payroll releases.
+**Known accessibility exception (WCAG 2.2.2 Pause, Stop, Hide).** The sign-in
+slideshow changes on its own and has no pause control. That fails 2.2.2, a
+Level A criterion and so part of WCAG 2.2 AA. The product owner chose this on
+29 November 2026 after the failure was explained, preferring photos without a
+timer or pause button. Mitigations: reduced motion stops it; only decorative
+photos change, never text or controls; changes are slow crossfades with no
+flashing. To restore conformance, add a pause control (a small corner button
+was built and reviewed) or show one photo per visit instead.
+
+**Swapping or switching off.** `imagery` in `brand.config.json` holds the CDN
+origin, an on/off switch and a list of Unsplash photo ids per placement (one
+photo is enough; several make a slideshow on sign-in). A different CDN origin
+must also be added to `img-src` in `apps/web/docker/default.conf`; a unit test
+fails if the two disagree.
+
+**Weak mobile data.** Each photo is cropped on the CDN to the frame it fills
+(a short band on phones, a tall panel on wide screens), with responsive widths
+and modern formats, so a phone downloads roughly 20 to 40 KB per photo. The
+first photo loads lazily at low priority, so it never delays the sign-in form;
+each further photo downloads only while the one before it is showing, so
+someone who signs in quickly pays for one or two. Photos are skipped entirely
+when the device has Save-Data on. Frames reserve their size, so nothing
+shifts; if the CDN is slow, blocked or down, the frame hides (phones) or shows
+the brand accent (wide sign-in panel).
+
+**Privacy and security.** URLs contain only fixed photo ids and size
+parameters, never company or employee data. Requests send no referrer and no
+cookies (anonymous CORS). Nginx allows this one extra image origin; scripts,
+styles, fonts and connections stay restricted to the application.
+
+**Licence.** The [Unsplash License](https://unsplash.com/license), re-checked
+29 November 2026, allows free commercial use without attribution. It forbids
+selling unaltered copies and compiling photos into a competing image service;
+neither applies.
+
+**Tests.** `tests/e2e/external-requests.spec.ts` checks that sign-in contacts
+no origin other than the image CDN, only for images, with no referrer, and
+fetches phone-sized crops one at a time; that the photos change on their own
+and hold still under reduced motion; that the form stays usable when the CDN
+fails; and that Save-Data skips photos. Set `E2E_LIVE_CDN=1` to add a check
+against the real CDN; CI uses the offline paths so CDN availability never
+blocks a payroll release.

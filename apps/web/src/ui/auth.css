@@ -1,6 +1,6 @@
 /*
  * Sign-in, sign-up and invitation screens. One calm, focused form on phones;
- * a quiet accent panel beside it from 1024px. No photography (weak data).
+ * a photo panel beside it from 1024px (see imagery.css).
  */
 .access-shell {
   min-height: 100vh;
