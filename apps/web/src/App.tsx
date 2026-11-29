@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { message, request, RequestError, type Session } from './api';
+import {
+  message,
+  needsTwoStep,
+  request,
+  RequestError,
+  type Session,
+} from './api';
+import { TwoStepScreen } from './TwoStep';
 import { JoinCompany } from './JoinCompany';
 import { ResetPassword } from './ResetPassword';
 import { ActivateWorkspace } from './ActivateWorkspace';
@@ -144,6 +151,14 @@ export function App() {
       <main className="boot" role="status">
         Opening {brand.productName}…
       </main>
+    );
+  if (session && needsTwoStep(session))
+    return (
+      <TwoStepScreen
+        session={session}
+        done={setSession}
+        signOut={() => setSession(null)}
+      />
     );
   if (session)
     return (

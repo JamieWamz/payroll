@@ -28,7 +28,27 @@ describe('loadEnvironment', () => {
       EMAIL_OUTBOX_POLL_MS: 5_000,
       MAIL_FROM: 'ZamPayroll <no-reply@zampayroll.invalid>',
       MAIL_OUTBOX_DIR: '.mail-outbox',
+      MFA_ENFORCEMENT: 'required',
     });
+  });
+
+  it('allows two-step enforcement off only in automated tests', () => {
+    const base = {
+      DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
+    };
+    expect(() => loadEnvironment({ ...base, MFA_ENFORCEMENT: 'off' })).toThrow(
+      'MFA_ENFORCEMENT',
+    );
+    expect(loadEnvironment({ ...base, NODE_ENV: 'test' }).MFA_ENFORCEMENT).toBe(
+      'off',
+    );
+    expect(
+      loadEnvironment({
+        ...base,
+        NODE_ENV: 'test',
+        MFA_ENFORCEMENT: 'required',
+      }).MFA_ENFORCEMENT,
+    ).toBe('required');
   });
 
   it('treats blank encryption and SMTP settings as unset', () => {

@@ -21,6 +21,7 @@ import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { meRoutes } from './routes/me.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
+import { mfaRoutes } from './routes/mfa.js';
 import { notificationRoutes } from './routes/notifications.js';
 import {
   createDataKeyring,
@@ -158,6 +159,12 @@ export async function buildApp({
     database,
     environment,
     ...(passwordBlocklist === undefined ? {} : { passwordBlocklist }),
+    prefix: '/api',
+  });
+  await app.register(mfaRoutes, {
+    database,
+    environment,
+    keyring,
     prefix: '/api',
   });
   await app.register(accountSecurityRoutes, {

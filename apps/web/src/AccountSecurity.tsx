@@ -3,6 +3,8 @@ import { request } from './api';
 import { ActionButton, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
+import type { MfaStatus } from './api';
+import { RecoveryCodes, TwoStepSetup } from './TwoStep';
 
 interface SessionRow {
   id: string;
@@ -29,6 +31,7 @@ export function AccountSecurity({ csrf }: CompanyProps) {
   const others = sessions.data?.sessions.filter((s) => !s.current).length ?? 0;
   return (
     <>
+      <TwoStepSection csrf={csrf} />
       <EntryForm
         title="Change your password"
         submit="Change password"
@@ -122,5 +125,71 @@ export function AccountSecurity({ csrf }: CompanyProps) {
         )}
       </section>
     </>
+  );
+}
+
+function TwoStepSection({ csrf }: { csrf: string }) {
+  const [revision, setRevision] = useState(0);
+  const [settingUp, setSettingUp] = useState(false);
+  const [codes, setCodes] = useState<string[]>();
+  const status = useRemote<MfaStatus>('/auth/mfa', revision);
+  const reload = () => setRevision((value) => value + 1);
+  if (!status.data)
+    return (
+      <section className="card">
+        <h2>Two-step sign-in</h2>
+        <Loading error={status.error} />
+      </section>
+    );
+  const mfa = status.data;
+  return (
+    <section className="card">
+      <h2>Two-step sign-in</h2>
+      {codes ? (
+        <RecoveryCodes
+          codes={codes}
+          done={() => {
+            setCodes(undefined);
+            reload();
+          }}
+        />
+      ) : mfa.enrolled ? (
+        <>
+          <p>
+            On. Each sign-in asks for a code from your authenticator app. You
+            have {mfa.recoveryCodesLeft} recovery{' '}
+            {mfa.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.
+          </p>
+          <ActionButton
+            action={async () => {
+              const result = await request<{ recoveryCodes: string[] }>(
+                '/auth/mfa/recovery-codes',
+                { csrf, method: 'POST' },
+              );
+              setCodes(result.recoveryCodes);
+            }}
+          >
+            Make new recovery codes
+          </ActionButton>
+        </>
+      ) : settingUp ? (
+        <TwoStepSetup
+          csrf={csrf}
+          done={() => {
+            setSettingUp(false);
+            reload();
+          }}
+        />
+      ) : (
+        <>
+          <p>
+            Off. Turn it on so a stolen password alone can’t open your account.
+          </p>
+          <button type="button" onClick={() => setSettingUp(true)}>
+            Turn on two-step sign-in
+          </button>
+        </>
+      )}
+    </section>
   );
 }

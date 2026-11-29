@@ -23,6 +23,8 @@ import { csrfCookieName, sessionCookieName } from './authentication-cookies.js';
 interface CompanyAuthorizationRecord {
   csrfTokenDigest: string;
   membershipId: string | null;
+  mfaRequired: boolean;
+  mfaVerified: boolean;
   permissionKeys: string[];
   sessionId: string;
   userAccountId: string;
@@ -37,6 +39,9 @@ interface AuthorizeCompanyRequestOptions {
   requireCsrf?: boolean;
   request: FastifyRequest;
 }
+
+export const twoStepRequiredMessage =
+  'Two-step sign-in is required. Enter the code from your authenticator app.';
 
 export async function withAuthorizedCompanyTransaction<Result>(
   database: Database,
@@ -74,7 +79,9 @@ export async function withAuthorizedCompanyTransaction<Result>(
           user_account_id AS "userAccountId",
           membership_id AS "membershipId",
           csrf_token_digest AS "csrfTokenDigest",
-          permission_keys AS "permissionKeys"
+          permission_keys AS "permissionKeys",
+          mfa_required AS "mfaRequired",
+          mfa_verified AS "mfaVerified"
         FROM app.resolve_company_authorization($1, $2, $3)
       `,
       [tokenDigest, companyId, options.environment.SESSION_IDLE_TTL_SECONDS],
@@ -85,6 +92,15 @@ export async function withAuthorizedCompanyTransaction<Result>(
     }
     if (authorization.membershipId === null) {
       throw new ApiError(403, 'Company access is forbidden');
+    }
+    // Owners, Administrators and anyone who turned two-step on must pass it
+    // in this session before reaching company data (ADR 0017).
+    if (
+      options.environment.MFA_ENFORCEMENT === 'required' &&
+      authorization.mfaRequired &&
+      !authorization.mfaVerified
+    ) {
+      throw new ApiError(403, twoStepRequiredMessage);
     }
 
     if (options.requireCsrf === true) {
