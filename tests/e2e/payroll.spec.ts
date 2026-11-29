@@ -386,17 +386,20 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       ),
     ).toBeVisible();
     await nav('Payroll periods');
+    // A month in the past needs its own dates; "Add <next month>" covers
+    // the usual case.
+    await page.getByText('Different dates or an off-cycle run').click();
     for (const [label, value] of [
-      ['Period code', 'JAN-2025'],
-      ['Start date', '2025-01-01'],
-      ['End date', '2025-01-31'],
-      ['Payment date', '2025-01-31'],
+      ['Short name', 'JAN-2025'],
+      ['First day', '2025-01-01'],
+      ['Last day', '2025-01-31'],
+      ['Pay date', '2025-01-31'],
     ])
       await page.getByLabel(label!, { exact: true }).fill(value!);
-    await page.getByLabel('Period type').selectOption('regular');
-    await page.getByRole('button', { name: 'Save pay period' }).click();
+    await page.getByLabel('Type', { exact: true }).selectOption('regular');
+    await page.getByRole('button', { name: 'Save pay month' }).click();
     await expect(
-      page.getByRole('cell', { name: 'JAN-2025', exact: true }),
+      page.getByRole('cell', { name: 'January 2025', exact: true }),
     ).toBeVisible();
     await nav('Payroll');
     await page
@@ -445,7 +448,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     });
     await nav('Reports');
     await expect(
-      page.getByRole('heading', { name: 'Available documents · JAN-2025' }),
+      page.getByRole('heading', { name: 'Documents for January 2025' }),
     ).toBeVisible();
     await expect(
       page.getByRole('cell', { name: 'ZMW 10,924.00', exact: true }),

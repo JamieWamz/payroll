@@ -14,6 +14,8 @@ import { Icon } from './Icon';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { useRemote } from './useRemote';
+import { nextPayMonth, periodRange } from './pay-months';
+import { longDate, monthName } from './readiness';
 
 // Pages load on demand so the first download stays small on mobile data.
 const Overview = lazy(() =>
@@ -509,6 +511,8 @@ function CompanyPage({
 
 export function Periods({ base, csrf }: CompanyProps) {
   const [revision, setRevision] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState('');
   const { data, error } = useRemote<{
     items: {
       code: string;
@@ -518,52 +522,109 @@ export function Periods({ base, csrf }: CompanyProps) {
       paymentDate: string;
     }[];
   }>(`${base}/payroll-periods?limit=100`, revision);
+  const latest = data?.items
+    .filter((item) => item.kind === 'regular')
+    .reduce<string | undefined>(
+      (max, item) => (!max || item.startsOn > max ? item.startsOn : max),
+      undefined,
+    );
+  const next = data
+    ? nextPayMonth(latest, new Date().toISOString().slice(0, 10))
+    : undefined;
+  const addNext = async () => {
+    if (!next) return;
+    setAdding(true);
+    setNotice('');
+    try {
+      await request(`${base}/payroll-periods`, { csrf, body: next });
+      setNotice(`${monthName(next.startsOn)} added.`);
+      setRevision((value) => value + 1);
+    } catch (e) {
+      setNotice(message(e));
+    } finally {
+      setAdding(false);
+    }
+  };
   return (
     <>
       <section className="card">
         <h2>Pay schedule</h2>
         <p className="muted">
-          Latest 100 periods. Creating a period does not calculate or pay
-          salaries.
+          Each pay month sets the dates a payroll covers and when people are
+          paid. Adding one does not calculate or pay anyone.
         </p>
+        {next && (
+          <div className="schedule-next">
+            <button
+              type="button"
+              className="primary"
+              disabled={adding}
+              onClick={() => void addNext()}
+            >
+              {adding ? 'Adding…' : `Add ${monthName(next.startsOn)}`}
+            </button>
+            <span className="muted">
+              {periodRange(next.startsOn, next.endsOn)}, paid{' '}
+              {longDate(next.paymentDate)}
+            </span>
+          </div>
+        )}
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
         {data ? (
           <DataTable
-            columns={['Period', 'Type', 'Start', 'End', 'Pay date']}
+            caption="Pay months, newest first"
+            columns={['Month', 'Covers', 'Pay date', 'Type']}
             rows={data.items.map((item) => [
-              item.code,
-              item.kind === 'regular' ? 'Regular' : 'Off-cycle',
-              item.startsOn,
-              item.endsOn,
-              item.paymentDate,
+              item.kind === 'regular'
+                ? monthName(item.startsOn)
+                : `${monthName(item.startsOn)} (${item.code})`,
+              periodRange(item.startsOn, item.endsOn),
+              longDate(item.paymentDate),
+              item.kind === 'regular' ? 'Monthly' : 'Off-cycle',
             ])}
+            empty="No pay months yet. Add the first one above."
           />
         ) : (
           <Loading error={error} />
         )}
       </section>
-      <EntryForm
-        title="Create a pay period"
-        submit="Save pay period"
-        fields={[
-          { name: 'code', label: 'Period code', hint: 'For example: 2026-09' },
-          {
-            name: 'kind',
-            label: 'Period type',
-            options: [
-              { value: 'regular', label: 'Regular' },
-              { value: 'off_cycle', label: 'Off-cycle' },
-            ],
-          },
-          { name: 'startsOn', label: 'Start date', type: 'date' },
-          { name: 'endsOn', label: 'End date', type: 'date' },
-          { name: 'paymentDate', label: 'Payment date', type: 'date' },
-        ]}
-        action={async (values) => {
-          await request(`${base}/payroll-periods`, { csrf, body: values });
-          setRevision((value) => value + 1);
-          return 'Pay period saved.';
-        }}
-      />
+      <details className="schedule-custom">
+        <summary>Different dates or an off-cycle run</summary>
+        <EntryForm
+          title="Add a pay month with your own dates"
+          submit="Save pay month"
+          fields={[
+            {
+              name: 'code',
+              label: 'Short name',
+              hint: 'For example 2026-12, or 2026-12-BONUS for an off-cycle run.',
+            },
+            {
+              name: 'kind',
+              label: 'Type',
+              options: [
+                { value: 'regular', label: 'Monthly' },
+                {
+                  value: 'off_cycle',
+                  label: 'Off-cycle (for example a bonus)',
+                },
+              ],
+            },
+            { name: 'startsOn', label: 'First day', type: 'date' },
+            { name: 'endsOn', label: 'Last day', type: 'date' },
+            { name: 'paymentDate', label: 'Pay date', type: 'date' },
+          ]}
+          action={async (values) => {
+            await request(`${base}/payroll-periods`, { csrf, body: values });
+            setRevision((value) => value + 1);
+            return 'Pay month saved.';
+          }}
+        />
+      </details>
     </>
   );
 }

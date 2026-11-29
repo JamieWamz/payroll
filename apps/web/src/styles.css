@@ -720,7 +720,8 @@ button {
   font-size: clamp(1rem, 1.4vw, 1.35rem);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  /* Money never splits between the K and its digits. */
+  white-space: nowrap;
 }
 .metrics small {
   font-size: 0.7rem;
