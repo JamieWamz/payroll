@@ -7,17 +7,21 @@ import { createUserAccount } from '../modules/identity-access/domain/index.js';
 import {
   createOpaqueSecurityToken,
   digestSecurityToken,
+  type OpaqueSecurityToken,
 } from '../modules/identity-access/security/index.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 import { parse } from './payroll-runs.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import { ApiError } from './api-error.js';
+import type { TenantTransaction } from '../infrastructure/database.js';
+import type { AuthorizationPrincipal } from '../modules/identity-access/security/index.js';
 import {
   canGrantRole,
   invitableStaffRoles,
   isRoleCode,
   roleCodes,
   standardRoles,
+  type StandardRoleCode,
 } from '../modules/identity-access/domain/rbac.js';
 
 const adminGrantMessage =
@@ -37,7 +41,7 @@ export const teamRoutes: FastifyPluginAsync<{
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/access',
-    { config: { permission: 'company.view' } },
+    { config: { permission: 'self.profile.view' } },
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
       const access = await withAuthorizedCompanyTransaction(
@@ -46,7 +50,7 @@ export const teamRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'company.view',
+          permission: 'self.profile.view',
         },
         async (_tx, principal) => ({
           permissions: principal.permissionIdentifiers,
@@ -117,49 +121,11 @@ export const teamRoutes: FastifyPluginAsync<{
         async (tx, principal) => {
           if (!canGrantRole(principal.permissionIdentifiers, body.role))
             throw new ApiError(403, adminGrantMessage);
-          if (
-            (
-              await tx.query(
-                'SELECT 1 FROM app.list_company_team() WHERE email=$1',
-                [email],
-              )
-            ).rows.length
-          )
-            throw new ApiError(
-              409,
-              'This account already belongs to the company. Manage its access below.',
-            );
-          if (
-            (
-              await tx.query(
-                "SELECT 1 FROM app.company_invitations WHERE company_id=app.current_company_id() AND email=$1 AND status='pending' AND expires_at>statement_timestamp()",
-                [email],
-              )
-            ).rows.length
-          )
-            throw new ApiError(
-              409,
-              'An active invitation already exists. Revoke it before creating a replacement.',
-            );
-          const id = randomUUID();
-          const result = (
-            await tx.query(
-              'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,statement_timestamp()+interval \'7 days\') RETURNING id,expires_at AS "expiresAt"',
-              [
-                id,
-                email,
-                body.role,
-                digestSecurityToken(token),
-                principal.membershipId,
-              ],
-            )
-          ).rows[0]!;
-          await appendSuccessfulAuditEvent(tx, principal, request.id, {
-            eventType: 'team.invitation-created',
-            targetType: 'invitation',
-            targetId: id,
+          return createInvitation(tx, principal, request.id, {
+            email,
+            role: body.role,
+            token,
           });
-          return result;
         },
       );
       return reply
@@ -348,4 +314,123 @@ export const teamRoutes: FastifyPluginAsync<{
       return reply.status(204).send();
     },
   );
+  app.post(
+    '/companies/:companyId/employees/:employeeId/invitations',
+    { config: { permission: 'employee.invite' } },
+    async (request, reply) => {
+      const { companyId, employeeId } = parse(
+        companyParams.extend({ employeeId: z.uuid() }),
+        request.params,
+      );
+      const body = parse(
+        z.object({ email: z.string().max(254) }).strict(),
+        request.body,
+      );
+      const email = createUserAccount({
+        id: randomUUID(),
+        email: body.email,
+        displayName: 'Invitation',
+      }).email;
+      const token = createOpaqueSecurityToken();
+      const invitation = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'employee.invite',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          const employee = (
+            await tx.query<{ status: string; linked: boolean }>(
+              `SELECT e.status, EXISTS (
+                 SELECT 1 FROM app.company_memberships m
+                 WHERE m.company_id = e.company_id AND m.employee_id = e.id
+               ) AS linked
+               FROM app.employees e
+               WHERE e.company_id = app.current_company_id() AND e.id = $1`,
+              [employeeId],
+            )
+          ).rows[0];
+          if (!employee) throw new ApiError(404, 'Employee not found.');
+          if (employee.status !== 'active')
+            throw new ApiError(
+              409,
+              'Only active employees can be invited to self-service.',
+            );
+          if (employee.linked)
+            throw new ApiError(409, 'This employee already has a login.');
+          return createInvitation(tx, principal, request.id, {
+            email,
+            role: 'employee',
+            token,
+            employeeId,
+          });
+        },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .status(201)
+        .send({ ...invitation, token });
+    },
+  );
 };
+
+async function createInvitation(
+  tx: TenantTransaction,
+  principal: Readonly<AuthorizationPrincipal>,
+  requestId: string,
+  invitation: {
+    email: string;
+    role: StandardRoleCode;
+    token: OpaqueSecurityToken;
+    employeeId?: string;
+  },
+): Promise<{ id: string; expiresAt: string }> {
+  if (
+    (
+      await tx.query('SELECT 1 FROM app.list_company_team() WHERE email=$1', [
+        invitation.email,
+      ])
+    ).rows.length
+  )
+    throw new ApiError(
+      409,
+      'This account already belongs to the company. Manage its access below.',
+    );
+  if (
+    (
+      await tx.query(
+        "SELECT 1 FROM app.company_invitations WHERE company_id=app.current_company_id() AND (email=$1 OR employee_id=$2) AND status='pending' AND expires_at>statement_timestamp()",
+        [invitation.email, invitation.employeeId ?? null],
+      )
+    ).rows.length
+  )
+    throw new ApiError(
+      409,
+      'An active invitation already exists. Revoke it before creating a replacement.',
+    );
+  const id = randomUUID();
+  const result = (
+    await tx.query<{ id: string; expiresAt: string }>(
+      'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,employee_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,$6,statement_timestamp()+interval \'7 days\') RETURNING id,expires_at AS "expiresAt"',
+      [
+        id,
+        invitation.email,
+        invitation.role,
+        digestSecurityToken(invitation.token),
+        principal.membershipId,
+        invitation.employeeId ?? null,
+      ],
+    )
+  ).rows[0]!;
+  await appendSuccessfulAuditEvent(tx, principal, requestId, {
+    eventType: invitation.employeeId
+      ? 'team.employee-invited'
+      : 'team.invitation-created',
+    targetType: 'invitation',
+    targetId: id,
+  });
+  return result;
+}

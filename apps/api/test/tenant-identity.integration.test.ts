@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg';
+import { setTrustedTenant } from './helpers/tenant-context.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadEnvironment } from '../src/config/environment.js';
@@ -208,10 +209,11 @@ describe.runIf(
 
     expect(foreignKeys.rows).toEqual([
       {
-        compositeCount: 3,
-        // roles.code also references the central catalogue (ADR 0017).
-        restrictCount: 7,
-        totalCount: 7,
+        // roles.code references the central catalogue and memberships may
+        // link to an employee (ADR 0017).
+        compositeCount: 4,
+        restrictCount: 8,
+        totalCount: 8,
       },
     ]);
 
@@ -765,9 +767,7 @@ async function setLocalCompany(
   client: PoolClient,
   companyId: string,
 ): Promise<void> {
-  await client.query(`SELECT set_config('app.current_company_id', $1, true)`, [
-    companyId,
-  ]);
+  await setTrustedTenant(client, companyId);
 }
 
 async function expectCurrentCompany(

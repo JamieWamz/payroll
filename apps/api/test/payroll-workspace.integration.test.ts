@@ -673,6 +673,57 @@ describe.runIf(url && migrationUrl)(
           netPay: { amount: '11004.00' },
         },
       });
+
+      // ADR 0017: as this employee, only finalized results are visible; the
+      // calculated March run and anyone else's results stay hidden.
+      const runtime = new Pool({ connectionString: url, max: 1 });
+      const client = await runtime.connect();
+      const companyId = companyIds[0]!;
+      const visibleAs = async (employee: string) => {
+        await client.query('BEGIN');
+        try {
+          await client.query(
+            `SELECT pg_catalog.set_config('app.current_company_id', $1, true),
+                    pg_catalog.set_config('app.current_permissions', 'self.payslips.view,self.profile.view', true),
+                    pg_catalog.set_config('app.current_employee_id', $2, true)`,
+            [companyId, employee],
+          );
+          const ids = async (sql: string) =>
+            (await client.query<{ id: string }>(sql)).rows
+              .map((row) => row.id)
+              .sort();
+          return {
+            runs: await ids('SELECT id FROM app.payroll_runs'),
+            lines: await ids(
+              'SELECT payroll_run_id AS id FROM app.payroll_run_employees',
+            ),
+            components: await ids(
+              'SELECT DISTINCT payroll_run_id AS id FROM app.payroll_run_components',
+            ),
+            periods: (await ids('SELECT id FROM app.payroll_periods')).length,
+          };
+        } finally {
+          await client.query('ROLLBACK');
+        }
+      };
+      try {
+        const finalizedRuns = [runId, run].sort();
+        expect(await visibleAs(employeeId)).toEqual({
+          runs: finalizedRuns,
+          lines: finalizedRuns,
+          components: finalizedRuns,
+          periods: 2,
+        });
+        expect(await visibleAs(randomUUID())).toEqual({
+          runs: [],
+          lines: [],
+          components: [],
+          periods: 0,
+        });
+      } finally {
+        client.release();
+        await runtime.end();
+      }
     });
     it('enforces tenant, role and session boundaries on documents and payroll writes', async () => {
       const secondary = await app.inject({

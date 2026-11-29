@@ -34,6 +34,31 @@ const session: Session = {
     email: 'owner@example.com',
   },
 };
+/** An Owner's own access, as GET /companies/:id/me returns it. */
+const ownerMe = {
+  membershipId: 'member-a',
+  roles: ['owner'],
+  permissions: [
+    'company.view',
+    'company.edit',
+    'employee.view',
+    'employee.edit',
+    'employee.invite',
+    'compensation.view',
+    'compensation.edit',
+    'payroll.view',
+    'payroll.create',
+    'payroll.approve',
+    'payroll.finalize',
+    'reports.view',
+    'statutory.view',
+    'statutory.verify',
+    'users.manage',
+    'users.manage-admins',
+    'self.profile.view',
+  ],
+  employee: null,
+};
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -58,6 +83,7 @@ async function openSection(area: string, section: string) {
 describe('authenticated payroll workspace', () => {
   it('saves a PAYE template using operator headings and explicit layout settings', async () => {
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/me')) return json(ownerMe);
       if (url.endsWith('/auth/session')) return json(session);
       if (url.endsWith('/payroll-overview'))
         return json({
@@ -126,6 +152,7 @@ describe('authenticated payroll workspace', () => {
 
   it('submits preview rows in StrictMode and reports server validation failures without downloading', async () => {
     const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/me')) return json(ownerMe);
       if (url.endsWith('/auth/session')) return json(session);
       if (url.endsWith('/payroll-overview'))
         return json({
@@ -208,16 +235,18 @@ describe('authenticated payroll workspace', () => {
       vi.fn(async (url: string) =>
         url.endsWith('/auth/session')
           ? json(session)
-          : json({
-              counts: {
-                employees: 0,
-                missingSalaries: 0,
-                verifiedRules: 0,
-                periods: 0,
-              },
-              runs: [],
-              latest: null,
-            }),
+          : url.endsWith('/me')
+            ? json(ownerMe)
+            : json({
+                counts: {
+                  employees: 0,
+                  missingSalaries: 0,
+                  verifiedRules: 0,
+                  periods: 0,
+                },
+                runs: [],
+                latest: null,
+              }),
       ),
     );
     render(<App />);
@@ -235,6 +264,7 @@ describe('authenticated payroll workspace', () => {
   });
   it('signs in through the actual auth contract and signs out with CSRF', async () => {
     const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/me')) return json(ownerMe);
       if (url.endsWith('/auth/session'))
         return json({ message: 'Authentication required' }, 401);
       if (url.endsWith('/auth/login')) return json(session);
@@ -310,6 +340,7 @@ describe('authenticated payroll workspace', () => {
   it('creates employees and refreshes the company directory', async () => {
     let saved = false;
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/me')) return json(ownerMe);
       if (url.endsWith('/auth/session')) return json(session);
       if (url.endsWith('/payroll-overview'))
         return json({
@@ -387,6 +418,7 @@ describe('authenticated payroll workspace', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
+        if (url.endsWith('/me')) return json(ownerMe);
         if (url.endsWith('/auth/session')) return json(session);
         if (url.endsWith('/payroll-overview'))
           return json({
@@ -455,6 +487,7 @@ describe('authenticated payroll workspace', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
+        if (url.endsWith('/me')) return json(ownerMe);
         if (url.endsWith('/auth/session')) return json(session);
         if (url.endsWith('/payroll-overview'))
           return json({
@@ -487,23 +520,25 @@ describe('authenticated payroll workspace', () => {
       vi.fn(async (url: string) =>
         url.endsWith('/auth/session')
           ? json(session)
-          : url.endsWith('/payroll-overview')
-            ? json({
-                counts: {
-                  employees: 0,
-                  missingSalaries: 0,
-                  verifiedRules: 0,
-                  periods: 0,
-                },
-                runs: [],
-                latest: null,
-              })
-            : json({
-                items: [],
-                banks: [
-                  { name: 'Example bank', connectionStatus: 'not_connected' },
-                ],
-              }),
+          : url.endsWith('/me')
+            ? json(ownerMe)
+            : url.endsWith('/payroll-overview')
+              ? json({
+                  counts: {
+                    employees: 0,
+                    missingSalaries: 0,
+                    verifiedRules: 0,
+                    periods: 0,
+                  },
+                  runs: [],
+                  latest: null,
+                })
+              : json({
+                  items: [],
+                  banks: [
+                    { name: 'Example bank', connectionStatus: 'not_connected' },
+                  ],
+                }),
       ),
     );
     render(<App />);
@@ -525,5 +560,49 @@ describe('authenticated payroll workspace', () => {
     expect(
       screen.getByRole('heading', { name: 'Column mapping' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('employee self-service', () => {
+  it('sends an Employee-only member to My Work with no company navigation', async () => {
+    const employeePermissions = [
+      'self.documents.view',
+      'self.leave.request',
+      'self.notifications.view',
+      'self.payslips.view',
+      'self.profile.view',
+    ];
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/session')) return json(session);
+      if (url.endsWith('/me'))
+        return json({
+          membershipId: 'member-a',
+          roles: ['employee'],
+          permissions: employeePermissions,
+          employee: {
+            id: 'employee-a',
+            employeeNumber: 'SA-001',
+            givenName: 'Alice',
+            middleName: null,
+            familyName: 'Fixture',
+            status: 'active',
+          },
+        });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Hello, Alice Fixture' }),
+    ).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['My Work']);
+    expect(
+      fetcher.mock.calls.some(([url]) => url.endsWith('/payroll-overview')),
+    ).toBe(false);
   });
 });

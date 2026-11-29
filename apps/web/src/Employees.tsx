@@ -1,3 +1,4 @@
+import { brand } from './brand';
 import { useState } from 'react';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
@@ -13,7 +14,7 @@ import {
   type Run,
 } from './payroll-types';
 
-export function Employees({ base, csrf }: CompanyProps) {
+export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('active');
@@ -33,6 +34,7 @@ export function Employees({ base, csrf }: CompanyProps) {
         key={selected}
         base={base}
         csrf={csrf}
+        permissions={permissions}
         employeeId={selected}
         back={() => {
           setSelected('');
@@ -227,6 +229,7 @@ export function Employees({ base, csrf }: CompanyProps) {
 function EmployeeProfile({
   base,
   csrf,
+  permissions = [],
   employeeId,
   back,
 }: CompanyProps & { employeeId: string; back: () => void }) {
@@ -260,6 +263,14 @@ function EmployeeProfile({
         </div>
         <span className={`badge ${e.status}`}>{e.status}</span>
       </section>
+      {permissions.includes('employee.invite') && e.status === 'active' && (
+        <SelfServiceInvite
+          base={base}
+          csrf={csrf}
+          employeeId={e.id}
+          name={e.givenName}
+        />
+      )}
       <div className="tabs" role="tablist" aria-label="Employee sections">
         {[
           'Personal',
@@ -712,5 +723,80 @@ function EmployeeHistory({
         <Loading error={error} />
       )}
     </section>
+  );
+}
+
+/** Invites an employee to sign in and see their own payslips and records. */
+function SelfServiceInvite({
+  base,
+  csrf,
+  employeeId,
+  name,
+}: {
+  base: string;
+  csrf: string;
+  employeeId: string;
+  name: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  if (link)
+    return (
+      <section className="card invitation-result">
+        <h2>Invitation link created</h2>
+        <p>
+          Send this link to {name}. It works once and expires in 7 days. When{' '}
+          {name} accepts, they see only their own records.
+        </p>
+        <label>
+          Invitation link
+          <input
+            readOnly
+            value={link}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </label>
+        <div className="import-actions">
+          <ActionButton
+            action={async () => {
+              await navigator.clipboard.writeText(link);
+            }}
+          >
+            Copy invitation link
+          </ActionButton>
+          <button className="text-button" onClick={() => setLink('')}>
+            Done
+          </button>
+        </div>
+      </section>
+    );
+  if (!open)
+    return (
+      <div className="self-service-invite">
+        <button className="secondary" onClick={() => setOpen(true)}>
+          Invite to {brand.productName}
+        </button>
+      </div>
+    );
+  return (
+    <EntryForm
+      title={`Invite ${name} to ${brand.productName}`}
+      submit="Create invitation link"
+      fields={[{ name: 'email', label: `${name}’s email`, type: 'email' }]}
+      action={async (values) => {
+        const result = await request<{ token: string }>(
+          `${base}/employees/${employeeId}/invitations`,
+          { csrf, body: values },
+        );
+        setLink(`${window.location.origin}/#invite=${result.token}`);
+        setOpen(false);
+        return '';
+      }}
+    >
+      <p className="muted">
+        {name} will be able to see their own payslips, leave and documents, and
+        nothing about anyone else.
+      </p>
+    </EntryForm>
   );
 }

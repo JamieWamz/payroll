@@ -1,3 +1,4 @@
+import { hasCompanyAccess, type Me } from './me';
 import {
   lazy,
   Suspense,
@@ -48,8 +49,12 @@ const ExportWorkspace = lazy(() =>
   import('./exports').then((m) => ({ default: m.ExportWorkspace })),
 );
 const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
+const MyWork = lazy(() =>
+  import('./MyWork').then((m) => ({ default: m.MyWork })),
+);
 
 const pages = [
+  'My Work',
   'Overview',
   'Setup',
   'People',
@@ -69,9 +74,10 @@ export type Page = (typeof pages)[number];
 
 /** Five areas (docs/ui-redesign.md §5); each page belongs to one. */
 const areas: readonly {
-  key: 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
+  key: 'My Work' | 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
   pages: readonly Page[];
 }[] = [
+  { key: 'My Work', pages: ['My Work'] },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
   { key: 'People', pages: ['People'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
@@ -91,6 +97,7 @@ const areas: readonly {
 
 /** Plain-language titles; the hash route keeps the page key. */
 const pageTitle: Readonly<Record<Page, string>> = {
+  'My Work': 'My work',
   Overview: 'Overview',
   Setup: 'Get set up',
   People: 'People',
@@ -108,6 +115,7 @@ const pageTitle: Readonly<Record<Page, string>> = {
 };
 
 const permissionByPage: Readonly<Record<Page, string | null>> = {
+  'My Work': 'self.profile.view',
   Overview: 'payroll.view',
   Setup: 'company.edit',
   People: 'employee.view',
@@ -212,11 +220,13 @@ export function Workspace({
       document.removeEventListener('pointerdown', onPointer);
     };
   }, [accountOpen]);
-  const access = useRemote<{ permissions?: string[] }>(
-    `/companies/${companyId}/access`,
-  );
-  const permissions = access.data?.permissions;
+  const me = useRemote<Me>(`/companies/${companyId}/me`);
+  const permissions = me.data?.permissions;
+  // Employees and Managers have no company-wide access: they work in My Work.
+  const selfOnly = permissions !== undefined && !hasCompanyAccess(permissions);
+  const showMyWork = selfOnly || Boolean(me.data?.employee);
   const allowed = (item: Page) => {
+    if (item === 'My Work' && permissions && !showMyWork) return false;
     const needed = permissionByPage[item];
     return !needed || !permissions || permissions.includes(needed);
   };
@@ -247,7 +257,8 @@ export function Workspace({
   const [profileError, setProfileError] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const company = session.companies.find((item) => item.id === companyId);
-  const area = areaOf(page);
+  const current: Page = selfOnly && !allowed(page) ? 'My Work' : page;
+  const area = areaOf(current);
   const sections = area.pages.filter(allowed);
   const initial = session.user.displayName.slice(0, 1).toUpperCase();
   return (
@@ -302,7 +313,10 @@ export function Workspace({
 
       <nav className="app-nav" aria-label="Main navigation">
         {areas
-          .filter((item) => item.pages.some(allowed))
+          .filter(
+            (item) =>
+              item.pages.some(allowed) && (!selfOnly || item.key === 'My Work'),
+          )
           .map((item) => {
             const target = item.pages.find(allowed) ?? item.pages[0]!;
             return (
@@ -409,7 +423,7 @@ export function Workspace({
       <main id="main" className="app-main">
         <header className="page-header">
           <h1 ref={heading} tabIndex={-1}>
-            {pageTitle[page]}
+            {pageTitle[current]}
           </h1>
         </header>
         {sections.length > 1 && (
@@ -418,7 +432,7 @@ export function Workspace({
               <button
                 key={item}
                 type="button"
-                aria-current={item === page ? 'page' : undefined}
+                aria-current={item === current ? 'page' : undefined}
                 onClick={() => navigate(item)}
               >
                 {pageTitle[item]}
@@ -431,7 +445,9 @@ export function Workspace({
             {error}
           </p>
         )}
-        {company && !allowed(page) ? (
+        {company && !permissions ? (
+          <Loading error={me.error} />
+        ) : company && !allowed(current) ? (
           <section className="card">
             <h2>Access is limited for your role</h2>
             <p>
@@ -445,8 +461,8 @@ export function Workspace({
         ) : company ? (
           <Suspense fallback={<Loading error="" />}>
             <CompanyPage
-              key={`${company.id}:${page}`}
-              page={page}
+              key={`${company.id}:${current}`}
+              page={current}
               base={`/companies/${company.id}`}
               csrf={session.csrfToken}
               navigate={navigate}
@@ -493,6 +509,7 @@ function CompanyPage({
   navigate,
   ...props
 }: CompanyProps & { page: Page; navigate: (page: Page) => void }): ReactNode {
+  if (page === 'My Work') return <MyWork {...props} />;
   if (page === 'Team') return <Team {...props} />;
   if (page === 'Setup') return <Setup {...props} navigate={navigate} />;
   if (page === 'People') return <Employees {...props} />;

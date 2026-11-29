@@ -19,6 +19,7 @@ import { compensationRoutes } from './routes/compensation.js';
 import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
+import { meRoutes } from './routes/me.js';
 import { registerRouteAccessGuard } from './routes/route-access.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
 import { employeeImportWizardRoutes } from './routes/employee-imports.js';
@@ -102,6 +103,7 @@ export async function buildApp({
   registerRouteAccessGuard(app, { database, environment });
   await app.register(bankingRoutes, { database, environment, prefix: '/api' });
   await app.register(teamRoutes, { database, environment, prefix: '/api' });
+  await app.register(meRoutes, { database, environment, prefix: '/api' });
   await app.register(employeeImportRoutes, {
     database,
     environment,
