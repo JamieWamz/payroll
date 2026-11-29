@@ -5,3 +5,6 @@ package-lock.json
 
 test-results
 playwright-report
+
+# Vendored brand kit; kept exactly as delivered
+brand/
