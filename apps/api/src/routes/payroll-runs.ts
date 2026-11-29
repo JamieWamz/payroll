@@ -1,3 +1,7 @@
+import {
+  membersWithPermission,
+  notifyMembers,
+} from '../modules/notifications/notifications.js';
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -637,6 +641,12 @@ export const payrollRunRoutes: FastifyPluginAsync<{
                 `UPDATE app.payroll_runs SET status='finalized', finalized_by_membership_id=$2, finalized_at=statement_timestamp(), row_version=row_version+1, updated_at=statement_timestamp() WHERE company_id = app.current_company_id() AND id=$1`,
                 [runId, principal.membershipId],
               );
+              await notifyPayrollTeam(
+                tx,
+                'payroll.finalized',
+                runId,
+                principal.membershipId,
+              );
             } else if (action === 'approve') {
               approvePayrollRun(
                 run,
@@ -646,6 +656,12 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               await tx.query(
                 `UPDATE app.payroll_runs SET status='approved', approved_by_membership_id=$2, approved_at=statement_timestamp(), row_version=row_version+1, updated_at=statement_timestamp() WHERE company_id = app.current_company_id() AND id=$1`,
                 [runId, principal.membershipId],
+              );
+              await notifyPayrollTeam(
+                tx,
+                'payroll.approved',
+                runId,
+                principal.membershipId,
               );
             } else {
               let calculated: Readonly<PayrollRun>;
@@ -723,3 +739,31 @@ export const payrollRunRoutes: FastifyPluginAsync<{
     );
   }
 };
+
+/** Tells the rest of the payroll team that a run moved forward. */
+async function notifyPayrollTeam(
+  tx: TenantTransaction,
+  kind: 'payroll.approved' | 'payroll.finalized',
+  runId: string,
+  actorMembershipId: string,
+): Promise<void> {
+  const period = (
+    await tx.query<{ startsOn: string }>(
+      `SELECT period.starts_on::text AS "startsOn"
+       FROM app.payroll_runs AS run
+       JOIN app.payroll_periods AS period
+         ON period.company_id = run.company_id AND period.id = run.payroll_period_id
+       WHERE run.company_id = app.current_company_id() AND run.id = $1`,
+      [runId],
+    )
+  ).rows[0];
+  const recipients = await membersWithPermission(
+    tx,
+    'payroll.view',
+    actorMembershipId,
+  );
+  await notifyMembers(tx, kind, recipients, {
+    runId,
+    periodStartsOn: period?.startsOn ?? '',
+  });
+}

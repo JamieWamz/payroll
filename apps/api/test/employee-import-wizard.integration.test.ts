@@ -198,6 +198,8 @@ describe.runIf(url && migrationUrl)(
           'audit_events',
           'role_permissions',
           'membership_roles',
+          'email_outbox',
+          'notifications',
           'company_invitations',
           'company_memberships',
           'roles',

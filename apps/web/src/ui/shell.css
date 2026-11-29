@@ -479,3 +479,73 @@
 .self-service-invite button {
   min-height: var(--target);
 }
+
+/* Notifications */
+.notification-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+.notification-bell:hover,
+.notification-bell[aria-current='page'] {
+  background: transparent;
+  color: var(--text);
+}
+.notification-count {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-strong);
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.notifications-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.notification-list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+.notification-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.notification-list li[data-unread='true'] {
+  box-shadow: inset 3px 0 0 var(--indicator);
+}
+.notification-list li[data-unread='true'] p {
+  font-weight: var(--weight-strong);
+}
+.notification-list p {
+  margin: 0 0 var(--space-1);
+}
+@media (min-width: 1024px) {
+  .app-topbar .notification-bell {
+    align-self: flex-start;
+  }
+}

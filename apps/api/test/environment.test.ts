@@ -25,7 +25,38 @@ describe('loadEnvironment', () => {
       SESSION_IDLE_TTL_SECONDS: 1_800,
       TRUST_PROXY: false,
       WEB_ORIGIN: 'http://127.0.0.1:5173',
+      EMAIL_OUTBOX_POLL_MS: 5_000,
+      MAIL_FROM: 'ZamPayroll <no-reply@zampayroll.invalid>',
+      MAIL_OUTBOX_DIR: '.mail-outbox',
     });
+  });
+
+  it('treats blank encryption and SMTP settings as unset', () => {
+    const environment = loadEnvironment({
+      DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
+      DATA_ENCRYPTION_KEY: '',
+      SMTP_URL: '',
+    });
+    expect(environment.DATA_ENCRYPTION_KEY).toBeUndefined();
+    expect(environment.SMTP_URL).toBeUndefined();
+  });
+
+  it('requires an encryption key and SMTP outside development', () => {
+    expect(() =>
+      loadEnvironment({
+        NODE_ENV: 'production',
+        DEPLOYMENT_ENV: 'production',
+        DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
+        WEB_ORIGIN: 'https://payroll.example.com',
+        SESSION_COOKIE_SECURE: 'true',
+      }),
+    ).toThrow(/DATA_ENCRYPTION_KEY.*SMTP_URL|SMTP_URL.*DATA_ENCRYPTION_KEY/);
+    expect(() =>
+      loadEnvironment({
+        DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
+        DATA_ENCRYPTION_KEY: 'k1:short',
+      }),
+    ).toThrow(/DATA_ENCRYPTION_KEY/);
   });
 
   it('requires HTTPS and secure cookies in production', () => {
@@ -35,6 +66,8 @@ describe('loadEnvironment', () => {
       DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
       WEB_ORIGIN: 'https://payroll.example.com',
       SESSION_COOKIE_SECURE: 'true',
+      DATA_ENCRYPTION_KEY: `k1:${'A'.repeat(43)}=`,
+      SMTP_URL: 'smtp://mail.example.com:587',
     };
     expect(loadEnvironment(production).SESSION_COOKIE_SECURE).toBe(true);
     expect(() =>
@@ -53,6 +86,8 @@ describe('loadEnvironment', () => {
       DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
       WEB_ORIGIN: 'https://staging.example.com',
       SESSION_COOKIE_SECURE: 'true',
+      DATA_ENCRYPTION_KEY: `k1:${'A'.repeat(43)}=`,
+      SMTP_URL: 'smtp://mail.example.com:587',
     };
 
     expect(() =>

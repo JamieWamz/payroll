@@ -605,4 +605,54 @@ describe('employee self-service', () => {
       fetcher.mock.calls.some(([url]) => url.endsWith('/payroll-overview')),
     ).toBe(false);
   });
+
+  it('shows unread notifications on the bell and in plain language', async () => {
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/auth/session')) return json(session);
+      if (url.endsWith('/me'))
+        return json({
+          membershipId: 'member-a',
+          roles: ['employee'],
+          permissions: ['self.notifications.view', 'self.profile.view'],
+          employee: null,
+        });
+      if (url.endsWith('/notifications/n1/read') && init.method === 'POST')
+        return new Response(null, { status: 204 });
+      if (url.endsWith('/notifications'))
+        return json({
+          unread: 1,
+          items: [
+            {
+              id: 'n1',
+              kind: 'payroll.finalized',
+              params: { periodStartsOn: '2026-10-01' },
+              createdAt: '2026-10-31T10:00:00Z',
+              readAt: null,
+            },
+          ],
+        });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    const bell = await screen.findByRole('button', {
+      name: 'Notifications, 1 unread',
+    });
+    fireEvent.click(bell);
+    expect(
+      await screen.findByText(
+        'October 2026 payroll was finalized. Payslips and reports are ready.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.some(
+          ([url, init]) =>
+            url.endsWith('/notifications/n1/read') &&
+            (init as RequestInit).method === 'POST',
+        ),
+      ).toBe(true),
+    );
+  });
 });

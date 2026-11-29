@@ -1,4 +1,5 @@
 import { hasCompanyAccess, type Me } from './me';
+import type { NotificationList } from './notification-text';
 import {
   lazy,
   Suspense,
@@ -49,12 +50,16 @@ const ExportWorkspace = lazy(() =>
   import('./exports').then((m) => ({ default: m.ExportWorkspace })),
 );
 const About = lazy(() => import('./About').then((m) => ({ default: m.About })));
+const Notifications = lazy(() =>
+  import('./Notifications').then((m) => ({ default: m.Notifications })),
+);
 const MyWork = lazy(() =>
   import('./MyWork').then((m) => ({ default: m.MyWork })),
 );
 
 const pages = [
   'My Work',
+  'Notifications',
   'Overview',
   'Setup',
   'People',
@@ -77,7 +82,7 @@ const areas: readonly {
   key: 'My Work' | 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
   pages: readonly Page[];
 }[] = [
-  { key: 'My Work', pages: ['My Work'] },
+  { key: 'My Work', pages: ['My Work', 'Notifications'] },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
   { key: 'People', pages: ['People'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
@@ -98,6 +103,7 @@ const areas: readonly {
 /** Plain-language titles; the hash route keeps the page key. */
 const pageTitle: Readonly<Record<Page, string>> = {
   'My Work': 'My work',
+  Notifications: 'Notifications',
   Overview: 'Overview',
   Setup: 'Get set up',
   People: 'People',
@@ -116,6 +122,7 @@ const pageTitle: Readonly<Record<Page, string>> = {
 
 const permissionByPage: Readonly<Record<Page, string | null>> = {
   'My Work': 'self.profile.view',
+  Notifications: 'self.notifications.view',
   Overview: 'payroll.view',
   Setup: 'company.edit',
   People: 'employee.view',
@@ -221,6 +228,14 @@ export function Workspace({
     };
   }, [accountOpen]);
   const me = useRemote<Me>(`/companies/${companyId}/me`);
+  const [notificationRevision, setNotificationRevision] = useState(0);
+  const inbox = useRemote<NotificationList>(
+    me.data?.permissions.includes('self.notifications.view')
+      ? `/companies/${companyId}/notifications`
+      : '',
+    notificationRevision,
+  );
+  const unread = inbox.data?.unread ?? 0;
   const permissions = me.data?.permissions;
   // Employees and Managers have no company-wide access: they work in My Work.
   const selfOnly = permissions !== undefined && !hasCompanyAccess(permissions);
@@ -249,6 +264,7 @@ export function Workspace({
     moved.current = true;
     setAccountOpen(false);
     setPage(next);
+    setNotificationRevision((value) => value + 1);
   };
   const [error, setError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
@@ -296,6 +312,24 @@ export function Workspace({
             ))}
           </select>
         </label>
+        {me.data?.permissions.includes('self.notifications.view') && (
+          <button
+            type="button"
+            className="notification-bell"
+            aria-current={current === 'Notifications' ? 'page' : undefined}
+            onClick={() => navigate('Notifications')}
+          >
+            <Icon name="Notifications" />
+            {unread > 0 && (
+              <span className="notification-count" aria-hidden="true">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+            <span className="visually-hidden">
+              {unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+            </span>
+          </button>
+        )}
         <button
           ref={accountTrigger}
           type="button"
@@ -466,6 +500,9 @@ export function Workspace({
               base={`/companies/${company.id}`}
               csrf={session.csrfToken}
               navigate={navigate}
+              onNotificationsChanged={() =>
+                setNotificationRevision((value) => value + 1)
+              }
               {...(permissions ? { permissions } : {})}
             />
           </Suspense>
@@ -507,9 +544,16 @@ function readPage(): Page {
 function CompanyPage({
   page,
   navigate,
+  onNotificationsChanged,
   ...props
-}: CompanyProps & { page: Page; navigate: (page: Page) => void }): ReactNode {
+}: CompanyProps & {
+  page: Page;
+  navigate: (page: Page) => void;
+  onNotificationsChanged: () => void;
+}): ReactNode {
   if (page === 'My Work') return <MyWork {...props} />;
+  if (page === 'Notifications')
+    return <Notifications {...props} onChanged={onNotificationsChanged} />;
   if (page === 'Team') return <Team {...props} />;
   if (page === 'Setup') return <Setup {...props} navigate={navigate} />;
   if (page === 'People') return <Employees {...props} />;
