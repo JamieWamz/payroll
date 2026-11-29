@@ -114,7 +114,7 @@ export const compensationRoutes: FastifyPluginAsync<
         {
           companyId: params.companyId,
           environment: options.environment,
-          permission: 'compensation.read',
+          permission: 'compensation.view',
           request,
         },
         async (transaction) => {
@@ -147,7 +147,7 @@ export const compensationRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },
@@ -198,7 +198,7 @@ export const compensationRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },
@@ -253,7 +253,7 @@ export const compensationRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },
@@ -333,7 +333,7 @@ export const compensationRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },

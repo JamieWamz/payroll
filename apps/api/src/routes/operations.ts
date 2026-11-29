@@ -59,7 +59,7 @@ export const operationsRoutes: FastifyPluginAsync<{
       {
         companyId,
         environment: options.environment,
-        permission: 'company.read',
+        permission: 'company.view',
         request,
       },
       async (transaction) =>
@@ -98,7 +98,7 @@ export const operationsRoutes: FastifyPluginAsync<{
         {
           companyId,
           environment: options.environment,
-          permission: 'payroll.read',
+          permission: 'payroll.view',
           requireCsrf: true,
           request,
         },
@@ -147,7 +147,7 @@ export const operationsRoutes: FastifyPluginAsync<{
       {
         companyId,
         environment: options.environment,
-        permission: 'company.update',
+        permission: 'company.edit',
         requireCsrf: true,
         request,
       },
@@ -183,7 +183,7 @@ export const operationsRoutes: FastifyPluginAsync<{
         {
           companyId,
           environment: options.environment,
-          permission: 'payroll.read',
+          permission: 'payroll.view',
           requireCsrf: true,
           request,
         },
@@ -244,7 +244,7 @@ export const operationsRoutes: FastifyPluginAsync<{
         {
           companyId,
           environment: options.environment,
-          permission: 'compensation.read',
+          permission: 'compensation.view',
           requireCsrf: true,
           request,
         },

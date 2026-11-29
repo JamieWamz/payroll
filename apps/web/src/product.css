@@ -1652,15 +1652,17 @@ progress {
 .role-descriptions {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 16px;
+  margin: 0;
 }
-.role-descriptions p {
+.role-descriptions dd {
   font-size: 0.82rem;
   margin: 0;
 }
-.role-descriptions strong {
+.role-descriptions dt {
   display: block;
+  font-weight: var(--weight-strong);
   color: var(--ink);
   margin-bottom: 5px;
 }

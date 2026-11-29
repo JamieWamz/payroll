@@ -238,7 +238,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'payroll.read',
+        permission: 'payroll.view',
       },
       async (tx) => {
         const counts = (
@@ -284,7 +284,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'payroll.read',
+        permission: 'payroll.view',
       },
       async (tx) =>
         (
@@ -308,7 +308,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'payroll.read',
+          permission: 'payroll.view',
         },
         (tx) => runView(tx, runId),
       );
@@ -338,7 +338,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'payroll.calculate',
+          permission: 'payroll.create',
           requireCsrf: true,
         },
         async (tx, principal) => {
@@ -461,7 +461,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'payroll.calculate',
+          permission: 'payroll.create',
           requireCsrf: true,
         },
         async (tx, principal) => {
@@ -513,7 +513,11 @@ export const payrollRunRoutes: FastifyPluginAsync<{
             environment: options.environment,
             request,
             permission:
-              action === 'calculate' ? 'payroll.calculate' : 'payroll.finalize',
+              action === 'calculate'
+                ? 'payroll.create'
+                : action === 'approve'
+                  ? 'payroll.approve'
+                  : 'payroll.finalize',
             requireCsrf: true,
           },
           async (tx, principal) => {

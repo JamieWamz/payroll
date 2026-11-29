@@ -1,3 +1,4 @@
+import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -188,16 +189,11 @@ describe.runIf(
       },
     ]);
 
-    await requireMigrationPool().query(
-      `
-        DELETE FROM app.role_permissions AS permission
-        USING app.roles AS role
-        WHERE permission.company_id = $1
-          AND permission.role_id = role.id
-          AND role.code = 'owner'
-          AND permission.permission_key = 'payroll.calculate'
-      `,
-      [primary.companyId],
+    await reassignRole(
+      requireMigrationPool(),
+      primary.companyId,
+      'owner',
+      'accountant',
     );
     const deniedWrite = await createPeriod(primary, {
       code: 'OCT-2026',

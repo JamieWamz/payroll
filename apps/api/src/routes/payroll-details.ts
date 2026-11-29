@@ -105,11 +105,11 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
               requireCsrf: write,
               permission: employee
                 ? write
-                  ? 'compensation.write'
-                  : 'compensation.read'
+                  ? 'compensation.edit'
+                  : 'compensation.view'
                 : write
-                  ? 'company.update'
-                  : 'company.read',
+                  ? 'company.edit'
+                  : 'company.view',
             },
             async (tx, principal) => {
               if (employeeId) {

@@ -113,12 +113,14 @@ describe.runIf(
          JOIN app.user_accounts AS account
            ON account.id = event.actor_user_account_id
          WHERE account.email = '${fixtureEmail}') AS "auditCount",
-        (SELECT count(*)::text FROM app.role_permissions AS permission
+        (SELECT count(*)::text FROM app.roles AS role
+         JOIN app.standard_role_permissions AS permission
+           ON permission.role_code = role.code
          JOIN app.companies AS company
-           ON company.id = permission.company_id
+           ON company.id = role.company_id
          WHERE company.code = '${fixtureCompanyCode}') AS "permissionCount"
     `);
-    expect(stored.rows).toEqual([{ auditCount: '2', permissionCount: '13' }]);
+    expect(stored.rows).toEqual([{ auditCount: '2', permissionCount: '28' }]);
 
     const profile = await requireApp().inject({
       headers: {

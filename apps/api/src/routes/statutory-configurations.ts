@@ -150,7 +150,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
         {
           companyId: params.companyId,
           environment: options.environment,
-          permission: 'statutory-config.read',
+          permission: 'statutory.view',
           request,
         },
         (transaction) =>
@@ -176,7 +176,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
         {
           companyId: params.companyId,
           environment: options.environment,
-          permission: 'statutory-config.read',
+          permission: 'statutory.view',
           request,
         },
         async (transaction) => {
@@ -214,7 +214,7 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
           {
             companyId,
             environment: options.environment,
-            permission: 'statutory-config.verify',
+            permission: 'statutory.verify',
             request,
             requireCsrf: true,
           },
@@ -310,7 +310,7 @@ async function transitionConfiguration(
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'statutory-config.verify',
+        permission: 'statutory.verify',
         request,
         requireCsrf: true,
       },
@@ -650,7 +650,7 @@ async function authorizeReferenceRead(
     {
       companyId,
       environment: options.environment,
-      permission: 'statutory-config.read',
+      permission: 'statutory.view',
       request,
     },
     async () => undefined,

@@ -20,7 +20,7 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'payroll.read',
+        permission: 'payroll.view',
       },
       async (tx) => {
         const counts = (

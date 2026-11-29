@@ -33,17 +33,17 @@ export function Overview({
     !permissions || permissions.includes(permission);
   const overview = useRemote<OverviewData>(`${base}/payroll-overview`);
   const setup = useRemote<SetupData>(
-    can('company.update') ? `${base}/setup` : '',
+    can('company.edit') ? `${base}/setup` : '',
   );
   const periods = useRemote<{ items: Period[] }>(
-    can('payroll.read') ? `${base}/payroll-periods?kind=regular&limit=100` : '',
+    can('payroll.view') ? `${base}/payroll-periods?kind=regular&limit=100` : '',
   );
   // Wait for every check's source, so the checklist never shows a false gap.
   const failed = overview.error || setup.error || periods.error;
   const pending =
     !overview.data ||
-    (can('company.update') && !setup.data) ||
-    (can('payroll.read') && !periods.data);
+    (can('company.edit') && !setup.data) ||
+    (can('payroll.view') && !periods.data);
   if (failed || pending)
     return (
       <Loading
@@ -154,7 +154,7 @@ export function Overview({
                 <dd>{currency(finalized.totals.employerCost)}</dd>
               </div>
             </dl>
-            {can('reports.read') && (
+            {can('reports.view') && (
               <div className="last-payroll-links">
                 <button
                   type="button"

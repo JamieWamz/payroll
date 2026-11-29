@@ -31,7 +31,7 @@ export const employeeImportRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'workforce.read',
+          permission: 'employee.view',
         },
         async () => undefined,
       );
@@ -69,12 +69,12 @@ export const employeeImportRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'workforce.write',
+        permission: 'employee.edit',
         requireCsrf: true,
       },
       async (tx, principal) => {
         try {
-          requirePermission(principal, 'compensation.write');
+          requirePermission(principal, 'compensation.edit');
         } catch {
           throw new ApiError(
             403,

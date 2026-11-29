@@ -1,3 +1,4 @@
+import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -363,9 +364,11 @@ describe.runIf(
       await runtime.close();
     }
 
-    await requireMigrationPool().query(
-      "DELETE FROM app.role_permissions WHERE company_id = $1 AND permission_key = 'company.update'",
-      [primary.companyId],
+    await reassignRole(
+      requireMigrationPool(),
+      primary.companyId,
+      'owner',
+      'payroll-manager',
     );
     const permissionDenied = await requireApp().inject({
       method: 'POST',

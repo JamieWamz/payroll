@@ -144,7 +144,7 @@ describe('readiness checks', () => {
       }),
       undefined,
       undefined,
-      only('payroll.read'),
+      only('payroll.view'),
     );
     expect(checks.every((c) => !c.fix)).toBe(true);
   });
@@ -178,10 +178,10 @@ describe('primary action', () => {
   it('tells people without permission who acts next, with no button', () => {
     const data = overview({ latest: run('2025-01', 'approved') });
     expect(
-      primaryAction(data, checks(data), open, only('payroll.read')),
+      primaryAction(data, checks(data), open, only('payroll.view')),
     ).toEqual({
       label: 'January 2025 payroll is approved',
-      detail: 'A payroll reviewer will finalize it.',
+      detail: 'A Payroll Manager will finalize it.',
     });
   });
 

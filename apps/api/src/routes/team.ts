@@ -12,6 +12,24 @@ import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 import { parse } from './payroll-runs.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import { ApiError } from './api-error.js';
+import {
+  canGrantRole,
+  invitableStaffRoles,
+  isRoleCode,
+  roleCodes,
+  standardRoles,
+} from '../modules/identity-access/domain/rbac.js';
+
+const adminGrantMessage =
+  'Only an Owner can grant or remove Owner and Administrator access.';
+
+function rolesNeedingOwner(roles: readonly string[]): boolean {
+  return roles.some(
+    (role) =>
+      isRoleCode(role) &&
+      standardRoles[role].grantPermission === 'users.manage-admins',
+  );
+}
 const companyParams = z.object({ companyId: z.uuid() });
 export const teamRoutes: FastifyPluginAsync<{
   database: Database;
@@ -25,7 +43,7 @@ export const teamRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'company.read',
+        permission: 'company.view',
       },
       async (_tx, principal) => ({
         permissions: principal.permissionIdentifiers,
@@ -65,11 +83,7 @@ export const teamRoutes: FastifyPluginAsync<{
       z
         .object({
           email: z.string().max(254),
-          role: z.enum([
-            'payroll-operator',
-            'payroll-reviewer',
-            'report-reader',
-          ]),
+          role: z.enum(invitableStaffRoles),
         })
         .strict(),
       request.body,
@@ -90,6 +104,8 @@ export const teamRoutes: FastifyPluginAsync<{
         requireCsrf: true,
       },
       async (tx, principal) => {
+        if (!canGrantRole(principal.permissionIdentifiers, body.role))
+          throw new ApiError(403, adminGrantMessage);
         if (
           (
             await tx.query(
@@ -218,6 +234,13 @@ export const teamRoutes: FastifyPluginAsync<{
               409,
               'Owner and self access cannot be changed here.',
             );
+          if (
+            rolesNeedingOwner(member.roles) &&
+            !(principal.permissionIdentifiers as readonly string[]).includes(
+              'users.manage-admins',
+            )
+          )
+            throw new ApiError(403, adminGrantMessage);
           const updated = await tx.query(
             'UPDATE app.company_memberships SET status=$1,version=version+1,updated_at=statement_timestamp() WHERE company_id=app.current_company_id() AND id=$2 AND version=$3 RETURNING id',
             [body.status, id, body.expectedVersion],
@@ -232,6 +255,79 @@ export const teamRoutes: FastifyPluginAsync<{
             targetType: 'membership',
             targetId: id,
           });
+        },
+      );
+      return reply.status(204).send();
+    },
+  );
+  app.put(
+    '/companies/:companyId/team/members/:id/role',
+    async (request, reply) => {
+      const { companyId, id } = parse(
+        companyParams.extend({ id: z.uuid() }),
+        request.params,
+      );
+      const body = parse(
+        z
+          .object({
+            expectedVersion: z.number().int().positive(),
+            role: z.enum(roleCodes),
+          })
+          .strict(),
+        request.body,
+      );
+      await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'users.manage',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          const member = (
+            await tx.query<{ roles: string[] }>(
+              'SELECT role_codes AS roles FROM app.list_company_team() WHERE id=$1',
+              [id],
+            )
+          ).rows[0];
+          if (!member) throw new ApiError(404, 'Team member not found.');
+          if (id === principal.membershipId)
+            throw new ApiError(409, 'You cannot change your own role.');
+          if (
+            !canGrantRole(principal.permissionIdentifiers, body.role) ||
+            (rolesNeedingOwner(member.roles) &&
+              !(principal.permissionIdentifiers as readonly string[]).includes(
+                'users.manage-admins',
+              ))
+          )
+            throw new ApiError(403, adminGrantMessage);
+          try {
+            await tx.query(
+              'SELECT app.change_membership_role($1,$2,$3,$4,$5,$6,$7)',
+              [
+                id,
+                body.expectedVersion,
+                body.role,
+                principal.membershipId,
+                randomUUID(),
+                randomUUID(),
+                request.id,
+              ],
+            );
+          } catch (error) {
+            const code = (error as { code?: unknown }).code;
+            if (code === '40001')
+              throw new ApiError(
+                409,
+                'Membership has changed. Refresh the team list.',
+              );
+            if (code === '22023')
+              throw new ApiError(409, (error as Error).message + '.');
+            if (code === '42501') throw new ApiError(403, adminGrantMessage);
+            throw error;
+          }
         },
       );
       return reply.status(204).send();

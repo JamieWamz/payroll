@@ -110,7 +110,7 @@ describe.runIf(url && migrationUrl)(
       }
     });
     const call = (
-      method: 'GET' | 'POST' | 'PATCH',
+      method: 'GET' | 'POST' | 'PATCH' | 'PUT',
       path: string,
       payload?: unknown,
       headers = { cookie, 'x-csrf-token': csrf },
@@ -194,7 +194,7 @@ describe.runIf(url && migrationUrl)(
     it('creates one-use invitations, protects owner access and enforces reader permissions immediately', async () => {
       const invitation = await call('POST', '/team/invitations', {
         email: `${marker}-reader@example.com`,
-        role: 'report-reader',
+        role: 'accountant',
       });
       expect(invitation.statusCode, invitation.body).toBe(201);
       const token = invitation.json().token;
@@ -243,7 +243,17 @@ describe.runIf(url && migrationUrl)(
       expect(
         (await call('GET', '/access', undefined, readerHeaders)).json()
           .permissions,
-      ).toEqual(['company.read', 'payroll.read', 'reports.read']);
+      ).toEqual([
+        'company.view',
+        'payroll.view',
+        'reports.view',
+        'self.documents.view',
+        'self.leave.request',
+        'self.notifications.view',
+        'self.payslips.view',
+        'self.profile.view',
+        'statutory.view',
+      ]);
       expect(
         (
           await call('PATCH', `/team/members/${membershipId}`, {
@@ -284,6 +294,72 @@ describe.runIf(url && migrationUrl)(
         (await call('GET', '/payroll-runs', undefined, readerHeaders))
           .statusCode,
       ).toBe(200);
+
+      // Role changes follow the ADR 0017 guard rails.
+      expect(
+        (
+          await call('PUT', `/team/members/${membershipId}/role`, {
+            role: 'accountant',
+            expectedVersion: 1,
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await call('PUT', `/team/members/${readerMembership}/role`, {
+            role: 'payroll-manager',
+            expectedVersion: 1,
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await call('PUT', `/team/members/${readerMembership}/role`, {
+            role: 'payroll-manager',
+            expectedVersion: 3,
+          })
+        ).statusCode,
+      ).toBe(204);
+      expect(
+        (await call('GET', '/employees', undefined, readerHeaders)).statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await call('PUT', `/team/members/${readerMembership}/role`, {
+            role: 'administrator',
+            expectedVersion: 4,
+          })
+        ).statusCode,
+      ).toBe(204);
+      // An Administrator can't touch Owner access or grant Administrator.
+      expect(
+        (
+          await call(
+            'PUT',
+            `/team/members/${membershipId}/role`,
+            { role: 'accountant', expectedVersion: 1 },
+            readerHeaders,
+          )
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await call(
+            'POST',
+            '/team/invitations',
+            { email: `${marker}-admin@example.com`, role: 'administrator' },
+            readerHeaders,
+          )
+        ).statusCode,
+      ).toBe(403);
+      const audit = await pool.query<{ metadata: Record<string, string> }>(
+        "SELECT metadata FROM app.audit_events WHERE event_type='team.role-changed' AND target_id=$1 ORDER BY occurred_at",
+        [readerMembership],
+      );
+      expect(audit.rows.map((row) => row.metadata)).toEqual([
+        { from: 'accountant', to: 'payroll-manager' },
+        { from: 'payroll-manager', to: 'administrator' },
+      ]);
     });
     it('requires existing account credentials, isolates companies and rejects revoked or expired links', async () => {
       const second = await app.inject({
@@ -312,7 +388,7 @@ describe.runIf(url && migrationUrl)(
       ).toBe(403);
       const invited = await call('POST', '/team/invitations', {
         email: `${marker}-existing@example.com`,
-        role: 'payroll-operator',
+        role: 'payroll-manager',
       });
       const token = invited.json().token;
       const wrong = await app.inject({
@@ -331,7 +407,7 @@ describe.runIf(url && migrationUrl)(
       expect(accepted.json().user.id).toBe(second.json().user.id);
       const revoked = await call('POST', '/team/invitations', {
         email: `${marker}-revoked@example.com`,
-        role: 'payroll-reviewer',
+        role: 'accountant',
       });
       expect(
         (
@@ -351,7 +427,7 @@ describe.runIf(url && migrationUrl)(
       ).toBe(404);
       const expired = await call('POST', '/team/invitations', {
         email: `${marker}-expired@example.com`,
-        role: 'report-reader',
+        role: 'accountant',
       });
       await pool.query(
         "UPDATE app.company_invitations SET created_at=statement_timestamp()-interval '8 days',expires_at=statement_timestamp()-interval '1 day' WHERE id=$1",

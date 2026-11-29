@@ -213,7 +213,7 @@ function requireCompensation(
   try {
     requirePermission(
       principal,
-      write ? 'compensation.write' : 'compensation.read',
+      write ? 'compensation.edit' : 'compensation.view',
     );
   } catch {
     throw new ApiError(
@@ -239,7 +239,7 @@ function authorize<Result>(
       companyId,
       environment: options.environment,
       request,
-      permission: write ? 'workforce.write' : 'workforce.read',
+      permission: write ? 'employee.edit' : 'employee.view',
       ...(write ? { requireCsrf: true } : {}),
     },
     async (tx, principal) => {

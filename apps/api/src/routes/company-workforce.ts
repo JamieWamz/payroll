@@ -139,7 +139,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'company.read',
+        permission: 'company.view',
         request,
       },
       async (transaction) => findCompany(transaction),
@@ -161,7 +161,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'company.update',
+        permission: 'company.edit',
         request,
         requireCsrf: true,
       },
@@ -209,7 +209,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'workforce.read',
+        permission: 'employee.view',
         request,
       },
       async (transaction) => {
@@ -278,7 +278,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
         {
           companyId: params.companyId,
           environment: options.environment,
-          permission: 'workforce.write',
+          permission: 'employee.edit',
           request,
           requireCsrf: true,
         },
@@ -323,7 +323,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
         {
           companyId: params.companyId,
           environment: options.environment,
-          permission: 'workforce.read',
+          permission: 'employee.view',
           request,
         },
         async (transaction) => {
@@ -358,7 +358,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'workforce.write',
+            permission: 'employee.edit',
             request,
             requireCsrf: true,
           },
@@ -475,7 +475,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'workforce.write',
+            permission: 'employee.edit',
             request,
             requireCsrf: true,
           },
@@ -536,7 +536,7 @@ export const companyWorkforceRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'workforce.write',
+            permission: 'employee.edit',
             request,
             requireCsrf: true,
           },

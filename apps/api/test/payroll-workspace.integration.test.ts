@@ -1,3 +1,4 @@
+import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -723,10 +724,7 @@ describe.runIf(url && migrationUrl)(
           })
         ).statusCode,
       ).toBe(404);
-      await pool.query(
-        "DELETE FROM app.role_permissions WHERE company_id=$1 AND permission_key='payroll.finalize'",
-        [companyIds[0]],
-      );
+      await reassignRole(pool, companyIds[0]!, 'owner', 'accountant');
       expect(
         (
           await call('POST', `/payroll-runs/${runId}/finalize`, {
