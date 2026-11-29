@@ -108,19 +108,19 @@ const pageTitle: Readonly<Record<Page, string>> = {
 };
 
 const permissionByPage: Readonly<Record<Page, string | null>> = {
-  Overview: 'payroll.read',
-  Setup: 'company.update',
-  People: 'workforce.read',
-  Payroll: 'payroll.read',
-  'Payroll periods': 'payroll.read',
-  Reports: 'reports.read',
-  'ZRA returns': 'reports.read',
-  'Bank batches': 'reports.read',
-  Settings: 'company.update',
-  'Statutory rules': 'statutory-config.read',
+  Overview: 'payroll.view',
+  Setup: 'company.edit',
+  People: 'employee.view',
+  Payroll: 'payroll.view',
+  'Payroll periods': 'payroll.view',
+  Reports: 'reports.view',
+  'ZRA returns': 'reports.view',
+  'Bank batches': 'reports.view',
+  Settings: 'company.edit',
+  'Statutory rules': 'statutory.view',
   Team: 'users.manage',
-  Gratuity: 'compensation.read',
-  Compliance: 'workforce.read',
+  Gratuity: 'compensation.view',
+  Compliance: 'employee.view',
   About: null,
 };
 

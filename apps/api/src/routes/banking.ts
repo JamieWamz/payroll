@@ -52,7 +52,7 @@ export const bankingRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'reports.read',
+        permission: 'reports.view',
       },
       async () => undefined,
     );
@@ -81,7 +81,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         async () => undefined,
       );
@@ -108,7 +108,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         async () => undefined,
       );
@@ -132,7 +132,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         (tx) => instructions(tx, runId),
       );
@@ -164,7 +164,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
           requireCsrf: true,
         },
         async (tx) => {

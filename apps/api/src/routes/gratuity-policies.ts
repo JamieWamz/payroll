@@ -90,7 +90,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'compensation.read',
+        permission: 'compensation.view',
         request,
       },
       (transaction) => findPolicies(transaction, query.limit),
@@ -113,7 +113,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
           {
             companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },
@@ -165,7 +165,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.write',
+            permission: 'compensation.edit',
             request,
             requireCsrf: true,
           },
@@ -217,7 +217,7 @@ export const gratuityPolicyRoutes: FastifyPluginAsync<
           {
             companyId: params.companyId,
             environment: options.environment,
-            permission: 'compensation.read',
+            permission: 'compensation.view',
             request,
             requireCsrf: true,
           },

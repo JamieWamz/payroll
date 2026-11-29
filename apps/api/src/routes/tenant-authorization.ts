@@ -14,6 +14,7 @@ import {
   securityTokenMatchesDigest,
   type AuthorizationPrincipal,
 } from '../modules/identity-access/security/index.js';
+import type { Permission } from '../modules/identity-access/domain/rbac.js';
 import { DomainError } from '../shared/domain/domain-error.js';
 import { parseEntityId } from '../shared/domain/entity-id.js';
 import { ApiError } from './api-error.js';
@@ -30,7 +31,7 @@ interface CompanyAuthorizationRecord {
 interface AuthorizeCompanyRequestOptions {
   companyId: string;
   environment: Environment;
-  permission: string;
+  permission: Permission;
   requireCsrf?: boolean;
   request: FastifyRequest;
 }

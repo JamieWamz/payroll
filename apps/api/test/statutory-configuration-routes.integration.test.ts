@@ -1,3 +1,4 @@
+import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -274,16 +275,11 @@ describe.runIf(
       { eventType: 'statutory-configuration.verified' },
     ]);
 
-    await requireMigrationPool().query(
-      `
-        DELETE FROM app.role_permissions AS permission
-        USING app.roles AS role
-        WHERE permission.company_id = $1
-          AND permission.role_id = role.id
-          AND role.code = 'owner'
-          AND permission.permission_key = 'statutory-config.verify'
-      `,
-      [primary.companyId],
+    await reassignRole(
+      requireMigrationPool(),
+      primary.companyId,
+      'owner',
+      'payroll-manager',
     );
     const denied = await createConfiguration(
       primary,

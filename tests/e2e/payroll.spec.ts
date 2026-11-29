@@ -151,7 +151,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page
       .getByLabel('Team member email')
       .fill(`${marker}-invite@example.com`);
-    await page.getByLabel('Access role').selectOption('report-reader');
+    await page.getByLabel('Access role').selectOption('accountant');
     await page.getByRole('button', { name: 'Create invitation link' }).click();
     await expect(
       page.getByRole('heading', { name: 'Invitation link created' }),
@@ -167,7 +167,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page
       .getByLabel('Team member email')
       .fill(`${marker}-reader@example.com`);
-    await page.getByLabel('Access role').selectOption('report-reader');
+    await page.getByLabel('Access role').selectOption('accountant');
     await page.getByRole('button', { name: 'Create invitation link' }).click();
     const invitationUrl = await page
       .getByLabel('Invitation link', { exact: true })

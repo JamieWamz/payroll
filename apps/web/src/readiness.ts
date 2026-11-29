@@ -133,7 +133,7 @@ export function readinessChecks(
       : missingSalaries
         ? `${people(missingSalaries)} ${missingSalaries === 1 ? 'has' : 'have'} no current salary.`
         : `${people(employees)}, each with a current salary.`,
-    ...(peopleReady || !can('workforce.read')
+    ...(peopleReady || !can('employee.view')
       ? {}
       : {
           fix: {
@@ -151,7 +151,7 @@ export function readinessChecks(
       : overview.counts.periods
         ? 'Every saved month already has a payroll. Add the next month.'
         : 'No pay months yet.',
-    ...(open || !can('payroll.calculate')
+    ...(open || !can('payroll.create')
       ? {}
       : {
           fix: { label: 'Add a pay month', page: 'Payroll periods' as const },
@@ -165,7 +165,7 @@ export function readinessChecks(
     detail: rulesReady
       ? 'Verified PAYE, NAPSA and NHIMA rules cover your pay schedule.'
       : 'No verified statutory rules cover your pay schedule yet.',
-    ...(rulesReady || !can('statutory-config.read')
+    ...(rulesReady || !can('statutory.view')
       ? {}
       : { fix: { label: 'Review rules', page: 'Statutory rules' as const } }),
   });
@@ -183,7 +183,7 @@ export function primaryAction(
   const active = latest && !latest.cancelledAt ? latest : null;
   const month = (run: { startsOn: string }) => monthName(run.startsOn);
   if (active?.status === 'draft')
-    return can('payroll.calculate')
+    return can('payroll.create')
       ? {
           label: `Calculate ${month(active)} payroll`,
           page: 'Payroll',
@@ -191,10 +191,10 @@ export function primaryAction(
         }
       : {
           label: `${month(active)} payroll is being prepared`,
-          detail: 'A payroll operator will calculate it.',
+          detail: 'A Payroll Manager will calculate it.',
         };
   if (active?.status === 'calculated')
-    return can('payroll.finalize')
+    return can('payroll.approve')
       ? {
           label: `Review ${month(active)} payroll`,
           page: 'Payroll',
@@ -202,7 +202,7 @@ export function primaryAction(
         }
       : {
           label: `${month(active)} payroll is waiting for review`,
-          detail: 'A payroll reviewer will approve it.',
+          detail: 'A Payroll Manager will approve it.',
         };
   if (active?.status === 'approved')
     return can('payroll.finalize')
@@ -213,17 +213,17 @@ export function primaryAction(
         }
       : {
           label: `${month(active)} payroll is approved`,
-          detail: 'A payroll reviewer will finalize it.',
+          detail: 'A Payroll Manager will finalize it.',
         };
   const todo = checks.filter((c) => c.status === 'todo');
-  if (todo.length && can('company.update'))
+  if (todo.length && can('company.edit'))
     return {
       label: 'Finish setting up',
       page: 'Setup',
       detail: `${checks.length - todo.length} of ${checks.length} ready.`,
     };
   if (open)
-    return can('payroll.calculate')
+    return can('payroll.create')
       ? {
           label: `Run ${monthName(open.startsOn)} payroll`,
           page: 'Payroll',
@@ -231,9 +231,9 @@ export function primaryAction(
         }
       : {
           label: `${monthName(open.startsOn)} payroll has not started`,
-          detail: 'A payroll operator will start it.',
+          detail: 'A Payroll Manager will start it.',
         };
-  return can('payroll.calculate')
+  return can('payroll.create')
     ? {
         label: 'Add your next pay month',
         page: 'Payroll periods',

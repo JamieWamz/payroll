@@ -4,12 +4,12 @@ import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
 import { date } from './payroll-types';
 import type { CompanyProps } from './Workspace';
-const roles: Record<string, string> = {
-  owner: 'Owner',
-  'payroll-operator': 'Payroll operator',
-  'payroll-reviewer': 'Payroll reviewer',
-  'report-reader': 'Report reader',
-};
+import {
+  ownerGrantedRoles,
+  roleDescriptions,
+  roleLabels,
+  staffRoles,
+} from './roles';
 interface TeamData {
   currentMembershipId: string;
   members: {
@@ -29,8 +29,11 @@ interface TeamData {
     version: number;
   }[];
 }
-export function Team({ base, csrf }: CompanyProps) {
+export function Team({ base, csrf, permissions = [] }: CompanyProps) {
   const [revision, setRevision] = useState(0);
+  const canGrantAdmins = permissions.includes('users.manage-admins');
+  const grantable = (role: string) =>
+    canGrantAdmins || !ownerGrantedRoles.includes(role);
   const [inviting, setInviting] = useState(false);
   const [link, setLink] = useState('');
   const { data, error } = useRemote<TeamData>(`${base}/team`, revision);
@@ -38,8 +41,8 @@ export function Team({ base, csrf }: CompanyProps) {
     <>
       <div className="page-intro">
         <p>
-          Give your payroll team the access they need. Owners manage invitations
-          and company membership.
+          Give each person the access their work needs. Only an Owner can grant
+          Owner or Administrator access.
         </p>
         <button onClick={() => setInviting(!inviting)}>
           {inviting ? 'Close invitation form' : 'Invite team member'}
@@ -54,9 +57,10 @@ export function Team({ base, csrf }: CompanyProps) {
             {
               name: 'role',
               label: 'Access role',
-              options: Object.entries(roles)
-                .filter(([key]) => key !== 'owner')
-                .map(([value, label]) => ({ value, label })),
+              options: staffRoles.filter(grantable).map((value) => ({
+                value,
+                label: roleLabels[value] ?? value,
+              })),
             },
           ]}
           action={async (values) => {
@@ -70,20 +74,14 @@ export function Team({ base, csrf }: CompanyProps) {
             return '';
           }}
         >
-          <div className="role-descriptions">
-            <p>
-              <strong>Payroll operator</strong> maintains employees and
-              compensation and calculates payroll.
-            </p>
-            <p>
-              <strong>Payroll reviewer</strong> reads employee/payroll records
-              and finalizes reviewed payroll.
-            </p>
-            <p>
-              <strong>Report reader</strong> reads payroll and downloads
-              reports. No record changes.
-            </p>
-          </div>
+          <dl className="role-descriptions">
+            {staffRoles.filter(grantable).map((role) => (
+              <div key={role}>
+                <dt>{roleLabels[role]}</dt>
+                <dd>{roleDescriptions[role]}</dd>
+              </div>
+            ))}
+          </dl>
         </EntryForm>
       )}
       {link && (
@@ -124,10 +122,29 @@ export function Team({ base, csrf }: CompanyProps) {
               rows={data.members.map((m) => [
                 <strong>{m.displayName}</strong>,
                 m.email,
-                m.roles.map((r) => roles[r] ?? r).join(', '),
+                m.id === data.currentMembershipId ||
+                m.roles.length !== 1 ||
+                !m.roles.every(grantable) ? (
+                  m.roles.map((r) => roleLabels[r] ?? r).join(', ')
+                ) : (
+                  <RolePicker
+                    member={m}
+                    options={[...staffRoles, 'owner'].filter(grantable)}
+                    onChange={async (role) => {
+                      await request(`${base}/team/members/${m.id}/role`, {
+                        csrf,
+                        method: 'PUT',
+                        body: { expectedVersion: m.version, role },
+                      });
+                      setRevision((v) => v + 1);
+                    }}
+                  />
+                ),
                 <span className={`badge ${m.status}`}>{m.status}</span>,
                 m.roles.includes('owner') ? (
-                  <small>Owner access protected</small>
+                  <small>Owners can’t be suspended</small>
+                ) : !m.roles.every(grantable) ? (
+                  <small>Only an Owner can change this</small>
                 ) : m.id === data.currentMembershipId ? (
                   <small>Your membership</small>
                 ) : (
@@ -164,7 +181,7 @@ export function Team({ base, csrf }: CompanyProps) {
               empty="No invitations yet. Invite a team member when you are ready to share payroll work."
               rows={data.invitations.map((i) => [
                 i.email,
-                roles[i.role],
+                roleLabels[i.role] ?? i.role,
                 <span className={`badge ${i.status}`}>{i.status}</span>,
                 date(i.expiresAt),
                 i.status === 'pending' ? (
@@ -189,5 +206,52 @@ export function Team({ base, csrf }: CompanyProps) {
         <Loading error={error} />
       )}
     </>
+  );
+}
+
+function RolePicker({
+  member,
+  options,
+  onChange,
+}: {
+  member: TeamData['members'][number];
+  options: readonly string[];
+  onChange: (role: string) => Promise<void>;
+}) {
+  const current = member.roles[0] ?? '';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <span className="action-control">
+      <label className="visually-hidden" htmlFor={`role-${member.id}`}>
+        Role for {member.displayName}
+      </label>
+      <select
+        id={`role-${member.id}`}
+        value={current}
+        disabled={busy}
+        onChange={(event) => {
+          const role = event.currentTarget.value;
+          setBusy(true);
+          setError('');
+          void onChange(role)
+            .catch((e: unknown) =>
+              setError(e instanceof Error ? e.message : 'Role not changed.'),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        {[current, ...options.filter((o) => o !== current)].map((role) => (
+          <option key={role} value={role}>
+            {roleLabels[role] ?? role}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <span role="alert" className="action-error">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }

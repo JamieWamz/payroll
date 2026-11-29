@@ -96,7 +96,7 @@ export function Payroll({
           Pay one month at a time: create a draft, calculate, review and
           approve, then finalize.
         </p>
-        {can('payroll.calculate') && (
+        {can('payroll.create') && (
           <button type="button" onClick={() => setPreparing(true)}>
             Run payroll
           </button>
@@ -521,7 +521,7 @@ function PayrollRun({
             Calculate to work out pay, PAYE, NAPSA and NHIMA for each person. If
             someone can't be calculated, you'll see why here.
           </p>
-          {can('payroll.calculate') ? (
+          {can('payroll.create') ? (
             <ActionButton
               className="primary"
               action={async () => {
@@ -537,7 +537,7 @@ function PayrollRun({
             </ActionButton>
           ) : (
             <p className="run-waiting">
-              <StatusIcon kind="info" />A payroll operator will calculate it.
+              <StatusIcon kind="info" />A Payroll Manager will calculate it.
             </p>
           )}
         </div>
@@ -633,7 +633,7 @@ function PayrollRun({
             Check each person's pay and deductions, including tax paid earlier
             this year. Approval freezes this calculation so it can be finalized.
           </p>
-          {can('payroll.finalize') ? (
+          {can('payroll.approve') ? (
             <>
               <label className="checkbox-label">
                 <input
@@ -660,7 +660,7 @@ function PayrollRun({
             </>
           ) : (
             <p className="run-waiting">
-              <StatusIcon kind="info" />A payroll reviewer will approve it.
+              <StatusIcon kind="info" />A Payroll Manager will approve it.
             </p>
           )}
         </div>
@@ -700,7 +700,7 @@ function PayrollRun({
             </>
           ) : (
             <p className="run-waiting">
-              <StatusIcon kind="info" />A payroll reviewer will finalize it.
+              <StatusIcon kind="info" />A Payroll Manager will finalize it.
             </p>
           )}
         </div>
@@ -780,7 +780,7 @@ function PayrollRun({
       {!finalized && !cancelled && (
         <details className="run-more">
           <summary>More actions</summary>
-          {calculated && can('payroll.calculate') && (
+          {calculated && can('payroll.create') && (
             <ActionButton
               action={async () => {
                 await request(`${path}/calculate`, {

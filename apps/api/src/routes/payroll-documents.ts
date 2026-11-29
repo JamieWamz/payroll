@@ -75,7 +75,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         async (tx) => {
           const data = await finalizedEntries(tx, runId);
@@ -158,7 +158,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         async (tx) => {
           const data = await finalizedEntries(tx, runId);
@@ -220,7 +220,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           companyId,
           environment: options.environment,
           request,
-          permission: 'reports.read',
+          permission: 'reports.view',
         },
         async (tx) => {
           const data = await finalizedEntries(tx, runId);
@@ -383,7 +383,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
         companyId,
         environment: options.environment,
         request,
-        permission: 'reports.read',
+        permission: 'reports.view',
       },
       async (tx) => {
         const rows = (

@@ -63,7 +63,7 @@ export const payrollPeriodRoutes: FastifyPluginAsync<
       {
         companyId: params.companyId,
         environment: options.environment,
-        permission: 'payroll.read',
+        permission: 'payroll.view',
         request,
       },
       (transaction) => findPeriods(transaction, query.kind, query.limit),
@@ -84,7 +84,7 @@ export const payrollPeriodRoutes: FastifyPluginAsync<
         {
           companyId,
           environment: options.environment,
-          permission: 'payroll.calculate',
+          permission: 'payroll.create',
           request,
           requireCsrf: true,
         },

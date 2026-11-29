@@ -209,8 +209,9 @@ describe.runIf(
     expect(foreignKeys.rows).toEqual([
       {
         compositeCount: 3,
-        restrictCount: 6,
-        totalCount: 6,
+        // roles.code also references the central catalogue (ADR 0017).
+        restrictCount: 7,
+        totalCount: 7,
       },
     ]);
 
@@ -400,7 +401,7 @@ describe.runIf(
       requireRuntimePool().query(
         `
           INSERT INTO app.roles (id, company_id, code, name)
-          VALUES ($1, $2, 'missing-context', 'Missing Context')
+          VALUES ($1, $2, 'manager', 'Missing Context')
         `,
         [fixture.roles.transient, fixture.companies.alpha],
       ),
@@ -447,7 +448,7 @@ describe.runIf(
       await client.query(
         `
           INSERT INTO app.roles (id, company_id, code, name)
-          VALUES ($1, $2, 'transient-role', 'Transient Role')
+          VALUES ($1, $2, 'employee', 'Transient Role')
         `,
         [fixture.roles.transient, fixture.companies.alpha],
       );
@@ -532,7 +533,7 @@ describe.runIf(
         client.query(
           `
             INSERT INTO app.roles (id, company_id, code, name)
-            VALUES ($1, $2, 'wrong-company', 'Wrong Company')
+            VALUES ($1, $2, 'hr-manager', 'Wrong Company')
           `,
           [fixture.roles.transient, fixture.companies.alpha],
         ),
@@ -883,8 +884,8 @@ async function seedFixtures(pool: Pool): Promise<void> {
       `
         INSERT INTO app.roles (id, company_id, code, name, status)
         VALUES
-          ($1, $2, 'payroll-admin', 'Payroll Administrator', 'active'),
-          ($3, $4, 'payroll-reviewer', 'Payroll Reviewer', 'inactive')
+          ($1, $2, 'payroll-manager', 'Payroll Administrator', 'active'),
+          ($3, $4, 'accountant', 'Payroll Reviewer', 'inactive')
       `,
       [
         fixture.roles.alpha,
