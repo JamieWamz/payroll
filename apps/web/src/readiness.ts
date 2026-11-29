@@ -82,12 +82,21 @@ export function nextOpenPeriod(
   periods: readonly Period[],
   runs: readonly Run[],
 ): Period | undefined {
-  const taken = new Set(
-    runs.filter((r) => !r.cancelledAt).map((r) => `${r.startsOn}:${r.endsOn}`),
+  const active = runs.filter((r) => !r.cancelledAt);
+  const taken = new Set(active.map((r) => `${r.startsOn}:${r.endsOn}`));
+  // Payroll months go in order (PAYE needs every earlier month), and the
+  // overview lists only recent runs, so months before the latest run are
+  // never "open" even when their run isn't in the list.
+  const latest = active.reduce(
+    (max, r) => (r.startsOn > max ? r.startsOn : max),
+    '',
   );
   return [...periods]
     .filter(
-      (p) => p.kind === 'regular' && !taken.has(`${p.startsOn}:${p.endsOn}`),
+      (p) =>
+        p.kind === 'regular' &&
+        p.startsOn > latest &&
+        !taken.has(`${p.startsOn}:${p.endsOn}`),
     )
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
 }
