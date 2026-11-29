@@ -1,3 +1,4 @@
+import { Attribution } from './Brand';
 import { brand } from './brand';
 import { Photo } from './ui/Photo';
 
@@ -30,7 +31,7 @@ export function About() {
         Statutory rates are never built in: each company reviews and verifies
         its PAYE, NAPSA and NHIMA rules, with sources, before payroll can run.
       </p>
-      <p className="attribution">{brand.attribution}</p>
+      <Attribution />
     </section>
   );
 }

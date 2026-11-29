@@ -25,6 +25,8 @@ export interface BrandConfig {
     markReversed?: string;
     alt: string;
   };
+  /** The maker's logo beside the attribution (decorative: the text names it). */
+  makerLogo?: { src: string; srcReversed?: string };
   accent: { light: string; dark: string };
   documentAttribution: boolean;
   imagery: {
