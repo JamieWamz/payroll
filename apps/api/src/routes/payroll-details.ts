@@ -51,6 +51,36 @@ const companySchema = z
     contactEmail: z.union([z.email(), z.literal('')]).default(''),
   })
   .strict();
+/** Field groups treated as sensitive personal data (ADR 0017). */
+const sensitiveFieldGroups: Readonly<Record<string, readonly string[]>> = {
+  nrc: ['nrc'],
+  tpin: ['tpin'],
+  napsa: ['napsaNumber'],
+  nhima: ['nhimaNumber'],
+  bank: ['bankName', 'accountName', 'accountNumber', 'branchCode', 'bankCode'],
+};
+
+/** Which sensitive groups hold a value; names only, never the values. */
+export function sensitiveGroups(details: Record<string, unknown>): string[] {
+  return Object.entries(sensitiveFieldGroups)
+    .filter(([, fields]) =>
+      fields.some((field) => {
+        const value = details[field];
+        return typeof value === 'string' && value.trim() !== '';
+      }),
+    )
+    .map(([group]) => group);
+}
+
+export function maskSensitive(
+  details: Record<string, unknown>,
+): Record<string, unknown> {
+  const masked = { ...details };
+  for (const fields of Object.values(sensitiveFieldGroups))
+    for (const field of fields) if (field in masked) masked[field] = '';
+  return masked;
+}
+
 export const payrollDetailsRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
@@ -146,8 +176,36 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
                   values,
                 )
               ).rows[0];
-              if (!body?.success)
-                return existing ?? { details: schema.parse({}), version: 0 };
+              const seesSensitive = (
+                principal.permissionIdentifiers as readonly string[]
+              ).includes('employee.sensitive.view');
+              if (employeeId && body?.success && !seesSensitive)
+                throw new ApiError(
+                  403,
+                  'Changing these details needs access to NRC, tax and bank details.',
+                );
+              if (!body?.success) {
+                const current = existing ?? {
+                  details: schema.parse({}),
+                  version: 0,
+                };
+                if (!employeeId) return current;
+                const groups = sensitiveGroups(current.details);
+                if (!seesSensitive)
+                  return {
+                    ...current,
+                    details: maskSensitive(current.details),
+                    sensitiveHidden: true,
+                  };
+                if (groups.length)
+                  await appendSuccessfulAuditEvent(tx, principal, request.id, {
+                    eventType: 'employee.sensitive-viewed',
+                    targetType: 'employee',
+                    targetId: employeeId,
+                    metadata: { fields: groups.join(',') },
+                  });
+                return current;
+              }
               if ((existing?.version ?? 0) !== body.data.expectedVersion)
                 throw new ApiError(
                   409,

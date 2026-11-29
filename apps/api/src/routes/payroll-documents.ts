@@ -162,7 +162,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           request,
           permission: 'reports.view',
         },
-        async (tx) => {
+        async (tx, principal) => {
           const data = await finalizedEntries(tx, runId);
           if (query.employeeId)
             data.entries = data.entries.filter(
@@ -186,6 +186,18 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
               400,
               'Bank details are missing from finalized payroll. Download the register and reconcile payment instructions separately.',
             );
+          // Payroll documents carry NRC, TPIN, pay and bank details.
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: {
+              kind,
+              format:
+                query.format === 'pdf' || kind === 'payslips' ? 'pdf' : 'csv',
+              employees: data.entries.length,
+            },
+          });
           return data;
         },
       );

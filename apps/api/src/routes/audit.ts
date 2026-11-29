@@ -1,26 +1,95 @@
 import { randomUUID } from 'node:crypto';
 
 import type { TenantTransaction } from '../infrastructure/database.js';
-import type { AuthorizationPrincipal } from '../modules/identity-access/security/index.js';
+import {
+  createAuditEventDraft,
+  type AuditMetadata,
+  type AuthorizationPrincipal,
+} from '../modules/identity-access/security/index.js';
+
+/**
+ * Every event type the API appends from TypeScript. Events appended inside
+ * security-definer functions (sign-in, two-step, password reset, role
+ * changes, email failures) are listed in docs/architecture.md.
+ */
+export const auditEventTypes = [
+  'company.profile-updated',
+  'compensation.component-created',
+  'compensation.component-ended',
+  'compensation.salary-created',
+  'compensation.salary-ended',
+  'employee.sensitive-viewed',
+  'gratuity-policy.created',
+  'gratuity-policy.ended',
+  'operations.export-preview-generated',
+  'operations.fnb-preview-generated',
+  'operations.settings-created',
+  'payroll.details-updated',
+  'payroll.document-downloaded',
+  'payroll.filing-recorded',
+  'payroll.run-approved',
+  'payroll.run-calculated',
+  'payroll.run-finalized',
+  'payroll.period-created',
+  'payroll.run-cancelled',
+  'payroll.run-created',
+  'statutory-configuration.draft-created',
+  'statutory-configuration.retired',
+  'statutory-configuration.verified',
+  'team.employee-invited',
+  'team.invitation-created',
+  'team.invitation-revoked',
+  'team.member-active',
+  'team.member-suspended',
+  'workforce.employee-created',
+  'workforce.employee-import-cancelled',
+  'workforce.employee-import-committed',
+  'workforce.employee-import-reverted',
+  'workforce.employee-import-updated',
+  'workforce.employee-import-uploaded',
+  'workforce.employee-imported',
+  'workforce.employee-updated',
+  'workforce.employment-created',
+  'workforce.employment-ended',
+] as const;
+export type AuditEventType = (typeof auditEventTypes)[number];
 
 export async function appendSuccessfulAuditEvent(
   transaction: TenantTransaction,
   principal: Readonly<AuthorizationPrincipal>,
   requestId: string,
-  event: { eventType: string; targetId: string; targetType: string },
+  event: {
+    eventType: AuditEventType;
+    targetId: string;
+    targetType: string;
+    /** Small flat facts only: never values of personal or secret fields. */
+    metadata?: AuditMetadata;
+  },
 ): Promise<void> {
+  const draft = createAuditEventDraft({
+    actorUserAccountId: principal.userAccountId,
+    companyId: principal.companyId,
+    eventType: event.eventType,
+    id: randomUUID(),
+    metadata: event.metadata ?? {},
+    outcome: 'succeeded',
+    requestId,
+    targetId: event.targetId,
+    targetType: event.targetType,
+  });
   await transaction.query(
     `SELECT app.append_audit_event(
-       $1, $2, $3, $4, 'succeeded', $5, $6, $7, NULL, '{}'::jsonb
+       $1, $2, $3, $4, 'succeeded', $5, $6, $7, NULL, $8::jsonb
      )`,
     [
-      randomUUID(),
+      draft.id,
       principal.companyId,
       principal.userAccountId,
-      event.eventType,
-      event.targetType,
-      event.targetId,
+      draft.eventType,
+      draft.targetType,
+      draft.targetId,
       requestId,
+      JSON.stringify(draft.metadata),
     ],
   );
 }
