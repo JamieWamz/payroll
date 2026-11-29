@@ -27,8 +27,9 @@ and [branches and production preparation](docs/production-readiness.md).
 
 - An overhauled login and workspace design with self-service workspace creation,
   invitation acceptance, editable profile names, a persistent light/dark mode,
-  and a resumable setup guide. Login and setup include responsive CDN
-  photography with local visual fallbacks.
+  and a resumable setup guide. Sign-in and sign-up show a slow photo slideshow;
+  setup and About show one photo. Photos come from a CDN, are swappable in
+  `brand.config.json` and fall back locally.
 - A dated 2026 statutory preset with unchanged PAYE/NHIMA/NAPSA percentages and the revised NAPSA cap.
 - Validated employee CSV imports with review, atomic persistence and duplicate protection.
 - Expiring team invitation links, password-verified acceptance, fixed access roles and membership suspension/restoration. Invitations are shared manually; no email is sent.

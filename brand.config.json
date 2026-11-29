@@ -6,5 +6,41 @@
   "tagline": "Payroll for Zambian employers",
   "logo": { "src": null, "alt": "ZamPayroll" },
   "accent": { "light": "#1d4e89", "dark": "#7fb0e8" },
-  "documentAttribution": false
+  "documentAttribution": false,
+  "imagery": {
+    "enabled": true,
+    "cdn": "https://images.unsplash.com",
+    "photos": {
+      "access": [
+        {
+          "id": "photo-1531482615713-2afd69097998",
+          "description": "Two colleagues reviewing work together at a laptop"
+        },
+        {
+          "id": "photo-1573165231977-3f0e27806045",
+          "description": "A team meeting around a boardroom table"
+        },
+        {
+          "id": "photo-1450101499163-c8848c66ca85",
+          "description": "A hand signing a printed document"
+        },
+        {
+          "id": "photo-1573497491208-6b1acb260507",
+          "description": "Two colleagues in conversation by an office window"
+        }
+      ],
+      "setup": [
+        {
+          "id": "photo-1497366811353-6870744d04b2",
+          "description": "A bright, empty open-plan office"
+        }
+      ],
+      "about": [
+        {
+          "id": "photo-1497366754035-f200968a6e72",
+          "description": "An office corridor with glass-walled rooms"
+        }
+      ]
+    }
+  }
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { request } from './api';
 import { ActionButton, Loading } from './components';
 import { useRemote } from './useRemote';
+import { Photo } from './ui/Photo';
 import { Settings, StatutoryRules } from './Settings';
 import { Employees } from './Employees';
 import { Payroll } from './Payroll';
@@ -35,8 +36,13 @@ export function Setup({
   return (
     <>
       <section className="setup-heading">
+        <Photo
+          name="setup"
+          className="setup-photo-frame"
+          crop={{ ratio: 1.2, widths: [240, 400, 600] }}
+          sizes="(min-width: 768px) 200px, calc(100vw - 32px)"
+        />
         <div className="setup-heading-copy">
-          <p className="eyebrow">A CLEAR START</p>
           <h2>Your first pay day starts here.</h2>
           <p>
             Work through the essentials in your own time. Progress reflects the

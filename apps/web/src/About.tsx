@@ -1,8 +1,15 @@
 import { brand } from './brand';
+import { Photo } from './ui/Photo';
 
 export function About() {
   return (
     <section className="card about">
+      <Photo
+        name="about"
+        className="about-photo"
+        crop={{ ratio: 3, widths: [480, 800, 1200] }}
+        sizes="(min-width: 768px) 640px, calc(100vw - 32px)"
+      />
       <h2>{brand.productName}</h2>
       <p>{brand.tagline}.</p>
       <dl className="about-facts">

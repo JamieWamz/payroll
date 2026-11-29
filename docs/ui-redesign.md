@@ -327,7 +327,7 @@ Calculated with rules {configurationVersion}. PAYE is worked out on the year's t
 
 ### 6.6 Setup and import
 
-- **First run:** after sign-up, Overview shows "Let's get you to your first pay day". This is the same readiness `Checklist` with friendlier copy and small inline SVG spot illustrations (each under 2 KB, accent-tinted, decorative with `aria-hidden`). **There are no photos.**
+- **First run:** after sign-up, Overview shows "Let's get you to your first pay day". This is the same readiness `Checklist` with friendlier copy and small inline SVG spot illustrations (each under 2 KB, accent-tinted, decorative with `aria-hidden`). _Changed 29 November 2026:_ Get set up also shows one decorative CDN photo (section 8).
 - **The Excel import wizard** keeps its behaviour and API, and is rebuilt on `Stepper`, `DataTable`, `Drawer` (row fix), `ConfirmDialog` (undo) and `Toast`.
 
 ### 6.7 Settings
@@ -413,7 +413,8 @@ These sections are moved into Settings unchanged in behaviour, with only the res
 - System fonts only.
 - Inline SVG icons.
 - No component, icon, chart or date library; `Intl` handles dates and numbers.
-- **Remove the Unsplash photography.** It costs about 100 KB or more per view on mobile data and depends on a third party. It's replaced by CSS and SVG brand surfaces. The Nginx CSP then drops `images.unsplash.com`, and `images.spec.ts` becomes a test that no third-party requests are made.
+- ~~**Remove the Unsplash photography.**~~ It costs about 100 KB or more per view on mobile data and depends on a third party. It's replaced by CSS and SVG brand surfaces. The Nginx CSP then drops `images.unsplash.com`, and `images.spec.ts` becomes a test that no third-party requests are made.
+- **Changed 29 November 2026, at the product owner's request: CDN photography is back** on sign-in and sign-up (a slow crossfading slideshow), Get set up and About (one photo that settles once), and nowhere in payroll work. The slideshow has no pause control by the product owner's decision, a recorded WCAG 2.2.2 exception (see the design notes). It is kept off the critical path instead of removed: CDN-cropped responsive sources (about 20 to 40 KB on a phone), lazy and low priority, skipped under Save-Data, reserved frames with a fallback, no referrer or cookies, and the CSP allows only `images.unsplash.com` for images. Details and tests are in [docs/design/README.md](design/README.md#cdn-photography).
 
 **No new runtime dependencies are planned.** Any future runtime dependency over 10 KB gzipped needs a written justification in its commit and an updated budget.
 

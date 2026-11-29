@@ -1,0 +1,190 @@
+/*
+ * Decorative CDN photography (brand.config.json → imagery). Every frame keeps
+ * its shape before the image arrives, so nothing shifts, and shows a quiet
+ * surface if the image is skipped (Save-Data) or fails. Only opacity and
+ * transform animate.
+ */
+.photo {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--surface-sunken);
+  min-width: 0;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Working screens: one photo fades in and settles once, then holds still. */
+.photo-image {
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 600ms var(--ease-out),
+    transform 4500ms var(--ease-out);
+}
+.photo[data-photo-state='image'] .photo-image {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-image {
+    transform: none;
+    transition: opacity 240ms var(--ease-out);
+  }
+}
+
+/*
+ * Sign-in slideshow: the new photo fades in over the old one (no dip to the
+ * background), and each photo drifts slowly while it shows. Photos that are
+ * out of sight hold their place, so each resumes where it left off.
+ */
+.slideshow-frames,
+.slide {
+  position: absolute;
+  inset: 0;
+}
+.slide {
+  opacity: 0;
+}
+.slide[data-slide='previous'] {
+  opacity: 1;
+  z-index: 1;
+}
+.slide[data-slide='current'] {
+  opacity: 1;
+  z-index: 2;
+  animation: slide-in 1200ms cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+.slide img {
+  transform: scale(1.03);
+  transform-origin: 35% 40%;
+  animation: slide-drift 14s ease-in-out infinite alternate;
+}
+.slide:nth-child(even) img {
+  transform-origin: 65% 35%;
+  animation-direction: alternate-reverse;
+}
+.slide:not([data-slide]) img,
+.slideshow[data-moving='false'] .slide img {
+  animation-play-state: paused;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slide-drift {
+  from {
+    transform: scale(1.03) translate3d(-1%, 0, 0);
+  }
+  to {
+    transform: scale(1.13) translate3d(1.5%, -1%, 0);
+  }
+}
+
+/* Sign-in, phones and tablets: a short band above the heading. */
+.access-band {
+  aspect-ratio: 2.4;
+  border-radius: var(--radius-card);
+  margin: 0 0 var(--space-5);
+}
+.access-band[data-photo-state='fallback'] {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .access-band {
+    display: none;
+  }
+}
+
+/*
+ * Sign-in, wide screens: the photos fill the story panel. A dark scrim under
+ * the text keeps white copy above 4.5:1 whatever the photo shows; without a
+ * photo the panel is the brand accent, which already pairs with white.
+ */
+.access-story {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+@media (min-width: 1024px) {
+  .access-shell .access-story {
+    background: var(--brand-accent-light);
+    color: #fff;
+  }
+  .access-shell .access-story h2,
+  .access-shell .access-points li {
+    color: #fff;
+  }
+  .access-shell .access-points li::before {
+    background: #fff;
+  }
+}
+.access-story-copy {
+  position: relative;
+  z-index: 1;
+}
+.access-story-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: transparent;
+}
+/* Very wide panels trim top and bottom: keep the upper part, where faces are. */
+.access-story-photo img {
+  object-position: center 35%;
+}
+.access-story-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(
+    to top,
+    rgb(8 18 32 / 0.9) 0%,
+    rgb(8 18 32 / 0.72) 40%,
+    rgb(8 18 32 / 0.2) 75%,
+    rgb(8 18 32 / 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out);
+  pointer-events: none;
+}
+.access-story-photo[data-photo-state='image']::after {
+  opacity: 1;
+}
+
+/* Get set up: a band on phones, a small framed photo beside the heading. */
+.setup-photo-frame {
+  aspect-ratio: 2.4;
+  border-radius: var(--radius-card);
+  width: 100%;
+  grid-column: 1 / -1;
+}
+.setup-photo-frame[data-photo-state='fallback'] {
+  display: none;
+}
+@media (min-width: 768px) {
+  .setup-photo-frame {
+    aspect-ratio: 1.2;
+    width: 200px;
+    flex: none;
+  }
+}
+
+/* About: a band across the top of the card. */
+.about-photo {
+  aspect-ratio: 3;
+  border-radius: var(--radius-control);
+  margin: 0 0 var(--space-4);
+}
+.about-photo[data-photo-state='fallback'] {
+  display: none;
+}

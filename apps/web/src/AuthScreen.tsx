@@ -5,6 +5,7 @@ import { brand } from './brand';
 import { message, request, type Session } from './api';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
+import { PhotoSlideshow } from './ui/PhotoSlideshow';
 
 type AccessMode = 'register' | 'sign-in';
 
@@ -102,6 +103,12 @@ export function AuthScreen({
           <ThemeToggle theme={theme} toggle={toggleTheme} />
         </div>
         <div className="access-content">
+          <PhotoSlideshow
+            name="access"
+            className="access-band"
+            crop={{ ratio: 2.4, widths: [480, 720, 1080] }}
+            sizes="(min-width: 452px) 420px, calc(100vw - 32px)"
+          />
           <h1>{isRegistration ? 'Create your workspace.' : 'Welcome back.'}</h1>
           <p className="access-description">
             {isRegistration
@@ -258,7 +265,13 @@ export function AuthScreen({
         </footer>
       </section>
       <aside className="access-story" aria-label={`About ${brand.productName}`}>
-        <div>
+        <PhotoSlideshow
+          name="access"
+          className="access-story-photo"
+          crop={{ ratio: 0.7, widths: [600, 900, 1200] }}
+          sizes="45vw"
+        />
+        <div className="access-story-copy">
           <h2>Pay your people correctly, every month.</h2>
           <ul className="access-points">
             <li>Bring your staff across from Excel in minutes.</li>
