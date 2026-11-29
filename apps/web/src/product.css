@@ -1237,12 +1237,12 @@ progress {
 :root[data-theme='dark'] .import-wizard,
 :root[data-theme='dark'] .column-card,
 :root[data-theme='dark'] .row-card {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   border-color: var(--border);
 }
 :root[data-theme='dark'] .import-drop,
 :root[data-theme='dark'] .sheet-rows label.selected {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   border-color: var(--border);
 }
 :root[data-theme='dark'] .wizard-steps li[aria-current='step'] {
@@ -1542,12 +1542,12 @@ progress {
   color-scheme: dark;
   --copper-light: color-mix(in srgb, var(--accent) 45%, var(--surface));
   color: var(--text);
-  background: var(--info-bg);
+  background: var(--bg);
 }
 :root[data-theme='dark'] body,
 :root[data-theme='dark'] .main-content,
 :root[data-theme='dark'] .access-panel {
-  background: var(--info-bg);
+  background: var(--bg);
   color: var(--text);
 }
 :root[data-theme='dark'] .sidebar,
@@ -1562,12 +1562,12 @@ progress {
 :root[data-theme='dark'] textarea,
 :root[data-theme='dark'] button.secondary,
 :root[data-theme='dark'] .secondary {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   border-color: var(--border);
   color: var(--text);
 }
 :root[data-theme='dark'] .access-shell {
-  background: var(--info-bg);
+  background: var(--bg);
 }
 :root[data-theme='dark'] .sidebar nav button,
 :root[data-theme='dark'] .company-switch select {
@@ -1578,7 +1578,7 @@ progress {
 :root[data-theme='dark'] button.secondary:hover,
 :root[data-theme='dark'] .secondary:hover,
 :root[data-theme='dark'] .task-row:hover {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   color: var(--text);
 }
 :root[data-theme='dark'] p,
@@ -1591,7 +1591,7 @@ progress {
 :root[data-theme='dark'] th,
 :root[data-theme='dark'] .empty,
 :root[data-theme='dark'] .bank-grid > div {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   color: var(--text);
 }
 :root[data-theme='dark'] td,
@@ -1607,7 +1607,7 @@ progress {
 }
 :root[data-theme='dark'] .badge,
 :root[data-theme='dark'] .company-switch {
-  background: var(--info-bg);
+  background: var(--surface-sunken);
   color: var(--text);
 }
 :root[data-theme='dark'] .notice {
