@@ -63,6 +63,14 @@
   --motion-fast: 120ms;
   --motion-medium: 200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Strong ease-out for responses to a person's action (press, open) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press-scale: 0.97;
+
+  /* Drawn status icons for CSS masks (pseudo-elements) */
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16v-4 M12 8h.01 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z'/%3E%3C/svg%3E");
+  --icon-success: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --icon-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v4 M12 16h.01 M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z'/%3E%3C/svg%3E");
 
   /* Layout */
   --content-max: 1120px;
@@ -112,10 +120,13 @@
   }
 }
 
+/*
+ * Reduced motion: fewer, gentler changes rather than none. Colour and
+ * opacity feedback stays; movement and scaling are removed.
+ */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-fast: 0ms;
-    --motion-medium: 0ms;
+    --press-scale: 1;
   }
   *,
   *::before,
@@ -123,6 +134,5 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
   }
 }

@@ -186,16 +186,14 @@
     color: var(--accent-contrast);
   }
   .access-points li::before {
-    content: '✓';
+    content: '';
     position: absolute;
     left: 0;
-    top: 0;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 0.75rem;
-    background: color-mix(in srgb, var(--accent-contrast) 20%, transparent);
+    top: 2px;
+    width: 20px;
+    height: 20px;
+    background: var(--accent-contrast);
+    -webkit-mask: var(--icon-success) center / 16px no-repeat;
+    mask: var(--icon-success) center / 16px no-repeat;
   }
 }

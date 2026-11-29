@@ -141,6 +141,7 @@ export function DataTable({
       aria-label={caption ?? 'Data table'}
     >
       <table>
+        {caption && <caption className="visually-hidden">{caption}</caption>}
         <thead>
           <tr>
             {columns.map((column) => (

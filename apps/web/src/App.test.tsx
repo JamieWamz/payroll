@@ -220,10 +220,14 @@ describe('authenticated payroll workspace', () => {
     expect(
       await screen.findByRole('heading', { name: 'Overview' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/Awaiting calculation/)).toBeInTheDocument();
+    // No invented figures: nothing has been calculated or finalized yet.
     expect(
-      await screen.findByText(/No verified configuration covers today/),
+      await screen.findByText('No payroll has been finalized yet.'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No verified statutory rules cover your pay schedule/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/K \d/)).not.toBeInTheDocument();
   });
   it('signs in through the actual auth contract and signs out with CSRF', async () => {
     const fetcher = vi.fn(async (url: string) => {
