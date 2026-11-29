@@ -1,0 +1,197 @@
+# ADR 0017: Role-based access and employee data access
+
+## Status
+
+Accepted, 29 November 2026. Supersedes the role lists in ADR 0002 and the
+team-access migration.
+
+## Context
+
+Until now, access worked like this:
+
+- There were four role codes (`owner`, `payroll-operator`, `payroll-reviewer`,
+  `report-reader`).
+- Their permission lists were copied into three security-definer functions and
+  stored per company in `app.role_permissions`.
+- "Approve" and "finalize" shared `payroll.finalize`.
+- RLS isolated companies but not people. Any member who could read the
+  workforce could read every employee.
+
+Employees are now getting their own login, and that changes the model in three
+ways:
+
+- A member may be allowed to see only themselves (Employee) or their direct
+  reports (Manager).
+- NRC, passport and bank details and salaries are personal data under the Data
+  Protection Act 2021. Who sees them must be limited, and every view recorded.
+- Owners and Administrators can change everything, so a password alone is not
+  enough protection for their accounts.
+
+## Decision
+
+### One central catalogue
+
+The catalogue lives in three global tables, readable but not writable by the
+runtime role:
+
+- `app.permission_catalogue`
+- `app.standard_roles`
+- `app.standard_role_permissions`
+
+There is no `is_admin` flag. A role is a code, and permissions come only from
+the catalogue.
+
+- **Company roles:** `app.roles` keeps company-scoped rows, so existing foreign
+  keys hold, but `code` must be a standard code.
+- **Resolution:** `app.resolve_company_authorization` resolves permissions
+  through `roles.code`.
+- **Code mirror:** `modules/identity-access/domain/rbac.ts` holds the same
+  catalogue for code and tests, and an integration test fails if the two
+  differ.
+
+Permissions:
+
+| Area                          | Keys                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Company                       | `company.view`, `company.edit`                                                                                    |
+| Team                          | `users.manage`, `users.manage-admins`                                                                             |
+| Billing and audit             | `billing.manage`, `audit.view`                                                                                    |
+| Employees                     | `employee.view`, `employee.edit`, `employee.sensitive.view`, `employee.invite`                                    |
+| Pay                           | `compensation.view`, `compensation.edit`                                                                          |
+| Payroll                       | `payroll.view`, `payroll.create`, `payroll.approve`, `payroll.finalize`                                           |
+| Reports and rules             | `reports.view`, `statutory.view`, `statutory.verify`                                                              |
+| Leave and documents (Phase 2) | `leave.view`, `leave.approve`, `documents.upload`, `documents.view`                                               |
+| Self-service                  | `self.profile.view`, `self.payslips.view`, `self.leave.request`, `self.documents.view`, `self.notifications.view` |
+
+Roles:
+
+| Role            | Permissions                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| Owner           | All                                                                                                     |
+| Administrator   | All except `billing.manage` and `users.manage-admins`                                                   |
+| HR Manager      | `company.view`, `employee.*`, `compensation.view`, `leave.*`, `documents.*`, `self.*`                   |
+| Payroll Manager | `company.view`, `employee.*`, `compensation.*`, `payroll.*`, `reports.view`, `statutory.view`, `self.*` |
+| Manager         | `leave.view`, `leave.approve`, `self.*`                                                                 |
+| Accountant      | `company.view`, `payroll.view`, `reports.view`, `statutory.view`, `self.*`                              |
+| Employee        | `self.*`                                                                                                |
+
+Notes on the matrix:
+
+- The Payroll Manager prepares, approves and finalizes payroll; the owner chose
+  this. The two-person split stays possible through role assignment, and a
+  company-level "approver must differ from preparer" setting is an open
+  question.
+- An HR Manager can view pay and sensitive details, but can't change pay or run
+  payroll.
+- The Manager's leave permissions apply only to direct reports. The link to
+  direct reports arrives with leave in Phase 2. Until then, a Manager sees only
+  their own records.
+- `self.*` permissions do nothing unless the membership is linked to an active
+  employee.
+
+### Guard rails
+
+These are enforced in security-definer functions, and the API checks them
+first so it can return clear messages:
+
+- Only an Owner (`users.manage-admins`) may grant or revoke Owner or
+  Administrator.
+- A company always keeps at least one active Owner.
+- Nobody can change their own roles or suspend their own membership.
+
+### Migrating existing roles
+
+| Before             | After           | Behaviour change                                      |
+| ------------------ | --------------- | ----------------------------------------------------- |
+| `owner`            | Owner           | None, apart from MFA becoming required                |
+| `payroll-operator` | Payroll Manager | Gains approve and finalize                            |
+| `payroll-reviewer` | Payroll Manager | Gains preparing payroll and editing employees and pay |
+| `report-reader`    | Accountant      | Gains viewing statutory rules                         |
+
+Pending invitations are migrated the same way. The old `app.role_permissions`
+rows stay as history, unused.
+
+### Employee data access
+
+**The link.** `app.company_memberships.employee_id` (nullable, unique per
+company, composite foreign key) links a login to an employee in that company.
+It is set only when an employee invitation is accepted. An employee who is not
+active loses self-access.
+
+**Session-scoped settings.** `resolve_company_authorization` (security definer)
+sets three transaction-local settings:
+
+- `app.current_membership_id`
+- `app.current_employee_id`
+- `app.current_permissions`
+
+The policies read them through `app.has_permission(key)` and
+`app.current_employee_id()`. When nothing is set, access is denied.
+
+**RLS policies,** layered on top of `company_id = app.current_company_id()`:
+
+- **Employee-owned rows** (employee, employments, salaries, components, payroll
+  details):
+  - Read with the company permission (`employee.view` or `compensation.view`),
+    or when the row belongs to `app.current_employee_id()`.
+  - Write only with the edit permission.
+- **Payroll results:**
+  - Read with `payroll.view`, or for the employee's own lines on **finalized**
+    runs only.
+  - Draft, calculated and approved results are never visible to the employee.
+- **Company-wide tables** (rules, settings, imports, invitations, filing
+  register, periods): require the matching company permission.
+- **Notifications:** visible only to the recipient.
+
+The route layer checks the same permissions first, and returns 403 instead of
+an empty result. Hiding navigation in React is a convenience, never a control.
+
+**Threat model.** These policies protect against a missing `WHERE`, a wrong
+route permission or a new route that forgets its check. They don't protect
+against a compromised runtime that can set its own settings. That is the same
+assumption the tenant boundary already makes with `app.current_company_id`.
+
+### Sensitive fields
+
+When a response includes NRC, passport, TPIN or bank fields, the request
+appends an `employee.sensitive-viewed` audit event. The event names the
+employee and the field groups returned, never the values. Field-level
+encryption of these values is planned with the Phase 2 profile work, using the
+`DATA_ENCRYPTION_KEY` from ADR 0016.
+
+### Account security
+
+- **MFA:**
+  - TOTP (RFC 6238) is required for any account holding Owner or Administrator
+    in an active company. The secret is encrypted with AES-256-GCM, and there
+    are 10 single-use recovery codes, stored as digests.
+  - `resolve_company_authorization` refuses an Owner or Administrator
+    membership on a session that hasn't verified MFA, so a promotion takes
+    effect on the next request.
+- **Password reset:**
+  - Tokens are single-use and expire after 30 minutes. Only their digests are
+    stored, and requests always get a generic response.
+  - Completing a reset revokes every session for that account.
+- **Sessions:** people can list their own sessions and sign out everywhere
+  else. Changing the password revokes the other sessions.
+
+### Verification
+
+- A route access test collects every `/companies/:companyId/...` route through
+  Fastify's `onRoute` hook, so new routes are covered without being listed. For
+  each route it asserts:
+  - 401 without a session
+  - 403 for a member of another company
+  - 403 without CSRF on writes
+  - 403 for an Employee-only member, except on self routes
+- Cross-employee tests run at both the route and SQL level: as employee A, B's
+  rows come back as zero rows or 403.
+
+## Consequences
+
+- Adding a permission or role takes a migration plus a change to `rbac.ts`, and
+  the parity test enforces both.
+- Every tenant route has to name a permission from the catalogue.
+- Owners and Administrators need an authenticator app.
+- Policies now call small STABLE functions. These are cheap, but row-heavy
+  queries should keep company-wide permission checks out of per-row subqueries.
