@@ -285,7 +285,9 @@ export async function prepareInputs(
       taxable += previous.taxableIncome.minorUnits;
       paye += previous.paye.minorUnits;
       napsaEmployee += previous.napsa.minorUnits;
-      napsaEmployer += previous.employerContributions.find(c => c.code === 'NAPSA-EMPLOYER')?.amount.minorUnits ?? 0n;
+      napsaEmployer +=
+        previous.employerContributions.find((c) => c.code === 'NAPSA-EMPLOYER')
+          ?.amount.minorUnits ?? 0n;
       // Use gross pay as NAPSA earnings proxy (correct when BASE_SALARY is the sole NAPSA component)
       napsaEarnings += previous.grossPay.minorUnits;
     }
