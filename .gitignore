@@ -34,3 +34,6 @@ webServerApiSettings.json
 .taste-skill/
 PRODUCT.md
 DESIGN.md
+
+# Local login notes; never commit
+password.md
