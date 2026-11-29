@@ -61,6 +61,15 @@ const allReady = {
 };
 
 describe('next open period', () => {
+  it('ignores months before the latest payroll the overview lists', () => {
+    // The overview lists recent runs only; January's run isn't in the list.
+    const periods = ['01', '02', '03', '04', '05'].map((m) =>
+      period(`2026-${m}`),
+    );
+    const recent = [run('2026-03', 'finalized'), run('2026-04', 'calculated')];
+    expect(nextOpenPeriod(periods, recent)?.code).toBe('2026-05');
+  });
+
   it('skips months that already have an active payroll, but not cancelled ones', () => {
     const periods = [
       period('2025-02'),
