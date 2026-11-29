@@ -13,6 +13,8 @@ import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 import { parse } from './payroll-runs.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import { ApiError } from './api-error.js';
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import { enqueueEmail } from '../modules/notifications/outbox.js';
 import type { TenantTransaction } from '../infrastructure/database.js';
 import type { AuthorizationPrincipal } from '../modules/identity-access/security/index.js';
 import {
@@ -38,6 +40,7 @@ const companyParams = z.object({ companyId: z.uuid() });
 export const teamRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/access',
@@ -121,7 +124,7 @@ export const teamRoutes: FastifyPluginAsync<{
         async (tx, principal) => {
           if (!canGrantRole(principal.permissionIdentifiers, body.role))
             throw new ApiError(403, adminGrantMessage);
-          return createInvitation(tx, principal, request.id, {
+          return createInvitation(tx, principal, options.keyring, request.id, {
             email,
             role: body.role,
             token,
@@ -361,7 +364,7 @@ export const teamRoutes: FastifyPluginAsync<{
             );
           if (employee.linked)
             throw new ApiError(409, 'This employee already has a login.');
-          return createInvitation(tx, principal, request.id, {
+          return createInvitation(tx, principal, options.keyring, request.id, {
             email,
             role: 'employee',
             token,
@@ -380,6 +383,7 @@ export const teamRoutes: FastifyPluginAsync<{
 async function createInvitation(
   tx: TenantTransaction,
   principal: Readonly<AuthorizationPrincipal>,
+  keyring: DataKeyring,
   requestId: string,
   invitation: {
     email: string;
@@ -425,6 +429,21 @@ async function createInvitation(
       ],
     )
   ).rows[0]!;
+  const company = (
+    await tx.query<{ name: string }>(
+      'SELECT name FROM app.companies WHERE id = app.current_company_id()',
+    )
+  ).rows[0];
+  await enqueueEmail(tx, keyring, {
+    companyId: principal.companyId,
+    to: invitation.email,
+    template: 'invitation',
+    params: {
+      companyName: company?.name ?? 'Your company',
+      roleName: standardRoles[invitation.role].name,
+    },
+    secret: invitation.token,
+  });
   await appendSuccessfulAuditEvent(tx, principal, requestId, {
     eventType: invitation.employeeId
       ? 'team.employee-invited'

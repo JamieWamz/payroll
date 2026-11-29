@@ -59,6 +59,8 @@ describe.runIf(url && migrationUrl)(
       try {
         await client.query('BEGIN');
         for (const table of [
+          'email_outbox',
+          'notifications',
           'company_invitations',
           'payroll_filing_events',
           'payroll_run_components',

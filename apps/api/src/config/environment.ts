@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Treats an empty variable (as in a copied .env.example) as unset. */
+const blankToUndefined = (value: unknown) => (value === '' ? undefined : value);
+
 const environmentSchema = z
   .object({
     DEPLOYMENT_ENV: z
@@ -54,6 +57,42 @@ const environmentSchema = z
       .max(86_400)
       .default(1_800),
     TRUST_PROXY: z.stringbool().default(false),
+    /** "<key-id>:<32 random bytes as base64>"; required outside development. */
+    DATA_ENCRYPTION_KEY: z.preprocess(
+      blankToUndefined,
+      z
+        .string()
+        .regex(/^[a-z0-9-]{1,16}:[A-Za-z0-9+/]{43}=$/, {
+          message: 'must be "<key-id>:<32 bytes as base64>"',
+        })
+        .optional(),
+    ),
+    /** smtp:// or smtps:// URL; without it, email is written to MAIL_OUTBOX_DIR. */
+    SMTP_URL: z.preprocess(
+      blankToUndefined,
+      z
+        .url()
+        .refine(
+          (value) => ['smtp:', 'smtps:'].includes(new URL(value).protocol),
+          {
+            message: 'must be an smtp:// or smtps:// URL',
+          },
+        )
+        .optional(),
+    ),
+    MAIL_FROM: z
+      .string()
+      .trim()
+      .min(3)
+      .max(200)
+      .default('ZamPayroll <no-reply@zampayroll.invalid>'),
+    MAIL_OUTBOX_DIR: z.string().trim().min(1).max(500).default('.mail-outbox'),
+    EMAIL_OUTBOX_POLL_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(600_000)
+      .default(5_000),
     WEB_ORIGIN: z.url().default('http://127.0.0.1:5173'),
   })
   .refine(
@@ -98,6 +137,20 @@ const environmentSchema = z
           message: 'must use HTTPS in production',
         });
       }
+    }
+    if (['staging', 'production'].includes(environment.DEPLOYMENT_ENV)) {
+      if (environment.DATA_ENCRYPTION_KEY === undefined)
+        context.addIssue({
+          code: 'custom',
+          path: ['DATA_ENCRYPTION_KEY'],
+          message: 'is required for staging and production deployments',
+        });
+      if (environment.SMTP_URL === undefined)
+        context.addIssue({
+          code: 'custom',
+          path: ['SMTP_URL'],
+          message: 'is required for staging and production deployments',
+        });
     }
     if (
       ['staging', 'production'].includes(environment.DEPLOYMENT_ENV) &&

@@ -20,6 +20,16 @@ import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { meRoutes } from './routes/me.js';
+import { notificationRoutes } from './routes/notifications.js';
+import {
+  createDataKeyring,
+  type DataKeyring,
+} from './shared/security/data-encryption.js';
+import {
+  createEmailSender,
+  type EmailSender,
+} from './modules/notifications/email-sender.js';
+import { startEmailOutbox } from './modules/notifications/outbox.js';
 import { registerRouteAccessGuard } from './routes/route-access.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
 import { employeeImportWizardRoutes } from './routes/employee-imports.js';
@@ -35,6 +45,9 @@ import { statutoryConfigurationRoutes } from './routes/statutory-configurations.
 interface BuildAppOptions {
   database: Database;
   environment: Environment;
+  /** Overrides for tests; the outbox poller never runs under NODE_ENV=test. */
+  emailSender?: EmailSender;
+  keyring?: DataKeyring;
   logger?: FastifyServerOptions['logger'];
   passwordBlocklist?: PasswordBlocklist;
 }
@@ -42,6 +55,8 @@ interface BuildAppOptions {
 export async function buildApp({
   database,
   environment,
+  emailSender,
+  keyring = createDataKeyring(environment.DATA_ENCRYPTION_KEY),
   logger = false,
   passwordBlocklist,
 }: BuildAppOptions): Promise<FastifyInstance> {
@@ -102,8 +117,26 @@ export async function buildApp({
 
   registerRouteAccessGuard(app, { database, environment });
   await app.register(bankingRoutes, { database, environment, prefix: '/api' });
-  await app.register(teamRoutes, { database, environment, prefix: '/api' });
+  await app.register(teamRoutes, {
+    database,
+    environment,
+    keyring,
+    prefix: '/api',
+  });
   await app.register(meRoutes, { database, environment, prefix: '/api' });
+  await app.register(notificationRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  if (environment.NODE_ENV !== 'test') {
+    startEmailOutbox(app, {
+      database,
+      environment,
+      keyring,
+      sender: emailSender ?? createEmailSender(environment),
+    });
+  }
   await app.register(employeeImportRoutes, {
     database,
     environment,

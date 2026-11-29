@@ -1,0 +1,162 @@
+import { randomUUID } from 'node:crypto';
+
+import type { FastifyInstance } from 'fastify';
+
+import { documentBrand } from '../../config/brand.js';
+import type { Environment } from '../../config/environment.js';
+import type {
+  Database,
+  TenantTransaction,
+} from '../../infrastructure/database.js';
+import type { DataKeyring } from '../../shared/security/data-encryption.js';
+import type { EmailSender } from './email-sender.js';
+import {
+  emailTemplates,
+  renderEmail,
+  type EmailTemplate,
+} from './templates.js';
+
+const secretPurpose = 'email-outbox-secret';
+
+export interface QueuedEmail {
+  /** Null for account mail (password reset) that belongs to no company. */
+  readonly companyId: string | null;
+  readonly to: string;
+  readonly template: EmailTemplate;
+  readonly params?: Readonly<Record<string, string>>;
+  /** A one-time token for the link; stored encrypted until the email is sent. */
+  readonly secret?: string;
+}
+
+/** Queues an email inside the caller's transaction, so it commits with it. */
+export async function enqueueEmail(
+  transaction: TenantTransaction,
+  keyring: DataKeyring,
+  email: QueuedEmail,
+): Promise<void> {
+  await transaction.query(
+    'SELECT app.enqueue_email($1, $2, $3, $4, $5::jsonb, $6)',
+    [
+      randomUUID(),
+      email.companyId,
+      email.to,
+      email.template,
+      JSON.stringify(email.params ?? {}),
+      email.secret === undefined
+        ? null
+        : keyring.encrypt(email.secret, secretPurpose),
+    ],
+  );
+}
+
+interface ClaimedEmail {
+  id: string;
+  to_address: string;
+  template: string;
+  params: Record<string, unknown>;
+  secret_ciphertext: string | null;
+  attempts: number;
+}
+
+export interface OutboxDependencies {
+  readonly database: Database;
+  readonly sender: EmailSender;
+  readonly keyring: DataKeyring;
+  readonly environment: Environment;
+}
+
+/**
+ * Sends due messages once. Failures retry with backoff up to five attempts;
+ * only an error code is recorded, never the address or the message text.
+ */
+export async function processEmailOutbox(
+  dependencies: OutboxDependencies,
+  batchSize = 10,
+): Promise<{ sent: number; failed: number }> {
+  const claimed = await dependencies.database.withSystemTransaction(
+    async (transaction) =>
+      (
+        await transaction.query<ClaimedEmail>(
+          'SELECT * FROM app.claim_email_batch($1, $2)',
+          [batchSize, 120],
+        )
+      ).rows,
+  );
+  let sent = 0;
+  let failed = 0;
+  for (const message of claimed) {
+    let errorCode: string | null = null;
+    try {
+      if (!(emailTemplates as readonly string[]).includes(message.template))
+        throw Object.assign(new Error('Unknown template'), {
+          code: 'unknown_template',
+        });
+      const params = Object.fromEntries(
+        Object.entries(message.params).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      );
+      const secret =
+        message.secret_ciphertext === null
+          ? undefined
+          : dependencies.keyring.decrypt(
+              message.secret_ciphertext,
+              secretPurpose,
+            );
+      const rendered = renderEmail(
+        message.template as EmailTemplate,
+        params,
+        secret,
+        {
+          productName: documentBrand.productName,
+          webOrigin: dependencies.environment.WEB_ORIGIN,
+        },
+      );
+      await dependencies.sender.send({ to: message.to_address, ...rendered });
+      sent += 1;
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      errorCode =
+        typeof code === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(code)
+          ? code
+          : 'send_failed';
+      failed += 1;
+    }
+    await dependencies.database.withSystemTransaction((transaction) =>
+      transaction.query('SELECT app.complete_email($1, $2, $3, $4)', [
+        message.id,
+        errorCode === null,
+        errorCode,
+        randomUUID(),
+      ]),
+    );
+  }
+  return { sent, failed };
+}
+
+/** Polls the outbox from the API process and stops when the app closes. */
+export function startEmailOutbox(
+  app: FastifyInstance,
+  dependencies: OutboxDependencies,
+): void {
+  let running = false;
+  const tick = () => {
+    if (running) return;
+    running = true;
+    void processEmailOutbox(dependencies)
+      .then(({ failed }) => {
+        if (failed > 0)
+          app.log.warn({ failed }, 'Some emails could not be sent yet');
+      })
+      .catch(() => app.log.error('Email outbox run failed'))
+      .finally(() => {
+        running = false;
+      });
+  };
+  const timer = setInterval(
+    tick,
+    dependencies.environment.EMAIL_OUTBOX_POLL_MS,
+  );
+  timer.unref();
+  app.addHook('onClose', async () => clearInterval(timer));
+}

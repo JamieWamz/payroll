@@ -91,6 +91,10 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-false}
       TZ: UTC
       WEB_ORIGIN: ${COMPOSE_WEB_ORIGIN:-http://127.0.0.1:8080}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-ZamPayroll <no-reply@zampayroll.invalid>}
+      MAIL_OUTBOX_DIR: ${MAIL_OUTBOX_DIR:-/tmp/mail-outbox}
     depends_on:
       migrate:
         condition: service_completed_successfully
