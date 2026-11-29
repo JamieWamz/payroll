@@ -151,18 +151,39 @@ export async function payrollPdf(
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
   });
+  // The employer's name leads; the ZamPayroll logo sits top right when
+  // brand.config.json enables document branding. PDFKit can't draw SVG, so
+  // the PNG export is used; it is embedded once however many pages there are.
+  const logo = documentBrand.documentAttribution
+    ? fileURLToPath(
+        new URL(
+          '../../../../assets/brand/zampayroll-logo.png',
+          import.meta.url,
+        ),
+      )
+    : undefined;
+  const logoHeight = 20;
+  const logoWidth = (logoHeight * 2000) / 420;
   for (const { input: i, outcome: o } of entries) {
     doc.addPage();
+    const textWidth = doc.page.width - 96 - (logo ? logoWidth + 16 : 0);
+    if (logo) {
+      const top = doc.y;
+      doc.image(logo, doc.page.width - 48 - logoWidth, top, {
+        height: logoHeight,
+      });
+      doc.y = top;
+    }
     doc
       .fillColor('#193b34')
       .font('Payroll-Bold')
       .fontSize(19)
-      .text(i.identity.companyName);
+      .text(i.identity.companyName, { width: textWidth });
     doc
       .fillColor('#53615c')
       .font('Payroll')
       .fontSize(10)
-      .text(i.identity.employerDetails.address ?? '');
+      .text(i.identity.employerDetails.address ?? '', { width: textWidth });
     doc
       .moveDown()
       .fontSize(10)
@@ -238,9 +259,8 @@ export async function payrollPdf(
       .text(
         `Finalized payroll record · Rules ${o.statutoryConfigurationVersion} · ${o.calculationVersion}. This document records payroll calculations; it is not proof of payment or statutory submission.`,
       );
-    // Employer documents stay unbranded unless brand.config.json enables it.
     if (documentBrand.documentAttribution)
-      doc.moveDown(0.3).text(`Prepared with ${documentBrand.attribution}`);
+      doc.moveDown(0.3).text(documentBrand.documentFooter);
   }
   doc.end();
   return result;

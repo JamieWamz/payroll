@@ -35,7 +35,7 @@ describe('account access', () => {
     ).toBeInTheDocument();
     // Maker attribution comes from brand.config.json and is shown discreetly.
     expect(
-      screen.getByText('ZamPayroll, by Telos Technologies'),
+      screen.getByText('ZamPayroll is a product of Telos Technologies'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Wamz/)).not.toBeInTheDocument();
   });

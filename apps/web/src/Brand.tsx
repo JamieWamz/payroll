@@ -45,7 +45,34 @@ export function Brand() {
   );
 }
 
-/** Discreet maker attribution: sign-in, footer and About only. */
+/**
+ * Discreet maker attribution (sign-in, footer and About): the short Telos
+ * logo, light or reversed, then the sentence. The logo is decorative because
+ * the sentence already names Telos Technologies.
+ */
 export function Attribution() {
-  return <p className="attribution">{brand.attribution}</p>;
+  const logo = brand.makerLogo;
+  return (
+    <p className="attribution">
+      {logo && (
+        <>
+          <img
+            className="attribution-logo brand-logo--light"
+            src={logo.src}
+            alt=""
+            width="70"
+            height="20"
+          />
+          <img
+            className="attribution-logo brand-logo--dark"
+            src={logo.srcReversed ?? logo.src}
+            alt=""
+            width="70"
+            height="20"
+          />
+        </>
+      )}
+      <span>{brand.attribution}</span>
+    </p>
+  );
 }
