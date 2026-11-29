@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg';
+import { setTrustedTenant } from './helpers/tenant-context.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -405,10 +406,7 @@ async function setLocalCompany(
   client: PoolClient,
   companyId: string,
 ): Promise<void> {
-  await client.query(
-    `SELECT pg_catalog.set_config('app.current_company_id', $1, true)`,
-    [companyId],
-  );
+  await setTrustedTenant(client, companyId);
 }
 
 function createPool(connectionString: string, applicationName: string): Pool {

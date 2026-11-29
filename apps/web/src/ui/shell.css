@@ -471,3 +471,11 @@
 .schedule-custom[open] > summary {
   margin-bottom: var(--space-3);
 }
+
+/* Self-service invitation on an employee profile */
+.self-service-invite {
+  margin: var(--space-3) 0;
+}
+.self-service-invite button {
+  min-height: var(--target);
+}

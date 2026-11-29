@@ -130,17 +130,31 @@ The policies read them through `app.has_permission(key)` and
 
 **RLS policies,** layered on top of `company_id = app.current_company_id()`:
 
+The policies are `RESTRICTIVE`, so they add to the tenant policies rather
+than replace them. Reading company-wide data needs `company.view`, which every
+company role holds and Employee and Manager don't. Fine-grained read rules
+(for example, Accountants not reading employee records) stay in the routes;
+RLS draws the line between company-wide and self-only access.
+
 - **Employee-owned rows** (employee, employments, salaries, components, payroll
   details):
-  - Read with the company permission (`employee.view` or `compensation.view`),
-    or when the row belongs to `app.current_employee_id()`.
-  - Write only with the edit permission.
-- **Payroll results:**
-  - Read with `payroll.view`, or for the employee's own lines on **finalized**
-    runs only.
+  - Read with `company.view`, or when the row belongs to
+    `app.current_employee_id()`.
+  - Write only with the matching edit permission (`employee.edit` or
+    `compensation.edit`).
+- **Payroll results** (runs, result lines, components, periods):
+  - Read with `company.view`, or for the employee's own lines on
+    **finalized** runs only. Small security-definer helpers check run status
+    and ownership, so the policies don't recurse.
   - Draft, calculated and approved results are never visible to the employee.
-- **Company-wide tables** (rules, settings, imports, invitations, filing
-  register, periods): require the matching company permission.
+  - Write only with `payroll.create`, `payroll.approve` or `payroll.finalize`
+    (periods: `payroll.create`).
+- **Company-wide tables** (rules, settings, gratuity, imports, invitations,
+  filing register): read with `company.view`; write with the matching edit
+  permission.
+- **Membership links:** a trigger stops the runtime role from setting or
+  changing `company_memberships.employee_id`; only invitation acceptance
+  (a security-definer function) links a login to an employee.
 - **Notifications:** visible only to the recipient.
 
 The route layer checks the same permissions first, and returns 403 instead of
