@@ -200,6 +200,8 @@
   padding-top: 0 !important;
 }
 .run-total-net dd {
+  font-family: var(--font-display);
+  color: var(--success-text);
   font-size: 2rem;
   letter-spacing: -0.02em;
 }

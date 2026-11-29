@@ -222,7 +222,7 @@
 }
 .app-nav button[aria-current='page'] {
   color: var(--accent);
-  box-shadow: inset 0 3px 0 var(--accent);
+  box-shadow: inset 0 3px 0 var(--indicator);
 }
 
 /* Main content */
@@ -278,7 +278,7 @@
 }
 .section-tabs button[aria-current='page'] {
   color: var(--accent);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--indicator);
 }
 .app-footer {
   display: flex;
@@ -372,7 +372,7 @@
   }
   .app-nav button[aria-current='page'] {
     background: var(--accent-subtle);
-    box-shadow: none;
+    box-shadow: inset 3px 0 0 var(--indicator);
   }
   .account-panel {
     grid-area: account;

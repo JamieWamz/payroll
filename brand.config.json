@@ -5,7 +5,7 @@
   "attribution": "ZamPayroll, by Telos Technologies",
   "tagline": "Payroll for Zambian employers",
   "logo": { "src": null, "alt": "ZamPayroll" },
-  "accent": { "light": "#1d4e89", "dark": "#7fb0e8" },
+  "accent": { "light": "#0E2B25", "dark": "#6FD3A3" },
   "documentAttribution": false,
   "imagery": {
     "enabled": true,

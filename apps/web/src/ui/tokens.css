@@ -1,29 +1,37 @@
 /*
- * ZamPayroll design tokens (docs/ui-redesign.md §3).
- * Neutral palette + one accent. The accent comes from brand.config.json via
- * --brand-accent-light / --brand-accent-dark (set in brand.ts).
+ * ZamPayroll design tokens (docs/ui-redesign.md §3), on the Telos /
+ * ZamPayroll brand palette (brand/tokens/brand.css, brand/BRAND.md).
+ * The accent comes from brand.config.json via --brand-accent-light /
+ * --brand-accent-dark (set in brand.ts): Forest Ink, and Mint on dark.
+ * Copper is a non-text accent only (indicators, never body text).
  */
 :root {
   color-scheme: light;
-  --brand-accent-light: #1d4e89;
-  --brand-accent-dark: #7fb0e8;
+  --brand-accent-light: #0e2b25;
+  --brand-accent-dark: #6fd3a3;
+  --brand-ink: #0e2b25;
+  --brand-copper: #c8692f;
+  --brand-malachite: #1e7b55;
+  --brand-mint: #6fd3a3;
+  --brand-paper: #f6f3ee;
+  --indicator: var(--brand-copper);
 
   /* Colour */
-  --bg: #f6f7f9;
+  --bg: var(--brand-paper);
   --surface: #ffffff;
-  --surface-sunken: #eef1f5;
-  --border: #d6dbe3;
-  --border-strong: #8a93a3;
-  --text: #161b24;
-  --text-muted: #4f5868;
+  --surface-sunken: #efeae2;
+  --border: #ddd6cb;
+  --border-strong: #7a8c85;
+  --text: var(--brand-ink);
+  --text-muted: #3d5a52;
   --accent: var(--brand-accent-light);
   --accent-contrast: #ffffff;
   --accent-subtle: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --accent-hover: color-mix(in srgb, var(--accent) 85%, #000);
 
   /* Status: always paired with an icon and words */
-  --success-text: #1b6e45;
-  --success-bg: #e7f4ec;
+  --success-text: var(--brand-malachite);
+  --success-bg: #edf5f1;
   --warning-text: #7a4f00;
   --warning-bg: #fff3d6;
   --danger-text: #b42318;
@@ -32,8 +40,11 @@
   --info-bg: #e8f0fa;
 
   /* Type */
+  /* Self-hosted (CSP font-src 'self'); system fonts while they load */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+    'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display:
+    'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
   --text-caption: 0.8125rem;
   --text-small: 0.875rem;
   --text-body: 1rem;
@@ -55,9 +66,9 @@
   --radius-control: 6px;
   --radius-card: 10px;
   --radius-pill: 999px;
-  --elevation-1: 0 1px 2px rgb(16 24 40 / 0.06);
-  --elevation-2: 0 8px 24px rgb(16 24 40 / 0.12);
-  --elevation-3: 0 16px 48px rgb(16 24 40 / 0.18);
+  --elevation-1: 0 1px 2px rgb(14 43 37 / 0.06);
+  --elevation-2: 0 8px 24px rgb(14 43 37 / 0.12);
+  --elevation-3: 0 16px 48px rgb(14 43 37 / 0.18);
 
   /* Motion */
   --motion-fast: 120ms;
@@ -88,18 +99,19 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f1520;
-  --surface: #161f2d;
-  --surface-sunken: #1c2737;
-  --border: #2c3a4f;
-  --border-strong: #6b7a90;
-  --text: #e8eef6;
-  --text-muted: #b4c0cf;
+  /* Forest Ink surfaces, Paper text, Mint in place of Malachite */
+  --bg: #081c18;
+  --surface: var(--brand-ink);
+  --surface-sunken: #143a32;
+  --border: #2a4d45;
+  --border-strong: #6f938a;
+  --text: var(--brand-paper);
+  --text-muted: #b9c8c2;
   --accent: var(--brand-accent-dark);
-  --accent-contrast: #0f1520;
+  --accent-contrast: var(--brand-ink);
   --accent-hover: color-mix(in srgb, var(--accent) 85%, #fff);
-  --success-text: #8fd9b0;
-  --success-bg: #14301f;
+  --success-text: var(--brand-mint);
+  --success-bg: #1c4337;
   --warning-text: #f2cc7a;
   --warning-bg: #332508;
   --danger-text: #f4a29a;
