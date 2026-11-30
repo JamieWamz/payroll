@@ -36,7 +36,11 @@ in under 30 minutes, on a phone if necessary.
 - Legacy `.xls` (BIFF) is not supported. Users are told to save as `.xlsx`.
 - CSV uploads use the existing `parseCsv` and become a single text-only sheet.
 - Every limit is a constant in `modules/workforce/import/limits.ts`, with
-  boundary tests.
+  boundary tests. One import holds at most 300 employees (350 stored sheet
+  rows). This was raised from 250 on 30 November 2026 after measuring a
+  300-employee file end to end (upload, review, commit and undo each took at
+  most about 1.4 s); 2,000 rows stay refused because every review edit would
+  return about 1.5 MB of preview. See `docs/workstreams/a.md`.
 
 ### Reviewing a draft
 
