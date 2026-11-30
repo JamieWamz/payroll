@@ -55,6 +55,8 @@ describe('money cleaning', () => {
     ['12500.5', '12500.50'],
     ['k 1,234,567.89', '1234567.89'],
     ['007500', '7500.00'],
+    ['12,500/-', '12500.00'],
+    ['K 12 500.00 /-', '12500.00'],
   ])('reads %s as %s', (input, value) => {
     const result = cleanMoney(text(input), { allowZero: false });
     expect(result.value).toBe(value);
@@ -78,6 +80,7 @@ describe('money cleaning', () => {
 
   it.each([
     ['-500', "can't be negative"],
+    ['-500/-', "can't be negative"],
     ['(1,200.00)', "can't be negative"],
     ['12.500,00', 'dot for thousands'],
     ['12,50', 'commas'],
@@ -231,6 +234,27 @@ describe('identifier cleaning', () => {
     });
     expect(cleanIdentifier(text('ABC'), 'nrc').issues[0]).toMatchObject({
       severity: 'warning',
+    });
+  });
+
+  it.each([
+    [text('123456781'), '123456781'],
+    [number('123456781'), '123456781'],
+    [text('123456-78-1'), '123456-78-1'],
+    [text('123456 78 1'), '123456 78 1'],
+  ])('restores the slashes in an NRC written as %j', (cell, from) => {
+    expect(cleanIdentifier(cell, 'nrc')).toMatchObject({
+      value: '123456/78/1',
+      changes: [{ from, to: '123456/78/1', rule: 'identifier-separators' }],
+      issues: [],
+    });
+  });
+
+  it('does not reshape NRCs with the wrong number of digits', () => {
+    // Eight digits may mean Excel dropped a leading zero: never guess.
+    expect(cleanIdentifier(number('12345678'), 'nrc')).toMatchObject({
+      value: '12345678',
+      issues: [{ severity: 'warning' }],
     });
   });
 

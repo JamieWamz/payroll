@@ -93,7 +93,7 @@ export function readCsvWorkbook(bytes: Uint8Array): ParsedWorkbook {
     table = parseCsv(
       decodeCsvBytes(bytes),
       importLimits.storedRowsPerSheet,
-      `This file has more than ${importLimits.employeesPerImport} employees. Split it into smaller files.`,
+      `This file has more than ${importLimits.storedRowsPerSheet} rows. One import can hold at most ${importLimits.employeesPerImport} employees: split it into smaller files.`,
     );
   } catch (error) {
     if (error instanceof ApiError && error.message.includes('more than'))

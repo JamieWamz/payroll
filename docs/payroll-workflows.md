@@ -144,7 +144,10 @@ statutory identifiers and cumulative balances.
 
 **People → Import employees** opens the Excel import wizard
 ([ADR 0015](decisions/0015-employee-import-wizard.md)). It accepts an `.xlsx`
-workbook or a CSV file of up to 5 MB and 250 employees. Legacy `.xls` files,
+workbook or a CSV file of up to 5 MB and 300 employees (350 sheet rows,
+leaving room for title, heading and totals rows). A larger sheet is blocked
+with a message to split it into files of up to 300 employees and import them
+one after another. Legacy `.xls` files,
 `.xlsm` files and password-protected workbooks are refused, with instructions
 to save as `.xlsx`.
 
@@ -168,15 +171,21 @@ The wizard has six steps:
    user explicitly chooses to treat blanks as K 0.00.
 5. **Review.** Rows can be fixed or skipped. The review shows every automatic
    change, for example:
-   - `K 12,500` read as K 12,500.00
+   - `K 12,500`, `ZMW 12,500`, `12 500` and `12,500/-` read as K 12,500.00
    - dd/mm/yyyy, `1 Mar 2024` and Excel date numbers converted to dates
+   - NRCs written without slashes (`123456781`, `123456-78-1`) restored to
+     `123456/78/1`; other shapes only warn
    - zero-padded account numbers restored
    - full names split into first name and surname
    - extra spaces removed
    - totals rows skipped
 
-   Amounts that are negative, ambiguous or have more than two decimals are
-   flagged, never rounded. Rows matching existing employees by employee number,
+   Amounts that are negative, zero (for salary), ambiguous or have more than
+   two decimals are flagged, never rounded. A blank TPIN in a mapped TPIN
+   column is a warning, because the PAYE operator template needs one.
+   Duplicate employee numbers (ignoring case), NRCs or TPINs within the file
+   are row errors. A start date inside the first payroll month is kept
+   exactly (employment and salary both start that day) with a warning. Rows matching existing employees by employee number,
    NRC or TPIN default to Skip. "Update only the fields I tick" shows current
    and new values with nothing pre-ticked. Salary and opening-balance updates
    are refused where finalized payroll would be contradicted.

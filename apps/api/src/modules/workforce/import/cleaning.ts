@@ -110,6 +110,8 @@ export function cleanMoney(
     .trim();
   if (!text) return ok(undefined);
   if (cell.k === 'd') return error('This looks like a date, not an amount.');
+  // "12,500/-" is a common way of writing a whole amount, not a negative one.
+  text = text.replace(/(\d)\s*\/-$/, '$1');
   if (/^\(.*\)$/.test(text) || /^-|-$/.test(text.replace(/\s/g, '')))
     return error("Amounts can't be negative here.");
   text = text
@@ -390,7 +392,10 @@ export function cleanIdentifier(
         changes,
       );
   } else if (field === 'nrc') {
-    const compact = value.replace(/\s*\/\s*/g, '/');
+    let compact = value.replace(/\s*\/\s*/g, '/');
+    // NRCs are always 6/2/1 digits, so the slashes can be restored exactly.
+    const parts = /^(\d{6})[\s.-]?(\d{2})[\s.-]?(\d)$/.exec(compact);
+    if (parts) compact = `${parts[1]}/${parts[2]}/${parts[3]}`;
     if (compact !== value) {
       changes.push({ from: value, to: compact, rule: 'identifier-separators' });
       value = compact;

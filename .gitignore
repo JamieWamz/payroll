@@ -41,3 +41,6 @@ docs/business-context.md
 
 # Local email outbox (development): may contain one-time links
 .mail-outbox/
+
+# Generated fictional import workbooks (scripts/fixtures/generate-workbooks.mts)
+/fixtures-output/
