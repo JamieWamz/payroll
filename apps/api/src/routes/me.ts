@@ -16,7 +16,9 @@ import {
   type PreparedInput,
 } from '../modules/payroll/application/preparation.js';
 import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
+import { payrollPdf } from '../modules/payroll/application/documents.js';
 import { ApiError } from './api-error.js';
+import { appendSuccessfulAuditEvent } from './audit.js';
 import { parse } from './payroll-runs.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 
@@ -35,16 +37,24 @@ export const payslipNotFound = 'Payslip not found.';
  * read every line through company.view. Without a linked employee,
  * current_employee_id() is NULL and nothing matches.
  */
-export async function loadOwnPayslips(
+export async function loadOwnPayslipEntries(
   tx: TenantTransaction,
   payslipId?: string,
-): Promise<EmployeePayslip[]> {
+): Promise<
+  {
+    id: string;
+    code: string;
+    input: PreparedInput;
+    outcome: PayrollCalculationOutcome;
+  }[]
+> {
   const rows = await tx.query<{
     id: string;
+    code: string;
     input: unknown;
     outcome: unknown;
   }>(
-    `SELECT line.id, line.input_snapshot AS input, line.result_snapshot AS outcome
+    `SELECT line.id, period.code, line.input_snapshot AS input, line.result_snapshot AS outcome
      FROM app.payroll_run_employees AS line
      JOIN app.payroll_runs AS run
        ON run.company_id = line.company_id AND run.id = line.payroll_run_id
@@ -57,12 +67,20 @@ export async function loadOwnPayslips(
      ORDER BY period.payment_date DESC, line.id`,
     [payslipId ?? null],
   );
-  return rows.rows.map((row) =>
-    toEmployeePayslip(
-      row.id,
-      decode<PreparedInput>(row.input),
-      decode<PayrollCalculationOutcome>(row.outcome),
-    ),
+  return rows.rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    input: decode<PreparedInput>(row.input),
+    outcome: decode<PayrollCalculationOutcome>(row.outcome),
+  }));
+}
+
+export async function loadOwnPayslips(
+  tx: TenantTransaction,
+  payslipId?: string,
+): Promise<EmployeePayslip[]> {
+  return (await loadOwnPayslipEntries(tx, payslipId)).map((entry) =>
+    toEmployeePayslip(entry.id, entry.input, entry.outcome),
   );
 }
 
@@ -168,6 +186,50 @@ export const meRoutes: FastifyPluginAsync<{
       );
       if (!payslip) throw new ApiError(404, payslipNotFound);
       return reply.header('cache-control', 'no-store').send(payslip);
+    },
+  );
+
+  app.get(
+    '/companies/:companyId/me/payslips/:payslipId/pdf',
+    { config: { permission: 'self.payslips.view' } },
+    async (request, reply) => {
+      const { companyId, payslipId } = parse(payslipParams, request.params);
+      parse(noQuery, request.query);
+      const entry = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'self.payslips.view',
+        },
+        async (tx, principal) => {
+          const found = (await loadOwnPayslipEntries(tx, payslipId))[0];
+          if (!found) throw new ApiError(404, payslipNotFound);
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payslip',
+            targetId: found.id,
+            metadata: { kind: 'own-payslip', format: 'pdf', employees: 1 },
+          });
+          return found;
+        },
+      );
+      const file = await payrollPdf(
+        'payslips',
+        [{ input: entry.input, outcome: entry.outcome }],
+        entry.code,
+        { audience: 'employee' },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .header('x-content-type-options', 'nosniff')
+        .header(
+          'content-disposition',
+          `attachment; filename="payslip-${entry.input.period.startsOn.slice(0, 7)}.pdf"`,
+        )
+        .type('application/pdf')
+        .send(file);
     },
   );
 };

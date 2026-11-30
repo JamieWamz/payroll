@@ -316,4 +316,60 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     );
     expect(detail.statusCode).toBe(404);
   });
+
+  it('downloads the employee’s own payslip as a PDF, recorded in the audit log', async () => {
+    const own = lines[`${a1}:JAN-2026`]!;
+    const pdf = await read(companyA, `/me/payslips/${own}/pdf`, employeeA1);
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['cache-control']).toBe('no-store');
+    expect(pdf.headers['x-content-type-options']).toBe('nosniff');
+    expect(pdf.headers['content-disposition']).toBe(
+      'attachment; filename="payslip-2026-01.pdf"',
+    );
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const audit = await migrator.query<{ metadata: unknown }>(
+      `SELECT metadata FROM app.audit_events
+       WHERE company_id = $1 AND event_type = 'payroll.document-downloaded' AND target_id = $2`,
+      [companyA, own],
+    );
+    expect(audit.rows).toEqual([
+      { metadata: { kind: 'own-payslip', format: 'pdf', employees: 1 } },
+    ]);
+  });
+
+  it('refuses every PDF that isn’t the employee’s own finalized payslip', async () => {
+    const notFound = await read(
+      companyA,
+      `/me/payslips/${randomUUID()}/pdf`,
+      employeeA1,
+    );
+    expect(notFound.statusCode).toBe(404);
+    for (const id of [
+      lines[`${a2}:JAN-2026`]!,
+      lines[`${a1}:FEB-2026`]!,
+      lines['b1']!,
+    ]) {
+      const response = await read(
+        companyA,
+        `/me/payslips/${id}/pdf`,
+        employeeA1,
+      );
+      expect(response.statusCode, id).toBe(404);
+      expect(response.body).toBe(notFound.body);
+    }
+    expect(
+      (await read(companyB, `/me/payslips/${lines['b1']}/pdf`, employeeA1))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await read(
+          companyA,
+          `/me/payslips/${lines[`${a1}:JAN-2026`]}/pdf`,
+          ownerA,
+        )
+      ).statusCode,
+    ).toBe(404);
+  });
 });
