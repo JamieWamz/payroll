@@ -9,6 +9,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
     },
+    // ui/tokens.test.ts reads the token file as text to check contrast.
+    css: { include: [/ui\/tokens\.css/] },
     environment: 'jsdom',
     restoreMocks: true,
     setupFiles: ['./src/test/setup.ts'],

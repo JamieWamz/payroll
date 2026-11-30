@@ -1,7 +1,10 @@
-import { Brand } from './Brand';
 import { useEffect, useState } from 'react';
 import { message, request, type Session } from './api';
-import { EntryForm, Loading } from './components';
+import { brand } from './brand';
+import { AuthLayout } from './ui/AuthLayout';
+import { ErrorState, LoadingState } from './ui/Feedback';
+import { PasswordField, TextField } from './ui/Field';
+import { Form } from './ui/Form';
 
 interface WorkspaceInvitation {
   email: string;
@@ -35,50 +38,69 @@ export function ActivateWorkspace({
     return () => controller.abort();
   }, [token]);
   return (
-    <main className="join-shell">
-      <Brand />
-      <section className="join-panel">
-        <p className="eyebrow">YOUR WORKSPACE INVITATION</p>
-        <h1>Welcome to your workspace.</h1>
-        {invitation ? (
-          <>
-            <p>
-              Activate <strong>{invitation.companyName}</strong> (
-              {invitation.companyCode}) and set up your payroll.
-            </p>
-            <p className="notice">
-              This invitation is for {invitation.email}. If you already use
-              ZamPayroll, enter your existing password. Otherwise choose a
-              passphrase of at least 15 characters.
-            </p>
-            <EntryForm
-              title="Your account"
-              submit="Accept invitation & set up payroll"
-              fields={[
-                { name: 'displayName', label: 'Your name', maxLength: 120 },
-                {
-                  name: 'password',
-                  label: 'Password',
-                  type: 'password',
-                  maxLength: 256,
-                },
-              ]}
-              action={async (values) => {
-                const session = await request<Session>('/auth/register', {
-                  body: { ...values, ...invitation, inviteToken: token },
-                });
-                done(session);
-                return '';
-              }}
+    <AuthLayout
+      title="Welcome to your workspace."
+      lead={
+        invitation && (
+          <p>
+            Activate <strong>{invitation.companyName}</strong> and set up your
+            payroll. This invitation is for {invitation.email}.
+          </p>
+        )
+      }
+    >
+      {invitation ? (
+        <>
+          <dl className="auth-facts">
+            <div>
+              <dt>Company</dt>
+              <dd>{invitation.companyName}</dd>
+            </div>
+            <div>
+              <dt>Company code</dt>
+              <dd>{invitation.companyCode}</dd>
+            </div>
+            <div>
+              <dt>Your email</dt>
+              <dd>{invitation.email}</dd>
+            </div>
+          </dl>
+          <Form
+            block
+            submitLabel="Accept invitation & set up payroll"
+            action={async (values) => {
+              const session = await request<Session>('/auth/register', {
+                body: { ...values, ...invitation, inviteToken: token },
+              });
+              done(session);
+            }}
+          >
+            <TextField
+              label="Your name"
+              name="displayName"
+              autoComplete="name"
+              required
+              maxLength={120}
             />
-          </>
-        ) : (
-          <Loading error={error} />
-        )}
-        <button className="text-button" onClick={cancel}>
+            <PasswordField
+              label="Password"
+              name="password"
+              hint={`Already use ${brand.productName}? Enter your existing password. Otherwise choose a passphrase of at least 15 characters.`}
+              required
+              maxLength={256}
+            />
+          </Form>
+        </>
+      ) : error ? (
+        <ErrorState message={error} />
+      ) : (
+        <LoadingState label="Checking your invitation…" />
+      )}
+      <p className="auth-switch">
+        <button className="text-button" type="button" onClick={cancel}>
           Back to sign in
         </button>
-      </section>
-    </main>
+      </p>
+    </AuthLayout>
   );
 }

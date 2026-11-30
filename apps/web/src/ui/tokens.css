@@ -1,60 +1,71 @@
 /*
- * ZamPayroll design tokens (docs/ui-redesign.md §3), on the Telos /
- * ZamPayroll brand palette (brand/tokens/brand.css, brand/BRAND.md).
+ * ZamPayroll design tokens. Owner's direction (30 November 2026): Fraunces
+ * headings over Inter body, deep green #0F5C46 as the one accent, ink
+ * #14201B text on paper #F6F4EF, and the dark green #0F2A22 for brand
+ * surfaces such as the sign-in panel. No gradients.
+ *
  * The accent comes from brand.config.json via --brand-accent-light /
- * --brand-accent-dark (set in brand.ts): Forest Ink, and Mint on dark.
- * Copper is a non-text accent only (indicators, never body text).
+ * --brand-accent-dark (set in brand.ts). Semantic names are stable: screens
+ * use --bg, --surface, --text, --accent and friends, never raw colours.
+ * Every text/background pair below is checked by ui/tokens.test.ts.
  */
 :root {
   color-scheme: light;
-  --brand-accent-light: #0e2b25;
-  --brand-accent-dark: #6fd3a3;
-  --brand-ink: #0e2b25;
+  --brand-accent-light: #0f5c46;
+  --brand-accent-dark: #7fd1ae;
+  --brand-ink: #14201b;
+  --brand-green: #0f5c46;
+  --brand-panel: #0f2a22;
+  --brand-paper: #f6f4ef;
   --brand-copper: #c8692f;
-  --brand-malachite: #1e7b55;
-  --brand-mint: #6fd3a3;
-  --brand-paper: #f6f3ee;
-  --indicator: var(--brand-copper);
+  /* Text on the brand panel (checked against --brand-panel) */
+  --on-panel: #f6f4ef;
+  --on-panel-muted: #b8cbc2;
+  --on-panel-accent: #9fdcc0;
 
   /* Colour */
   --bg: var(--brand-paper);
   --surface: #ffffff;
-  --surface-sunken: #efeae2;
-  --border: #ddd6cb;
-  --border-strong: #7a8c85;
+  --surface-sunken: #efece5;
+  --border: #e0dbd1;
+  --border-strong: #7d8a84;
   --text: var(--brand-ink);
-  --text-muted: #3d5a52;
+  --text-muted: #4d5a54;
   --accent: var(--brand-accent-light);
   --accent-contrast: #ffffff;
-  --accent-subtle: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  --accent-hover: color-mix(in srgb, var(--accent) 85%, #000);
+  --accent-subtle: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, #000);
+  --indicator: var(--accent);
 
   /* Status: always paired with an icon and words */
-  --success-text: var(--brand-malachite);
-  --success-bg: #edf5f1;
-  --warning-text: #7a4f00;
-  --warning-bg: #fff3d6;
-  --danger-text: #b42318;
-  --danger-bg: #fdecea;
-  --info-text: #1f4f86;
-  --info-bg: #e8f0fa;
+  --success-text: #17603f;
+  --success-bg: #e6f2eb;
+  --warning-text: #7a4a00;
+  --warning-bg: #fbf0d9;
+  --danger-text: #a8261b;
+  --danger-bg: #fbeae7;
+  --info-text: #24495e;
+  --info-bg: #e8eff2;
 
   /* Type */
   /* Self-hosted (CSP font-src 'self'); system fonts while they load */
   --font-sans:
     'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display:
-    'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+    'Fraunces Variable', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
   --text-caption: 0.8125rem;
   --text-small: 0.875rem;
   --text-body: 1rem;
   --text-lead: 1.125rem;
+  --text-h3: 1.125rem;
   --text-h2: 1.375rem;
-  --text-h1: 1.5rem;
+  --text-h1: 1.75rem;
+  --text-display: 2.125rem;
   --weight-regular: 400;
+  --weight-medium: 500;
   --weight-strong: 600;
 
-  /* Space, radius, elevation */
+  /* Space (4px base), radius, elevation */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -62,13 +73,15 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --space-8: 64px;
   --gutter: var(--space-4);
   --radius-control: 6px;
   --radius-card: 10px;
+  --radius-panel: 16px;
   --radius-pill: 999px;
-  --elevation-1: 0 1px 2px rgb(14 43 37 / 0.06);
-  --elevation-2: 0 8px 24px rgb(14 43 37 / 0.12);
-  --elevation-3: 0 16px 48px rgb(14 43 37 / 0.18);
+  --elevation-1: 0 1px 2px rgb(20 32 27 / 0.06);
+  --elevation-2: 0 8px 24px rgb(20 32 27 / 0.12);
+  --elevation-3: 0 16px 48px rgb(20 32 27 / 0.18);
 
   /* Motion */
   --motion-fast: 120ms;
@@ -76,15 +89,17 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
   /* Strong ease-out for responses to a person's action (press, open) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --press-scale: 0.97;
+  --press-scale: 0.98;
 
   /* Drawn status icons for CSS masks (pseudo-elements) */
   --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16v-4 M12 8h.01 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z'/%3E%3C/svg%3E");
   --icon-success: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --icon-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v4 M12 16h.01 M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z'/%3E%3C/svg%3E");
+  --icon-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3C/svg%3E");
 
   /* Layout */
   --content-max: 1120px;
+  --reading-max: 40rem;
   --target: 44px;
   --bottom-nav-height: 64px;
   --top-bar-height: 56px;
@@ -99,31 +114,32 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  /* Forest Ink surfaces, Paper text, Mint in place of Malachite */
-  --bg: #081c18;
-  --surface: var(--brand-ink);
-  --surface-sunken: #143a32;
-  --border: #2a4d45;
-  --border-strong: #6f938a;
-  --text: var(--brand-paper);
-  --text-muted: #b9c8c2;
+  --bg: #0c1813;
+  --surface: #13231c;
+  --surface-sunken: #1a2f26;
+  --border: #2b4339;
+  --border-strong: #6f8a7f;
+  --text: #edf1ee;
+  --text-muted: #b2c1ba;
   --accent: var(--brand-accent-dark);
-  --accent-contrast: var(--brand-ink);
+  --accent-contrast: #0c1813;
   --accent-hover: color-mix(in srgb, var(--accent) 85%, #fff);
-  --success-text: var(--brand-mint);
-  --success-bg: #1c4337;
-  --warning-text: #f2cc7a;
-  --warning-bg: #332508;
-  --danger-text: #f4a29a;
-  --danger-bg: #3a1714;
-  --info-text: #a9c8f0;
-  --info-bg: #15263d;
+  --success-text: #8fd8b2;
+  --success-bg: #173528;
+  --warning-text: #f0c978;
+  --warning-bg: #33260b;
+  --danger-text: #f4a39a;
+  --danger-bg: #3a1815;
+  --info-text: #a9cbe0;
+  --info-bg: #152733;
+  --brand-panel: #0a1f18;
 }
 
 @media (min-width: 768px) {
   :root {
     --gutter: var(--space-5);
-    --text-h1: 1.75rem;
+    --text-h1: 2rem;
+    --text-display: 2.5rem;
   }
 }
 @media (min-width: 1280px) {
