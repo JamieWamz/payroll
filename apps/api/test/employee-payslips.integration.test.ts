@@ -315,6 +315,31 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
       ownerA,
     );
     expect(detail.statusCode).toBe(404);
+
+    // An Accountant reads payroll company-wide too, but has no payslips.
+    const invitation = await caller(
+      () => companyA,
+      () => ownerA,
+    )('POST', '/team/invitations', {
+      email: `${marker}-accountant@example.com`,
+      role: 'accountant',
+    });
+    expect(invitation.statusCode, invitation.body).toBe(201);
+    const join = await app.inject({
+      method: 'POST',
+      url: '/api/auth/join-company',
+      remoteAddress: nextAddress(),
+      payload: {
+        token: invitation.json<{ token: string }>().token,
+        displayName: 'Fixture Accountant',
+        password,
+      },
+    });
+    expect(join.statusCode, join.body).toBe(201);
+    const accountant = sessionOf(join);
+    const own = await read(companyA, '/me/payslips', accountant);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json()).toEqual({ items: [] });
   });
 
   it('downloads the employee’s own payslip as a PDF, recorded in the audit log', async () => {
