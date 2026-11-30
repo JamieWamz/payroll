@@ -14,6 +14,10 @@ export function Settings({ base, csrf }: CompanyProps) {
     details: Record<string, string>;
     version: number;
   }>(`${base}/payroll-settings`, revision);
+  const policy = useRemote<{
+    prorationMethod: 'calendar-days' | 'working-days';
+    version: number;
+  }>(`${base}/payroll-policy`, revision);
   return (
     <>
       <p className="page-description">
@@ -86,6 +90,50 @@ export function Settings({ base, csrf }: CompanyProps) {
         />
       ) : (
         <Loading error={settings.error} />
+      )}
+      {policy.data ? (
+        <EntryForm
+          key={`policy:${revision}`}
+          title="Partial-month pay"
+          submit="Save proration method"
+          fields={[
+            {
+              name: 'prorationMethod',
+              label: 'When someone starts, leaves or changes pay mid-month',
+              defaultValue: policy.data.prorationMethod,
+              options: [
+                {
+                  value: 'calendar-days',
+                  label: 'Pay by calendar days (for example 12 of 31 days)',
+                },
+                {
+                  value: 'working-days',
+                  label: 'Pay by working days, Monday to Friday',
+                },
+              ],
+            },
+          ]}
+          action={async (values) => {
+            await request(`${base}/payroll-policy`, {
+              csrf,
+              method: 'PUT',
+              body: {
+                prorationMethod: values.prorationMethod,
+                expectedVersion: policy.data!.version,
+              },
+            });
+            setRevision((v) => v + 1);
+            return 'Proration method saved. Recalculate any payroll under review.';
+          }}
+        >
+          <p className="muted">
+            Monthly amounts are multiplied by the days covered and divided by
+            the days in the month. Public holidays are not taken into account.
+            Payroll already calculated must be recalculated before approval.
+          </p>
+        </EntryForm>
+      ) : (
+        <Loading error={policy.error} />
       )}
     </>
   );

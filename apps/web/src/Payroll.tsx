@@ -827,6 +827,7 @@ function PayrollRun({
         name={explained?.identity?.name ?? 'Employee'}
         startsOn={data.startsOn}
         outcome={explained?.outcome ?? null}
+        proration={explained?.proration ?? null}
         rulesVersion={data.configurationVersion}
       />
     </section>

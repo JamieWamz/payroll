@@ -118,6 +118,26 @@ export function reportCsv(kind: DocumentKind, entries: DocumentEntry[]) {
   });
   return csv([headers, ...rows]);
 }
+/**
+ * "Prorated: 18 of 30 calendar days" for a line allocated to part of the
+ * month (ADR 0018); undefined for full-month lines and older snapshots.
+ */
+export function prorationNote(
+  input: PreparedInput,
+  code: string,
+  kind: string,
+): string | undefined {
+  const proration = input.proration;
+  if (!proration || (kind !== 'earning' && kind !== 'other_deduction'))
+    return undefined;
+  const allocated = proration.allocated.find(
+    (a) =>
+      a.code === code &&
+      a.kind === (kind === 'earning' ? 'earning' : 'deduction'),
+  );
+  if (!allocated?.prorated) return undefined;
+  return `Prorated: ${allocated.coveredDays} of ${proration.basisDays} ${proration.method === 'working-days' ? 'working' : 'calendar'} days`;
+}
 export interface PayrollPdfOptions {
   /**
    * 'employee' is the employee's own copy: it leaves out employer
@@ -246,11 +266,15 @@ export async function payrollPdf(
       for (const line of lines) {
         if (doc.y > 710) doc.addPage();
         const y = doc.y;
+        const note = prorationNote(i, line.code, line.kind);
         doc
           .font('Payroll')
-          .text(line.code.replaceAll('_', ' ').replaceAll('-', ' '), 48, y, {
-            width: 350,
-          });
+          .text(
+            `${line.code.replaceAll('_', ' ').replaceAll('-', ' ')}${note ? ` (${note})` : ''}`,
+            48,
+            y,
+            { width: 350 },
+          );
         doc.text(`ZMW ${formatMoney(line.amount)}`, 400, y, {
           width: 145,
           align: 'right',
