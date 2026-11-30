@@ -2,7 +2,7 @@
 
 Branch `feat/platform-hardening`, Agent D, 2026-11-30.
 
-## Status (paused by the lead, 2026-11-30)
+## Status (2026-11-30, after the independent review fixes)
 
 | #   | Deliverable                            | State                                        | Verification                                                                                                                                                                                                          |
 | --- | -------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,10 +15,23 @@ Branch `feat/platform-hardening`, Agent D, 2026-11-30.
 | 7   | Performance baseline                   | Done (`8aa566d` script, docs/performance.md) | Full run at 300 and 2,000 employees through heavy.sh; results, limits and recommendations in docs/performance.md                                                                                                      |
 | 8   | data-protection.md                     | Done (`cf266e6`)                             | Review only (docs)                                                                                                                                                                                                    |
 
+### Review fixes (all done)
+
+| Finding                                                        | Commit    | Verification                                                                                                                                                                                       |
+| -------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci-local.sh` could report PASS after a skipped or failed step | `58396ef` | With `CI_LOCAL_ENV_FILE=/dev/null` the api stage FAILs on the missing `TEST_DATABASE_URL`; with an unreachable migration URL it FAILs at `db:migrate`                                              |
+| Duplicate encryption key ids were silently ignored             | `3dfd51b` | `key-rotation.test.ts`: previous key repeating the current id, and two previous keys sharing an id, both refuse to start                                                                           |
+| Neon backup example put the password on the command line       | `6730d75` | Runbook now uses a service file and a mode-600 `.pgpass`                                                                                                                                           |
+| Backup check read only the TOC                                 | `13b07f7` | Full `pg_restore --file=/dev/null` read; a truncated copy fails with "end of file"                                                                                                                 |
+| Nginx-generated /api error pages had no security headers       | `62a1d73` | nginx:1.29.1-alpine with a stand-in upstream: proxied 200 and a 502 each carry CSP, `X-Frame-Options`, `nosniff` and `X-Request-Id` exactly once; a test keeps the Nginx values equal to the API's |
+| "A client can never choose the id" was too strong              | `5579414` | SECURITY.md and `request-id.ts` say it holds behind the bundled Nginx only                                                                                                                         |
+| `.env.example` lacked `DATA_ENCRYPTION_PREVIOUS_KEYS`          | `23a9f84` | Placeholder with a comment                                                                                                                                                                         |
+
 ### Remaining
 
-- Not yet run: full `scripts/ci-local.sh` end to end, and the e2e suites after
-  the key-rotation commit (that change touches only environment parsing).
+- Not yet run: full `scripts/ci-local.sh` end to end, and the e2e suites
+  through the dev servers after the key-rotation and header commits (the Nginx
+  change is not exercised by dev-server e2e; CI's Compose e2e covers it).
 
 ### Early performance findings (smoke runs; superseded by docs/performance.md)
 
@@ -72,7 +85,7 @@ Branch `feat/platform-hardening`, Agent D, 2026-11-30.
   the id is stored in `audit_events.request_id` and `password_reset`
   functions, where a counter that restarts at 1 is ambiguous. Behind
   `TRUST_PROXY=true` the API reuses Nginx's 32-hex `$request_id` (format
-  checked, so a client can't choose the id). This is a Fastify constructor
+  checked; a client behind the bundled Nginx can't choose the id). This is a Fastify constructor
   option in `app.ts`, slightly beyond "hooks only"; it is three lines.
 - **Logs keep the route pattern, not the raw URL.** Paths contain company,
   employee and run UUIDs; with the company UUID plus audit access, an id
@@ -166,4 +179,3 @@ Branch `feat/platform-hardening`, Agent D, 2026-11-30.
 - A re-encryption job for TOTP secrets after a key rotation (today they keep
   the old key id until the user re-enrols).
 - Digest-pinned base images and image scanning in the release job.
-- `.env.example` entry for `DATA_ENCRYPTION_PREVIOUS_KEYS`.
