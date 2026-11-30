@@ -65,8 +65,9 @@
 .auth-inline-link {
   align-self: flex-start;
   min-height: var(--target);
-  margin: calc(-1 * var(--space-3)) 0 0 calc(-1 * var(--space-2));
-  padding: 0 var(--space-2);
+  /* Text lines up with the fields; the hit area stays 44px tall. */
+  margin: calc(-1 * var(--space-3)) 0 0;
+  padding: 0 var(--space-3) 0 0;
   font-size: var(--text-small);
 }
 /* The way out or across, under a rule */
@@ -74,7 +75,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-1);
+  gap: 0 var(--space-2);
   margin-top: var(--space-6);
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
@@ -82,7 +83,7 @@
   font-size: var(--text-small);
 }
 .auth-switch .text-button {
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3) 0 0;
   font-size: var(--text-small);
 }
 /* Facts about an invitation: what, where and as whom */
@@ -163,7 +164,9 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    min-height: calc(100vh - 2 * var(--space-5));
+    /* As tall as its content, at the top: no empty block when there is
+       no photo. */
+    align-self: start;
     padding: var(--space-7) var(--space-7) var(--space-6);
     border-radius: var(--radius-panel);
     background: var(--brand-panel);
@@ -194,9 +197,7 @@
   line-height: 1.55;
 }
 .auth-panel-photo {
-  flex: 1 1 auto;
-  min-height: 160px;
-  max-height: 300px;
+  aspect-ratio: 1.6;
   border-radius: var(--radius-card);
   background: transparent;
 }
@@ -204,7 +205,6 @@
   display: none;
 }
 .auth-path {
-  margin-top: auto;
   padding: var(--space-5) var(--space-5) var(--space-2);
   border: 1px solid rgb(246 244 239 / 0.18);
   border-radius: var(--radius-card);
@@ -321,7 +321,7 @@
   gap: var(--space-3);
 }
 .auth-inline-link--after {
-  margin: var(--space-3) 0 0 calc(-1 * var(--space-2));
+  margin: var(--space-3) 0 0;
 }
 .code-field input {
   max-width: 12rem;

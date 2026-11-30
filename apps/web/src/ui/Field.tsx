@@ -104,15 +104,22 @@ export function TextField({
   );
 }
 
-/** A password field with a Show/Hide control; paste and autofill work. */
+/**
+ * A password field with a Show/Hide control; paste and autofill work. A
+ * confirmation field passes toggle={false} and follows the main field's
+ * shared `visible` state, so one control shows or hides both.
+ */
 export function PasswordField({
   visible: controlledVisible,
   onVisibleChange,
+  toggle: showToggle = true,
   ...props
 }: Omit<InputProps, 'type' | 'addon'> & {
   /** Share visibility between a password and its confirmation. */
   visible?: boolean;
   onVisibleChange?: (visible: boolean) => void;
+  /** Whether this field has its own Show/Hide control. */
+  toggle?: boolean;
 }) {
   const [ownVisible, setOwnVisible] = useState(false);
   const visible = controlledVisible ?? ownVisible;
@@ -123,20 +130,24 @@ export function PasswordField({
   return (
     <TextField
       {...props}
-      className={`field--password${props.className ? ` ${props.className}` : ''}`}
+      className={[showToggle ? 'field--password' : '', props.className ?? '']
+        .filter(Boolean)
+        .join(' ')}
       type={visible ? 'text' : 'password'}
       autoCapitalize="none"
       spellCheck={false}
       addon={
-        <button
-          type="button"
-          className="field-toggle"
-          aria-label={visible ? 'Hide password' : 'Show password'}
-          aria-pressed={visible}
-          onClick={toggle}
-        >
-          {visible ? 'Hide' : 'Show'}
-        </button>
+        showToggle && (
+          // The label says what a press will do, so no aria-pressed.
+          <button
+            type="button"
+            className="field-toggle"
+            aria-label={visible ? 'Hide password' : 'Show password'}
+            onClick={toggle}
+          >
+            {visible ? 'Hide' : 'Show'}
+          </button>
+        )
       }
     />
   );

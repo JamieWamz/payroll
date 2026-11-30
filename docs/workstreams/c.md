@@ -41,6 +41,14 @@ no API changes.
 - **Scope cut by the lead** (30 November): stop after the foundation and the
   signed-out account screens.
 
+- **Review fixes** (30 November): the confirmation password field has no
+  toggle of its own and follows the main field; the toggle uses a changing
+  Show/Hide label without aria-pressed. The brand panel is as tall as its
+  content (no empty block without a photo; the photo frame is a fixed
+  1.6 landscape crop). Inline links line up with the fields. The contrast
+  test now resolves `color-mix()` tokens and checks the hover, subtle and
+  sunken accent pairs in both themes.
+
 ## Open questions
 
 - P-new: the "Where you're signed in" list can only say "This device" /
@@ -59,8 +67,9 @@ Audited (see docs/ui-audit.md) but not redesigned, by the lead's scope cut:
   Notifications, My Work / payslips (MyWork.tsx, MyPayslips.tsx,
   PayslipView.tsx), People (Employees.tsx). They pick up the new palette and
   type but keep their old layout.
-- Legacy `access-*` / `join-*` rules in styles.css and product.css are now
-  unused and can be deleted (about 2 KB of CSS).
+- Follow-up (review item 7, deferred by the lead): the legacy `access-*` /
+  `join-*` rules in styles.css and product.css are no longer used by the
+  redesigned screens and can be deleted (about 2 KB of CSS).
 - The two-step "Turn on" and the employee join e2e paths were checked; no
   visual snapshot exists for join or two-step, because their pages carry
   per-run emails and tokens.

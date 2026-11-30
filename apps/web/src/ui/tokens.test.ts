@@ -14,15 +14,47 @@ function block(selector: string): Record<string, string> {
   return values;
 }
 
-function resolve(values: Record<string, string>, name: string): string {
-  let value = values[name];
-  for (let depth = 0; value?.startsWith('var('); depth++) {
-    if (depth > 5) throw new Error(`${name} does not resolve`);
-    value = values[/var\((--[\w-]+)\)/.exec(value)![1]!];
-  }
-  if (!value || !/^#[0-9a-f]{6}$/i.test(value))
-    throw new Error(`${name} is not a hex colour: ${String(value)}`);
-  return value;
+function hex(value: string): string {
+  // #abc is shorthand for #aabbcc.
+  const full = /^#[0-9a-f]{3}$/i.test(value)
+    ? `#${[...value.slice(1)].map((c) => c + c).join('')}`
+    : value;
+  if (!/^#[0-9a-f]{6}$/i.test(full))
+    throw new Error(`Not a hex colour: ${value}`);
+  return full;
+}
+
+/** `color-mix(in srgb, A p%, B)`: channel-wise mix of the sRGB values. */
+function mix(a: string, share: number, b: string): string {
+  const channel = (colour: string, i: number) =>
+    parseInt(colour.slice(i, i + 2), 16);
+  return `#${[1, 3, 5]
+    .map((i) =>
+      Math.round(channel(a, i) * share + channel(b, i) * (1 - share))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+function resolve(
+  values: Record<string, string>,
+  name: string,
+  depth = 0,
+): string {
+  if (depth > 6) throw new Error(`${name} does not resolve`);
+  const value = values[name];
+  if (!value) throw new Error(`${name} is not defined`);
+  const term = (text: string) => {
+    const reference = /^var\((--[\w-]+)\)$/.exec(text.trim());
+    return reference
+      ? resolve(values, reference[1]!, depth + 1)
+      : hex(text.trim());
+  };
+  const mixed = /^color-mix\(in srgb,\s*(.+?)\s+(\d+)%,\s*(.+)\)$/.exec(value);
+  if (mixed)
+    return mix(term(mixed[1]!), Number(mixed[2]) / 100, term(mixed[3]!));
+  return term(value);
 }
 
 function luminance(hex: string): number {
@@ -56,6 +88,9 @@ const textPairs: [string, string][] = [
   ['--accent', '--bg'],
   ['--accent', '--surface'],
   ['--accent-contrast', '--accent'],
+  ['--accent-contrast', '--accent-hover'],
+  ['--accent', '--accent-subtle'],
+  ['--accent', '--surface-sunken'],
   ['--success-text', '--success-bg'],
   ['--warning-text', '--warning-bg'],
   ['--danger-text', '--danger-bg'],

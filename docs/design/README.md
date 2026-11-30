@@ -70,7 +70,8 @@ must also be added to `img-src` in `apps/web/docker/default.conf`; a unit test
 fails if the two disagree.
 
 **Weak mobile data.** Each photo is cropped on the CDN to the frame it fills
-(a short band on phones, a tall panel on wide screens), with responsive widths
+(a short band on phones, a landscape frame in the brand panel on wide
+screens), with responsive widths
 and modern formats, so a phone downloads roughly 20 to 40 KB per photo. The
 first photo loads lazily at low priority, so it never delays the sign-in form;
 each further photo downloads only while the one before it is showing, so
