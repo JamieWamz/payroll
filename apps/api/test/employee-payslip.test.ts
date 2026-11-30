@@ -4,6 +4,10 @@ import {
   toEmployeePayslip,
   toEmployeePayslipSummary,
 } from '../src/modules/payroll/application/employee-payslip.js';
+import {
+  payrollPdf,
+  payslipSections,
+} from '../src/modules/payroll/application/documents.js';
 import type { PreparedInput } from '../src/modules/payroll/application/preparation.js';
 import type { PayrollCalculationOutcome } from '../src/modules/payroll/calculation/types.js';
 
@@ -131,5 +135,31 @@ describe('employee payslip view', () => {
       totalDeductions: '755.00',
       netPay: '10745.00',
     });
+  });
+});
+
+describe('employee payslip PDF', () => {
+  it('leaves employer contributions out of the employee’s copy', () => {
+    expect(payslipSections('employee')).not.toContain('employer_contribution');
+    expect(payslipSections('employer')).toContain('employer_contribution');
+  });
+
+  it('renders a PDF that is smaller than the employer’s copy of the same payslip', async () => {
+    const entry = {
+      input: {
+        ...input,
+        identity: {
+          ...input.identity,
+          employerDetails: { address: 'Plot 1, Fixture Road' },
+        },
+      } as unknown as PreparedInput,
+      outcome: outcome(250_000n),
+    };
+    const employee = await payrollPdf('payslips', [entry], 'OCT-2026', {
+      audience: 'employee',
+    });
+    const employer = await payrollPdf('payslips', [entry], 'OCT-2026');
+    expect(employee.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(employee.length).toBeLessThan(employer.length);
   });
 });

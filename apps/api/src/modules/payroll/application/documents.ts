@@ -118,12 +118,34 @@ export function reportCsv(kind: DocumentKind, entries: DocumentEntry[]) {
   });
   return csv([headers, ...rows]);
 }
+export interface PayrollPdfOptions {
+  /**
+   * 'employee' is the employee's own copy: it leaves out employer
+   * contributions, which are the employer's cost, not the employee's pay.
+   */
+  audience?: 'employer' | 'employee';
+}
+
+/** The breakdown sections a payslip shows, in order. */
+export function payslipSections(audience: 'employer' | 'employee') {
+  return audience === 'employee'
+    ? (['earning', 'statutory_deduction', 'other_deduction'] as const)
+    : ([
+        'earning',
+        'statutory_deduction',
+        'other_deduction',
+        'employer_contribution',
+      ] as const);
+}
+
 export async function payrollPdf(
   kind: 'payslips' | 'register',
   entries: DocumentEntry[],
   code: string,
+  options: PayrollPdfOptions = {},
 ): Promise<Buffer> {
   const { default: PDFDocument } = await import('pdfkit');
+  const groups = payslipSections(options.audience ?? 'employer');
   const doc = new PDFDocument({
     size: 'A4',
     margin: 48,
@@ -204,12 +226,7 @@ export async function payrollPdf(
         `TPIN: ${i.identity.details.tpin || 'Not recorded'}   NAPSA: ${i.identity.details.napsaNumber || 'Not recorded'}   NHIMA: ${i.identity.details.nhimaNumber || 'Not recorded'}`,
       );
     doc.moveDown();
-    for (const group of [
-      'earning',
-      'statutory_deduction',
-      'other_deduction',
-      'employer_contribution',
-    ] as const) {
+    for (const group of groups) {
       const lines = o.breakdown.filter((line) => line.kind === group);
       doc.x = 48;
       if (!lines.length) continue;
