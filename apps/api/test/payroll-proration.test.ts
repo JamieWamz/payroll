@@ -12,6 +12,7 @@ import {
   type ProrationInterval,
   type ProrationMethod,
 } from '../src/modules/payroll/domain/proration.js';
+import { prorationProblem } from '../src/modules/payroll/application/preparation.js';
 
 const salary = (
   amount: bigint,
@@ -343,6 +344,86 @@ describe('partial-month allocation', () => {
         ],
       }),
     ).toThrow();
+  });
+});
+
+describe('overlapping intervals for one code', () => {
+  const two = (
+    first: [string, string | null],
+    second: [string, string | null],
+  ) =>
+    prorate({
+      method: 'calendar-days',
+      period: january,
+      employment: { startsOn: '2025-01-01', endsOn: null },
+      intervals: [
+        salary(100n, first[0], first[1], 'a'),
+        salary(200n, second[0], second[1], 'b'),
+      ],
+    });
+
+  it('rejects days 1–15 and 10–20, an open interval and a shared day', () => {
+    expect(() =>
+      two(['2026-01-01', '2026-01-15'], ['2026-01-10', '2026-01-20']),
+    ).toThrow(
+      expect.objectContaining({
+        details: expect.objectContaining({ rule: 'overlapping_intervals' }),
+      }),
+    );
+    expect(() => two(['2025-01-01', null], ['2026-01-20', null])).toThrow();
+    expect(() =>
+      two(['2026-01-01', '2026-01-15'], ['2026-01-15', null]),
+    ).toThrow();
+    // Overlap outside the month is still a data error.
+    expect(() =>
+      two(['2025-01-01', '2025-12-31'], ['2025-12-01', '2025-12-31']),
+    ).toThrow();
+  });
+
+  it('accepts adjacent intervals and different codes on the same days', () => {
+    expect(
+      two(['2026-01-01', '2026-01-15'], ['2026-01-16', null]).components[0]!
+        .coveredDays,
+    ).toBe(31);
+    expect(
+      prorate({
+        method: 'calendar-days',
+        period: january,
+        employment: { startsOn: '2025-01-01', endsOn: null },
+        intervals: [
+          salary(100n, '2025-01-01'),
+          {
+            id: 'h',
+            code: 'HOUSING',
+            kind: 'earning',
+            amount: 5n,
+            startsOn: '2025-01-01',
+            endsOn: null,
+          },
+        ],
+      }).components,
+    ).toHaveLength(2);
+  });
+});
+
+describe('refusal messages', () => {
+  it('explains each allocation rule separately', () => {
+    const rules = [
+      'code_used_for_earning_and_deduction',
+      'overlapping_intervals',
+      'negative_amount',
+      'invalid_date',
+      'period_without_basis_days',
+      'unsupported_proration_method',
+      'invalid_allocation',
+    ];
+    const messages = rules.map(prorationProblem);
+    expect(new Set(messages).size).toBe(rules.length);
+    expect(prorationProblem('overlapping_intervals')).toContain('overlap');
+    expect(prorationProblem('negative_amount')).toContain('negative');
+    expect(prorationProblem('something-new')).toContain(
+      'could not be allocated',
+    );
   });
 });
 

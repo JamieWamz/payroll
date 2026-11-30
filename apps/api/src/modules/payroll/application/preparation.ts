@@ -119,10 +119,24 @@ export function prorationSnapshot(result: ProrationResult): ProrationSnapshot {
     })),
   };
 }
-/** The company's proration method; no stored policy means the default. */
+/**
+ * The company's proration method; no stored policy means the default. RLS
+ * hides the row without company.view, which would silently look like the
+ * default, so that case fails loudly instead.
+ */
 export async function loadProrationMethod(
   tx: TenantTransaction,
 ): Promise<ProrationMethod> {
+  const allowed = (
+    await tx.query<{ allowed: boolean }>(
+      `SELECT app.has_permission('company.view') AS allowed`,
+    )
+  ).rows[0]?.allowed;
+  if (!allowed)
+    throw new ApiError(
+      403,
+      'Preparing payroll needs permission to view company settings, including the proration method.',
+    );
   const row = (
     await tx.query<{ method: string }>(
       'SELECT proration_method AS method FROM app.company_payroll_policies WHERE company_id = app.current_company_id()',
@@ -144,6 +158,27 @@ export function payableEmployment(
     status === 'active' ||
     (status === 'archived' && endsOn !== null && endsOn <= periodEndsOn)
   );
+}
+/** Operator-facing reason for a refused allocation, by domain rule. */
+export function prorationProblem(rule: string): string {
+  switch (rule) {
+    case 'code_used_for_earning_and_deduction':
+      return 'a compensation code is used both as an allowance and as a deduction this month. Use separate codes.';
+    case 'overlapping_intervals':
+      return 'two salary or component periods with the same code overlap this month. End one before the other starts.';
+    case 'negative_amount':
+      return 'a salary, allowance or deduction amount is negative. Review the amounts.';
+    case 'invalid_date':
+      return 'a salary, component or employment date is not a valid calendar date. Review the dates.';
+    case 'period_without_basis_days':
+      return 'this payroll month has no days to divide pay by under the proration method. Review the period.';
+    case 'unsupported_proration_method':
+      return 'the company proration method is not supported. Choose calendar or working days in Payroll.';
+    case 'invalid_allocation':
+      return 'the monthly amounts could not be allocated to the days worked. Review the amounts and dates.';
+    default:
+      return 'the monthly amounts could not be allocated to this month. Review the employment, salary and component dates.';
+  }
 }
 export interface PreparedInput extends PayrollCalculationInput {
   proration?: ProrationSnapshot;
@@ -295,7 +330,7 @@ export async function prepareInputs(
       if (error instanceof DomainError)
         throw new ApiError(
           400,
-          `${label}: a compensation code is used both as an allowance and as a deduction this month. Use separate codes.`,
+          `${label}: ${prorationProblem(String(error.details?.rule ?? ''))}`,
         );
       throw error;
     }
@@ -328,18 +363,17 @@ export async function prepareInputs(
     let napsaEmployer = 0n;
     let napsaEarnings = 0n;
     let contextStart = `${year}-01-01`;
-    // A person who joined during this tax year has no payroll with this
-    // company before their first month, so none is required for those months.
-    // Opening balances still apply when recorded (ADR 0018, open question on
-    // previous employers' pay).
+    // Someone who joined after January this tax year (ADR 0018). Their own
+    // months before joining are not demanded as payroll runs, but earlier
+    // pay from other employers is unknown, so reviewed opening balances
+    // (zero is an explicit statement) are still required. A rehire with
+    // earlier finalized payroll this year keeps the ordinary rule.
     const joinedMonth = `${e.startsOn.slice(0, 7)}-01`;
-    // A rehire with earlier finalized payroll this year keeps the full rule.
-    if (
+    const joinedThisYear =
       joinedMonth > contextStart &&
       e.startsOn.slice(0, 4) === year &&
-      !history.some((h) => h.paymentDate < joinedMonth)
-    )
-      contextStart = joinedMonth;
+      !history.some((h) => h.paymentDate < joinedMonth);
+    let openingRecorded = false;
     if (details.openingAsOf) {
       const d = parseLocalDate(details.openingAsOf);
       if (d >= p.period.startsOn)
@@ -357,6 +391,7 @@ export async function prepareInputs(
             `${label}: opening balances must be dated at a month end.`,
           );
         if (openingStart > contextStart) contextStart = openingStart;
+        openingRecorded = true;
         taxable = parseDecimalMoney(
           details.openingTaxableIncome,
           parseCurrencyCode('ZMW'),
@@ -371,8 +406,17 @@ export async function prepareInputs(
         // monthly (ADR 0011), so they never count towards this month.
       }
     }
-    // Require a complete record since the opening boundary, including zero-income months.
-    // No previous employment or imported earnings are silently assumed to be zero.
+    if (joinedThisYear) {
+      if (!openingRecorded)
+        throw new ApiError(
+          400,
+          `${label}: joined during this tax year. In the employee profile, record opening balances for earlier employment this tax year, or zero if none, dated at the end of the month before they joined.`,
+        );
+      if (joinedMonth > contextStart) contextStart = joinedMonth;
+    }
+    // Require a complete record since the opening boundary (or the month a
+    // new starter joined), including zero-income months. Nothing earned
+    // elsewhere is assumed: it comes only from recorded opening balances.
     const expectedMonths: string[] = [];
     for (
       let month = Number(contextStart.slice(5, 7));
