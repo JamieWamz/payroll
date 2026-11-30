@@ -10,16 +10,22 @@ const icons: Record<Theme, string> = {
 export function ThemeToggle({
   theme,
   toggle,
+  compact = false,
+  className = 'theme-toggle secondary',
 }: {
   theme: Theme;
   toggle: () => void;
+  /** Icon only; the accessible name still says what it does. */
+  compact?: boolean;
+  className?: string;
 }) {
   const nextTheme = theme === 'dark' ? 'light' : 'dark';
   return (
     <button
       type="button"
-      className="theme-toggle secondary"
+      className={compact ? 'theme-toggle theme-toggle--compact' : className}
       aria-label={`Switch to ${nextTheme} mode`}
+      title={compact ? `Switch to ${nextTheme} mode` : undefined}
       onClick={toggle}
     >
       <svg
@@ -35,7 +41,7 @@ export function ThemeToggle({
       >
         <path d={icons[theme]} />
       </svg>
-      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      {!compact && (theme === 'dark' ? 'Light mode' : 'Dark mode')}
     </button>
   );
 }

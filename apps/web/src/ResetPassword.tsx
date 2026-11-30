@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { Brand } from './Brand';
 import { request } from './api';
-import { EntryForm } from './components';
+import { AuthLayout } from './ui/AuthLayout';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Feedback';
+import { PasswordField } from './ui/Field';
+import { Form } from './ui/Form';
 
 /** Opened from the emailed #reset= link: choose a new password once. */
 export function ResetPassword({
@@ -12,60 +15,73 @@ export function ResetPassword({
   done: () => void;
 }) {
   const [finished, setFinished] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const mismatch = confirm !== '' && password !== confirm;
   return (
-    <main className="join-shell">
-      <Brand />
-      <section className="join-panel">
-        <h1>Choose a new password.</h1>
-        {finished ? (
-          <>
-            <p className="notice success" role="status">
-              Your password is changed and you’ve been signed out everywhere.
-              Sign in with your new password.
-            </p>
-            <button type="button" onClick={done}>
-              Go to sign in
-            </button>
-          </>
-        ) : (
-          <>
-            <p>
-              Use a unique passphrase of at least 15 characters. This link works
-              once and expires 30 minutes after it was sent.
-            </p>
-            <EntryForm
-              title="New password"
-              submit="Save new password"
-              fields={[
-                {
-                  name: 'password',
-                  label: 'New password',
-                  type: 'password',
-                  maxLength: 256,
-                },
-                {
-                  name: 'confirm',
-                  label: 'Confirm new password',
-                  type: 'password',
-                  maxLength: 256,
-                },
-              ]}
-              action={async (values) => {
-                if (values['password'] !== values['confirm'])
-                  throw new Error('Passwords do not match.');
-                await request('/auth/password-reset/complete', {
-                  body: { token, password: values['password'] },
-                });
-                setFinished(true);
-                return '';
-              }}
+    <AuthLayout
+      title="Choose a new password."
+      lead={
+        !finished && (
+          <p>This link works once and expires 30 minutes after it was sent.</p>
+        )
+      }
+    >
+      {finished ? (
+        <>
+          <Notice tone="success" role="status">
+            Your password is changed and you’ve been signed out everywhere. Sign
+            in with your new password.
+          </Notice>
+          <Button block onClick={done}>
+            Go to sign in
+          </Button>
+        </>
+      ) : (
+        <>
+          <Form
+            block
+            submitLabel="Save new password"
+            action={async () => {
+              if (password !== confirm)
+                throw new Error('Passwords do not match.');
+              await request('/auth/password-reset/complete', {
+                body: { token, password },
+              });
+              setFinished(true);
+            }}
+          >
+            <PasswordField
+              label="New password"
+              hint="Use a unique passphrase of at least 15 characters."
+              autoComplete="new-password"
+              visible={visible}
+              onVisibleChange={setVisible}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              maxLength={256}
             />
+            <PasswordField
+              label="Confirm new password"
+              autoComplete="new-password"
+              visible={visible}
+              toggle={false}
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              {...(mismatch ? { error: 'Passwords do not match.' } : {})}
+              required
+              maxLength={256}
+            />
+          </Form>
+          <p className="auth-switch">
             <button className="text-button" type="button" onClick={done}>
               Back to sign in
             </button>
-          </>
-        )}
-      </section>
-    </main>
+          </p>
+        </>
+      )}
+    </AuthLayout>
   );
 }

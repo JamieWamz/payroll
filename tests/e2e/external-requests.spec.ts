@@ -112,7 +112,7 @@ test('sign-in stays usable when the photo CDN fails', async ({ page }) => {
   );
   await expect(
     page.getByRole('heading', {
-      name: 'Pay your people correctly, every month.',
+      name: 'Good payroll. Peace of mind.',
     }),
   ).toBeVisible();
 });
