@@ -1,0 +1,3915 @@
+{
+  "GOLD-FEB": {
+    "employees": {
+      "G-001": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Basic Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-001",
+              "nhimaNumber": "NHIMA-G-001",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000001"
+            },
+            "employeeNumber": "G-001",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Basic Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-02-28",
+            "paymentDate": "2026-02-28",
+            "periodId": "<id>",
+            "startsOn": "2026-02-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "400000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "0",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "20000",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "376000",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "4000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          }
+        }
+      },
+      "G-002": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Allowance Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-002",
+              "nhimaNumber": "NHIMA-G-002",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000002"
+            },
+            "employeeNumber": "G-002",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Allowance Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-02-28",
+            "paymentDate": "2026-02-28",
+            "periodId": "<id>",
+            "startsOn": "2026-02-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "291700",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "1430000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "291700",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "1460000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "71500",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "1059800",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "12000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "25000",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "291700",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "1430000",
+            "scale": 2
+          }
+        }
+      },
+      "G-003": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Ceiling Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-003",
+              "nhimaNumber": "NHIMA-G-003",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000003"
+            },
+            "employeeNumber": "G-003",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Ceiling Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-02-28",
+            "paymentDate": "2026-02-28",
+            "periodId": "<id>",
+            "startsOn": "2026-02-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "1612600",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "5000000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1612600",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "170820",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "3171580",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "45000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "1612600",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          }
+        }
+      }
+    },
+    "totals": {
+      "employerContributions": {
+        "amount": "3233.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "employerCost": {
+        "amount": "71833.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "grossPay": {
+        "amount": "68600.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "napsa": {
+        "amount": "2623.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "netPay": {
+        "amount": "46073.80",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "nhima": {
+        "amount": "610.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "otherDeductions": {
+        "amount": "250.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "paye": {
+        "amount": "19043.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "taxableIncome": {
+        "amount": "68300.00",
+        "currency": "ZMW",
+        "scale": 2
+      }
+    }
+  },
+  "GOLD-JAN": {
+    "employees": {
+      "G-001": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Basic Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-001",
+              "nhimaNumber": "NHIMA-G-001",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000001"
+            },
+            "employeeNumber": "G-001",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Basic Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-01-31",
+            "paymentDate": "2026-01-31",
+            "periodId": "<id>",
+            "startsOn": "2026-01-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "0",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "20000",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "376000",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "4000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          }
+        }
+      },
+      "G-002": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Allowance Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-002",
+              "nhimaNumber": "NHIMA-G-002",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000002"
+            },
+            "employeeNumber": "G-002",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Allowance Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-01-31",
+            "paymentDate": "2026-01-31",
+            "periodId": "<id>",
+            "startsOn": "2026-01-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "291700",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "1460000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "71500",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "1059800",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "12000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "25000",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "291700",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "1430000",
+            "scale": 2
+          }
+        }
+      },
+      "G-003": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Ceiling Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-003",
+              "nhimaNumber": "NHIMA-G-003",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000003"
+            },
+            "employeeNumber": "G-003",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Ceiling Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-01-31",
+            "paymentDate": "2026-01-31",
+            "periodId": "<id>",
+            "startsOn": "2026-01-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1612600",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "170820",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "3171580",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "45000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "1612600",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          }
+        }
+      }
+    },
+    "totals": {
+      "employerContributions": {
+        "amount": "3233.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "employerCost": {
+        "amount": "71833.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "grossPay": {
+        "amount": "68600.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "napsa": {
+        "amount": "2623.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "netPay": {
+        "amount": "46073.80",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "nhima": {
+        "amount": "610.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "otherDeductions": {
+        "amount": "250.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "paye": {
+        "amount": "19043.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "taxableIncome": {
+        "amount": "68300.00",
+        "currency": "ZMW",
+        "scale": 2
+      }
+    }
+  },
+  "GOLD-MAR": {
+    "employees": {
+      "G-001": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Basic Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-001",
+              "nhimaNumber": "NHIMA-G-001",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000001"
+            },
+            "employeeNumber": "G-001",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Basic Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-03-31",
+            "paymentDate": "2026-03-31",
+            "periodId": "<id>",
+            "startsOn": "2026-03-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "800000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "400000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "0",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "20000",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "376000",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "4000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "400000",
+            "scale": 2
+          }
+        }
+      },
+      "G-002": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Allowance Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-002",
+              "nhimaNumber": "NHIMA-G-002",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000002"
+            },
+            "employeeNumber": "G-002",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Allowance Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-03-31",
+            "paymentDate": "2026-03-31",
+            "periodId": "<id>",
+            "startsOn": "2026-03-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "583400",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "2860000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1200000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "150000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "MEAL",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "20000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "5000",
+                "scale": 2
+              },
+              "code": "UNION_DUES",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "291700",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "71500",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "12000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "1460000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "71500",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "1059800",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "12000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "25000",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "291700",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "1430000",
+            "scale": 2
+          }
+        }
+      },
+      "G-003": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Ceiling Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-003",
+              "nhimaNumber": "NHIMA-G-003",
+              "nrc": "",
+              "openingAsOf": "",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "0.00",
+              "openingTaxableIncome": "0.00",
+              "tpin": "2000000003"
+            },
+            "employeeNumber": "G-003",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Ceiling Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-03-31",
+            "paymentDate": "2026-03-31",
+            "periodId": "<id>",
+            "startsOn": "2026-03-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "3225200",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "10000000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "4500000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "500000",
+                "scale": 2
+              },
+              "code": "HOUSING",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1612600",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "170820",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "45000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "170820",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "3171580",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "45000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "1612600",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "5000000",
+            "scale": 2
+          }
+        }
+      },
+      "G-004": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "600000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Refund Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-004",
+              "nhimaNumber": "NHIMA-G-004",
+              "nrc": "",
+              "openingAsOf": "2026-02-28",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "12000.00",
+              "openingTaxableIncome": "40000.00",
+              "tpin": "2000000004"
+            },
+            "employeeNumber": "G-004",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Refund Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-03-31",
+            "paymentDate": "2026-03-31",
+            "periodId": "<id>",
+            "startsOn": "2026-03-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "1200000",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "4000000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "600000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "-210200",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "6000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "6000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "30000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "6000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "600000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "30000",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "774200",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "6000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "0",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "-210200",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "600000",
+            "scale": 2
+          }
+        }
+      },
+      "G-005": {
+        "input": {
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "compensation": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1000000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "25000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "componentId": "<id>",
+              "effectivePeriod": {
+                "startsOn": "2026-01-01"
+              },
+              "kind": "earning"
+            }
+          ],
+          "employee": {
+            "companyId": "<id>",
+            "employeeId": "<id>"
+          },
+          "employment": {
+            "effectivePeriod": {
+              "startsOn": "2026-01-01"
+            },
+            "employeeId": "<id>",
+            "employmentId": "<id>"
+          },
+          "identity": {
+            "companyName": "Golden Reference School",
+            "details": {
+              "accountName": "Takeover Fixture",
+              "accountNumber": "0012345678",
+              "bankCode": "",
+              "bankName": "Fixture Bank",
+              "branchCode": "001",
+              "email": "",
+              "napsaNumber": "NAPSA-G-005",
+              "nhimaNumber": "NHIMA-G-005",
+              "nrc": "",
+              "openingAsOf": "2026-02-28",
+              "openingNapsaEarnings": "0.00",
+              "openingNapsaEmployee": "0.00",
+              "openingNapsaEmployer": "0.00",
+              "openingPaye": "2000.00",
+              "openingTaxableIncome": "20000.00",
+              "tpin": "2000000005"
+            },
+            "employeeNumber": "G-005",
+            "employerDetails": {
+              "address": "",
+              "contactEmail": "",
+              "napsaNumber": "EMPLOYER-NAPSA",
+              "nhimaNumber": "EMPLOYER-NHIMA",
+              "tpin": "1000000000"
+            },
+            "name": "Takeover Fixture",
+            "positionTitle": "Teacher"
+          },
+          "period": {
+            "endsOn": "2026-03-31",
+            "paymentDate": "2026-03-31",
+            "periodId": "<id>",
+            "startsOn": "2026-03-01"
+          },
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfiguration": {
+            "configurationId": "<id>",
+            "effectivePeriod": {
+              "endsOn": "2026-12-31",
+              "startsOn": "2026-01-01"
+            },
+            "parameters": {
+              "componentTreatments": {
+                "BASE_SALARY": {
+                  "napsa": "included",
+                  "nhima": "included",
+                  "paye": "taxable"
+                },
+                "HOUSING": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                },
+                "MEAL": {
+                  "napsa": "excluded",
+                  "nhima": "excluded",
+                  "paye": "exempt"
+                },
+                "TRANSPORT": {
+                  "napsa": "included",
+                  "nhima": "excluded",
+                  "paye": "taxable"
+                }
+              },
+              "napsa": {
+                "employeeMonthlyCap": "1708.20",
+                "employeeRatePercent": "5",
+                "employerMonthlyCap": "1708.20",
+                "employerRatePercent": "5"
+              },
+              "nhima": {
+                "employeeMonthlyCap": null,
+                "employeeRatePercent": "1",
+                "employerMonthlyCap": null,
+                "employerRatePercent": "1"
+              },
+              "paye": {
+                "bands": [
+                  {
+                    "ratePercent": "0",
+                    "upTo": "5100.00"
+                  },
+                  {
+                    "ratePercent": "20",
+                    "upTo": "7100.00"
+                  },
+                  {
+                    "ratePercent": "30",
+                    "upTo": "9200.00"
+                  },
+                  {
+                    "ratePercent": "37",
+                    "upTo": null
+                  }
+                ]
+              },
+              "schemaVersion": "ZAMBIA-MONTHLY-1"
+            },
+            "sources": [
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "napsa",
+                "title": "Test evidence: contribution ceiling",
+                "uri": "https://www.napsa.co.zm/revision-in-contribution-ceiling-for-the-year-2025/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "nhima",
+                "title": "Test evidence: contributions",
+                "uri": "https://www.nhima.co.zm/elementor-1783/"
+              },
+              {
+                "accessedOn": "2026-01-01",
+                "authority": "zra",
+                "title": "Test evidence: published bands",
+                "uri": "https://www.zra.org.zm/paye-calculator/"
+              }
+            ],
+            "verificationStatus": "verified",
+            "version": "TEST-2026"
+          },
+          "statutoryContext": {
+            "napsaEarningsBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployeeContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "napsaEmployerContributionBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "0",
+              "scale": 2
+            },
+            "payeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "200000",
+              "scale": 2
+            },
+            "taxableIncomeBeforePeriod": {
+              "currency": "ZMW",
+              "minorUnits": "2000000",
+              "scale": 2
+            }
+          }
+        },
+        "outcome": {
+          "breakdown": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "1000000",
+                "scale": 2
+              },
+              "code": "BASE_SALARY",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "25000",
+                "scale": 2
+              },
+              "code": "STAFF_LOAN",
+              "kind": "other_deduction",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "80000",
+                "scale": 2
+              },
+              "code": "TRANSPORT",
+              "kind": "earning",
+              "sourceComponentId": "<id>"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "227400",
+                "scale": 2
+              },
+              "code": "PAYE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "54000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "10000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYEE",
+              "kind": "statutory_deduction"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "54000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER",
+              "kind": "employer_contribution"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "10000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER",
+              "kind": "employer_contribution"
+            }
+          ],
+          "calculationVersion": "ZAMBIA-MONTHLY-1",
+          "employeeId": "<id>",
+          "employerContributions": [
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "54000",
+                "scale": 2
+              },
+              "code": "NAPSA-EMPLOYER"
+            },
+            {
+              "amount": {
+                "currency": "ZMW",
+                "minorUnits": "10000",
+                "scale": 2
+              },
+              "code": "NHIMA-EMPLOYER"
+            }
+          ],
+          "grossPay": {
+            "currency": "ZMW",
+            "minorUnits": "1080000",
+            "scale": 2
+          },
+          "napsa": {
+            "currency": "ZMW",
+            "minorUnits": "54000",
+            "scale": 2
+          },
+          "netPay": {
+            "currency": "ZMW",
+            "minorUnits": "763600",
+            "scale": 2
+          },
+          "nhima": {
+            "currency": "ZMW",
+            "minorUnits": "10000",
+            "scale": 2
+          },
+          "otherDeductions": {
+            "currency": "ZMW",
+            "minorUnits": "25000",
+            "scale": 2
+          },
+          "paye": {
+            "currency": "ZMW",
+            "minorUnits": "227400",
+            "scale": 2
+          },
+          "periodId": "<id>",
+          "roundingPolicy": "ZMW-2DP-HALF-UP",
+          "statutoryConfigurationId": "<id>",
+          "statutoryConfigurationVersion": "TEST-2026",
+          "taxableIncome": {
+            "currency": "ZMW",
+            "minorUnits": "1080000",
+            "scale": 2
+          }
+        }
+      }
+    },
+    "totals": {
+      "employerContributions": {
+        "amount": "4233.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "employerCost": {
+        "amount": "89633.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "grossPay": {
+        "amount": "85400.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "napsa": {
+        "amount": "3463.20",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "netPay": {
+        "amount": "61451.80",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "nhima": {
+        "amount": "770.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "otherDeductions": {
+        "amount": "500.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "paye": {
+        "amount": "19215.00",
+        "currency": "ZMW",
+        "scale": 2
+      },
+      "taxableIncome": {
+        "amount": "85100.00",
+        "currency": "ZMW",
+        "scale": 2
+      }
+    }
+  }
+}

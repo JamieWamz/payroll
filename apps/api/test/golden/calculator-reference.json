@@ -1,0 +1,552 @@
+{
+  "basic-only-below-first-band": {
+    "grossPay": "4000.00",
+    "taxableIncome": "4000.00",
+    "paye": "0.00",
+    "napsa": "200.00",
+    "nhima": "40.00",
+    "otherDeductions": "0.00",
+    "netPay": "3760.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "200.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "40.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "4000.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "200.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "40.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "200.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "40.00"
+      }
+    ]
+  },
+  "basic-at-first-band-boundary": {
+    "grossPay": "5100.00",
+    "taxableIncome": "5100.00",
+    "paye": "0.00",
+    "napsa": "255.00",
+    "nhima": "51.00",
+    "otherDeductions": "0.00",
+    "netPay": "4794.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "255.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "51.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "5100.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "255.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "51.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "255.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "51.00"
+      }
+    ]
+  },
+  "allowances-and-deductions": {
+    "grossPay": "14600.00",
+    "taxableIncome": "14300.00",
+    "paye": "2917.00",
+    "napsa": "715.00",
+    "nhima": "120.00",
+    "otherDeductions": "250.00",
+    "netPay": "10598.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "715.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "120.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "12000.00"
+      },
+      {
+        "code": "HOUSING",
+        "kind": "earning",
+        "amount": "1500.00"
+      },
+      {
+        "code": "TRANSPORT",
+        "kind": "earning",
+        "amount": "800.00"
+      },
+      {
+        "code": "MEAL",
+        "kind": "earning",
+        "amount": "300.00"
+      },
+      {
+        "code": "STAFF_LOAN",
+        "kind": "other_deduction",
+        "amount": "200.00"
+      },
+      {
+        "code": "UNION_DUES",
+        "kind": "other_deduction",
+        "amount": "50.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "2917.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "715.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "120.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "715.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "120.00"
+      }
+    ]
+  },
+  "napsa-cap-hit": {
+    "grossPay": "50000.00",
+    "taxableIncome": "50000.00",
+    "paye": "16126.00",
+    "napsa": "1708.20",
+    "nhima": "450.00",
+    "otherDeductions": "0.00",
+    "netPay": "31715.80",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "1708.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "450.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "45000.00"
+      },
+      {
+        "code": "HOUSING",
+        "kind": "earning",
+        "amount": "5000.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "16126.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "1708.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "450.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "1708.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "450.00"
+      }
+    ]
+  },
+  "paye-refund-after-overpayment": {
+    "grossPay": "6000.00",
+    "taxableIncome": "6000.00",
+    "paye": "-2102.00",
+    "napsa": "300.00",
+    "nhima": "60.00",
+    "otherDeductions": "0.00",
+    "netPay": "7742.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "300.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "60.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "6000.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "-2102.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "300.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "60.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "300.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "60.00"
+      }
+    ]
+  },
+  "mid-tax-year-opening-balances": {
+    "grossPay": "11000.00",
+    "taxableIncome": "11000.00",
+    "paye": "1152.00",
+    "napsa": "550.00",
+    "nhima": "100.00",
+    "otherDeductions": "250.00",
+    "netPay": "8948.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "550.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "100.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "10000.00"
+      },
+      {
+        "code": "HOUSING",
+        "kind": "earning",
+        "amount": "1000.00"
+      },
+      {
+        "code": "STAFF_LOAN",
+        "kind": "other_deduction",
+        "amount": "250.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "1152.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "550.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "100.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "550.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "100.00"
+      }
+    ]
+  },
+  "second-payment-in-month-consumes-napsa-cap": {
+    "grossPay": "9000.00",
+    "taxableIncome": "9000.00",
+    "paye": "5782.00",
+    "napsa": "208.20",
+    "nhima": "90.00",
+    "otherDeductions": "0.00",
+    "netPay": "2919.80",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "208.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "90.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "9000.00"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "5782.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "208.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "90.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "208.20"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "90.00"
+      }
+    ]
+  },
+  "odd-cents-half-up": {
+    "grossPay": "7333.34",
+    "taxableIncome": "7333.34",
+    "paye": "470.00",
+    "napsa": "366.67",
+    "nhima": "73.33",
+    "otherDeductions": "0.00",
+    "netPay": "6423.34",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "366.67"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "73.33"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "7333.33"
+      },
+      {
+        "code": "HOUSING",
+        "kind": "earning",
+        "amount": "0.01"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "470.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "366.67"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "73.33"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "366.67"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "73.33"
+      }
+    ]
+  },
+  "contribution-exactly-half-a-ngwee-rounds-up": {
+    "grossPay": "5000.50",
+    "taxableIncome": "5000.50",
+    "paye": "0.00",
+    "napsa": "250.03",
+    "nhima": "50.01",
+    "otherDeductions": "0.00",
+    "netPay": "4700.46",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "250.03"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "50.01"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "BASE_SALARY",
+        "kind": "earning",
+        "amount": "5000.50"
+      },
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "250.03"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "50.01"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "250.03"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "50.01"
+      }
+    ]
+  },
+  "no-pay": {
+    "grossPay": "0.00",
+    "taxableIncome": "0.00",
+    "paye": "0.00",
+    "napsa": "0.00",
+    "nhima": "0.00",
+    "otherDeductions": "0.00",
+    "netPay": "0.00",
+    "employerContributions": [
+      {
+        "code": "NAPSA-EMPLOYER",
+        "amount": "0.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "amount": "0.00"
+      }
+    ],
+    "breakdown": [
+      {
+        "code": "PAYE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYEE",
+        "kind": "statutory_deduction",
+        "amount": "0.00"
+      },
+      {
+        "code": "NAPSA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "0.00"
+      },
+      {
+        "code": "NHIMA-EMPLOYER",
+        "kind": "employer_contribution",
+        "amount": "0.00"
+      }
+    ]
+  }
+}
