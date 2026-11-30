@@ -432,7 +432,7 @@ describe.runIf(url && migrationUrl)(
         role: 'accountant',
       });
       await pool.query(
-        "UPDATE app.company_invitations SET created_at=statement_timestamp()-interval '8 days',expires_at=statement_timestamp()-interval '1 day' WHERE id=$1",
+        "UPDATE app.company_invitations SET created_at=statement_timestamp()-interval '2 days',expires_at=statement_timestamp()-interval '1 day' WHERE id=$1",
         [expired.json().id],
       );
       expect(

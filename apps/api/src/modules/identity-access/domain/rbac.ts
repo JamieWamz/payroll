@@ -156,9 +156,21 @@ export function isRoleCode(value: string): value is StandardRoleCode {
   return (roleCodes as readonly string[]).includes(value);
 }
 
+/**
+ * Whether someone holding `actorPermissions` may grant `role`: they need the
+ * role's grant permission, and every permission the role carries, so nobody
+ * can hand out more access than they have. `app.can_grant_role` applies the
+ * same rule in the database.
+ */
 export function canGrantRole(
   actorPermissions: readonly string[],
   role: StandardRoleCode,
 ): boolean {
-  return actorPermissions.includes(standardRoles[role].grantPermission);
+  const definition = standardRoles[role];
+  return (
+    actorPermissions.includes(definition.grantPermission) &&
+    definition.permissions.every((permission) =>
+      actorPermissions.includes(permission),
+    )
+  );
 }

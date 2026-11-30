@@ -121,6 +121,7 @@ test('owner enrols two-step, invites an employee who sees only My Work, and a fo
     );
     await employeePage.goto(link);
     await employeePage.getByLabel('Your name').fill('Thandiwe Fixture');
+    await employeePage.getByLabel('Your employee number').fill('ACC-001');
     await employeePage.getByLabel('Password', { exact: true }).fill(password);
     await employeePage
       .getByRole('button', { name: 'Accept invitation & sign in' })

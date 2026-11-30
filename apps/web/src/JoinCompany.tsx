@@ -53,6 +53,16 @@ export function JoinCompany({
               submit="Accept invitation & sign in"
               fields={[
                 { name: 'displayName', label: 'Your name', maxLength: 120 },
+                ...(invitation.role === 'employee'
+                  ? [
+                      {
+                        name: 'employeeNumber',
+                        label: 'Your employee number',
+                        maxLength: 64,
+                        hint: 'Your employer gives you this. It’s on your payslip or contract.',
+                      },
+                    ]
+                  : []),
                 {
                   name: 'password',
                   label: 'Password',

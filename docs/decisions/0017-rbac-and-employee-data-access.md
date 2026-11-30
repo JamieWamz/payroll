@@ -189,6 +189,39 @@ encryption of these values is planned with the Phase 2 profile work, using the
 - **Sessions:** people can list their own sessions and sign out everywhere
   else. Changing the password revokes the other sessions.
 
+### Invitations (security review, 30 November 2026)
+
+- **Lifetime:** company and employee invitations last 48 hours. A database
+  CHECK holds new rows to that; older 7-day rows keep their expiry.
+  Workspace invitations (ZamPayroll's own, for new companies) keep 7 days.
+- **Tokens:** single use, stored only as SHA-256 digests, carried in the URL
+  fragment so browsers don't send them to the server, encrypted in the email
+  outbox and cleared once sent. Request logs record the method only.
+- **Employee number:** accepting an employee invitation also needs the
+  employee number the employer assigned, compared without case or surrounding
+  spaces. A wrong or missing number gets the same 404 as an invalid token. The
+  check runs in its own transaction, so wrong guesses count even though the
+  request fails. After five wrong numbers the invitation stops working, and
+  each wrong guess appends `team.invitation-number-rejected`. The email says a
+  number is needed but never contains it; the employer passes it on
+  separately.
+- **Role ceiling:** nobody may grant a role unless they hold its grant
+  permission **and** every permission the role carries. `canGrantRole` checks
+  this in the API, and `app.can_grant_role` checks it again in the invitations
+  RLS policy, so a route mistake can't let an HR Manager create an
+  Administrator invitation.
+- **Rate limits:** creating and revoking invitations is limited to 10 per
+  minute per client. Sign-in is limited per client address (5 per minute)
+  **and** per normalized account email (10 per 15 minutes, in memory, per API
+  process). Unknown emails are counted the same way, so the limit reveals
+  nothing about which accounts exist.
+- **What responses reveal:** reset requests always get the same 202. Creating
+  an invitation can say an address already belongs to the company, which the
+  inviter can see in the team list anyway. The accept screen distinguishes
+  "wrong password for your existing account" from "choose a new password";
+  only the holder of a valid token (and employee number) can reach it, and the
+  inviter already knows the address.
+
 ### Verification
 
 - A route access test collects every `/companies/:companyId/...` route through

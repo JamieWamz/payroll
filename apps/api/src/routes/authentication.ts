@@ -24,6 +24,10 @@ import type {
   Database,
   TenantTransaction,
 } from '../infrastructure/database.js';
+import {
+  createKeyedRateLimiter,
+  emailRateLimitKey,
+} from './keyed-rate-limit.js';
 import { ApiError } from './api-error.js';
 import { mfaStatusFor } from './mfa-status.js';
 import { csrfCookieName, sessionCookieName } from './authentication-cookies.js';
@@ -78,6 +82,9 @@ const registrationSchema = z
 const loginSchema = z
   .object({ email: z.string().max(320), password: z.string().max(256) })
   .strict();
+/** One answer for every unusable invitation, including a wrong employee number. */
+const invalidInvitationMessage =
+  'This invitation is invalid, expired or revoked. Ask the company owner for a new link.';
 const dummyPassword = 'zampayroll-timing-equalizer' as ValidatedPassword;
 
 export const authenticationRoutes: FastifyPluginAsync<
@@ -92,6 +99,11 @@ export const authenticationRoutes: FastifyPluginAsync<
     );
 
   await app.register(rateLimit, { global: false });
+  // Per account as well as per client address (see keyed-rate-limit.ts).
+  const loginAttemptsPerEmail = createKeyedRateLimiter({
+    max: 10,
+    windowMs: 15 * 60_000,
+  });
 
   app.post(
     '/auth/register',
@@ -360,6 +372,11 @@ export const authenticationRoutes: FastifyPluginAsync<
     { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
     async (request, reply) => {
       const body = parseBody(loginSchema, request.body);
+      if (!loginAttemptsPerEmail.allow(emailRateLimitKey(body.email)))
+        throw new ApiError(
+          429,
+          'Too many sign-in attempts for this account. Wait 15 minutes, then try again.',
+        );
       const authentication = await options.database.withSystemTransaction(
         async (transaction) => {
           const record = await findAuthenticationRecord(
@@ -565,11 +582,7 @@ export const authenticationRoutes: FastifyPluginAsync<
             )
           ).rows[0],
       );
-      if (!invitation)
-        throw new ApiError(
-          404,
-          'This invitation is invalid, expired or revoked. Ask the company owner for a new link.',
-        );
+      if (!invitation) throw new ApiError(404, invalidInvitationMessage);
       return reply.header('cache-control', 'no-store').send(invitation);
     },
   );
@@ -583,11 +596,25 @@ export const authenticationRoutes: FastifyPluginAsync<
             token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
             displayName: z.string().min(1).max(120),
             password: z.string().min(1).max(256),
+            employeeNumber: z.string().max(64).optional(),
           })
           .strict(),
         request.body,
       );
       const digest = digestSecurityToken(parseOpaqueSecurityToken(body.token));
+      // An employee invitation also needs the employee number the employer
+      // assigned. The check commits on its own so that wrong guesses count
+      // towards the invitation's limit of five.
+      const numberAccepted = await options.database.withSystemTransaction(
+        async (tx) =>
+          (
+            await tx.query<{ accepted: boolean }>(
+              'SELECT app.check_invitation_employee_number($1,$2,$3,$4) AS accepted',
+              [digest, body.employeeNumber ?? null, randomUUID(), request.id],
+            )
+          ).rows[0]?.accepted === true,
+      );
+      if (!numberAccepted) throw new ApiError(404, invalidInvitationMessage);
       let authenticated;
       try {
         authenticated = await options.database.withSystemTransaction(
@@ -598,11 +625,7 @@ export const authenticationRoutes: FastifyPluginAsync<
                 [digest],
               )
             ).rows[0];
-            if (!invitation)
-              throw new ApiError(
-                404,
-                'This invitation is invalid, expired or revoked. Ask the company owner for a new link.',
-              );
+            if (!invitation) throw new ApiError(404, invalidInvitationMessage);
             const existing = await findAuthenticationRecord(
               tx,
               invitation.email,
@@ -646,7 +669,7 @@ export const authenticationRoutes: FastifyPluginAsync<
             if (existing)
               await persistSession(tx, user.id, session, request.id);
             await tx.query(
-              'SELECT app.accept_company_invitation($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+              'SELECT app.accept_company_invitation($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
               [
                 digest,
                 user.id,
@@ -657,6 +680,7 @@ export const authenticationRoutes: FastifyPluginAsync<
                 randomUUID(),
                 randomUUID(),
                 request.id,
+                body.employeeNumber ?? null,
               ],
             );
             if (!existing)

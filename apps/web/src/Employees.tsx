@@ -268,6 +268,7 @@ function EmployeeProfile({
           base={base}
           csrf={csrf}
           employeeId={e.id}
+          employeeNumber={e.employeeNumber}
           name={e.givenName}
         />
       )}
@@ -746,11 +747,13 @@ function SelfServiceInvite({
   base,
   csrf,
   employeeId,
+  employeeNumber,
   name,
 }: {
   base: string;
   csrf: string;
   employeeId: string;
+  employeeNumber: string;
   name: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -760,8 +763,14 @@ function SelfServiceInvite({
       <section className="card invitation-result">
         <h2>Invitation link created</h2>
         <p>
-          Send this link to {name}. It works once and expires in 7 days. When{' '}
-          {name} accepts, they see only their own records.
+          We’ve emailed this link to {name}, and you can also send it yourself.
+          It works once and expires in 48 hours. When {name} accepts, they see
+          only their own records.
+        </p>
+        <p>
+          {name} will also need their employee number,{' '}
+          <strong>{employeeNumber}</strong>. Tell them separately, not in the
+          same message as the link.
         </p>
         <label>
           Invitation link
