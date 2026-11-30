@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import rateLimit from '@fastify/rate-limit';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../infrastructure/database.js';
@@ -37,11 +38,15 @@ function rolesNeedingOwner(roles: readonly string[]): boolean {
   );
 }
 const companyParams = z.object({ companyId: z.uuid() });
+/** Creating or revoking invitations: per client, per minute. */
+const invitationRateLimit = { max: 10, timeWindow: '1 minute' };
+
 export const teamRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
   keyring: DataKeyring;
 }> = async (app, options) => {
+  await app.register(rateLimit, { global: false });
   app.get(
     '/companies/:companyId/access',
     { config: { permission: 'self.profile.view' } },
@@ -94,7 +99,7 @@ export const teamRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/team/invitations',
-    { config: { permission: 'users.manage' } },
+    { config: { permission: 'users.manage', rateLimit: invitationRateLimit } },
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
       const body = parse(
@@ -139,7 +144,7 @@ export const teamRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/team/invitations/:id/revoke',
-    { config: { permission: 'users.manage' } },
+    { config: { permission: 'users.manage', rateLimit: invitationRateLimit } },
     async (request, reply) => {
       const { companyId, id } = parse(
         companyParams.extend({ id: z.uuid() }),
@@ -159,6 +164,18 @@ export const teamRoutes: FastifyPluginAsync<{
           requireCsrf: true,
         },
         async (tx, principal) => {
+          const pending = (
+            await tx.query<{ role: string }>(
+              'SELECT role_code AS role FROM app.company_invitations WHERE company_id=app.current_company_id() AND id=$1',
+              [id],
+            )
+          ).rows[0];
+          if (
+            pending &&
+            isRoleCode(pending.role) &&
+            !canGrantRole(principal.permissionIdentifiers, pending.role)
+          )
+            throw new ApiError(403, adminGrantMessage);
           const result = await tx.query(
             "UPDATE app.company_invitations SET status='revoked',version=version+1,updated_at=statement_timestamp() WHERE company_id=app.current_company_id() AND id=$1 AND status='pending' AND version=$2 RETURNING id",
             [id, expectedVersion],
@@ -319,7 +336,9 @@ export const teamRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/employees/:employeeId/invitations',
-    { config: { permission: 'employee.invite' } },
+    {
+      config: { permission: 'employee.invite', rateLimit: invitationRateLimit },
+    },
     async (request, reply) => {
       const { companyId, employeeId } = parse(
         companyParams.extend({ employeeId: z.uuid() }),
@@ -418,7 +437,7 @@ async function createInvitation(
   const id = randomUUID();
   const result = (
     await tx.query<{ id: string; expiresAt: string }>(
-      'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,employee_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,$6,statement_timestamp()+interval \'7 days\') RETURNING id,expires_at AS "expiresAt"',
+      'INSERT INTO app.company_invitations(id,company_id,email,role_code,token_digest,invited_by_membership_id,employee_id,expires_at) VALUES($1,app.current_company_id(),$2,$3,$4,$5,$6,statement_timestamp()+interval \'48 hours\') RETURNING id,expires_at AS "expiresAt"',
       [
         id,
         invitation.email,
@@ -441,6 +460,7 @@ async function createInvitation(
     params: {
       companyName: company?.name ?? 'Your company',
       roleName: standardRoles[invitation.role].name,
+      ...(invitation.employeeId ? { employeeInvitation: 'true' } : {}),
     },
     secret: invitation.token,
   });

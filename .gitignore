@@ -35,8 +35,9 @@ webServerApiSettings.json
 PRODUCT.md
 DESIGN.md
 
-# Local login notes; never commit
+# Local login notes and private business notes; never commit
 password.md
+docs/business-context.md
 
 # Local email outbox (development): may contain one-time links
 .mail-outbox/

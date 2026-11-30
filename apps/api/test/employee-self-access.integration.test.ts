@@ -118,6 +118,7 @@ describe.runIf(url && migrationUrl)('employee self-access', () => {
         token: invitation.json<{ token: string }>().token,
         displayName: 'Alice Fixture',
         password,
+        employeeNumber: 'SA-001',
       },
     });
     expect(join.statusCode, join.body).toBe(201);

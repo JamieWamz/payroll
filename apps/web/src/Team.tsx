@@ -88,8 +88,8 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
         <section className="card invitation-result">
           <h2>Invitation link created</h2>
           <p>
-            Share this link directly with the intended team member. It expires
-            in 7 days and can be used once. No email has been sent.
+            We’ve emailed this link to the team member. You can also share it
+            with them directly. It expires in 48 hours and can be used once.
           </p>
           <label>
             Invitation link

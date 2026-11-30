@@ -72,7 +72,12 @@ export function renderEmail(
           subject: `You’re invited to ${company} on ${context.productName}`,
           paragraphs: [
             `${company} has invited you to ${context.productName} as ${params['roleName'] ?? 'a team member'}.`,
-            'The invitation works once and expires in 7 days.',
+            'The invitation works once and expires in 48 hours.',
+            ...(params['employeeInvitation'] === 'true'
+              ? [
+                  'To accept, you’ll also need your employee number. Ask your employer for it if you don’t know it.',
+                ]
+              : []),
           ],
           action: {
             label: 'Accept the invitation',
