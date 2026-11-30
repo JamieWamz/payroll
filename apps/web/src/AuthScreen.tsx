@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 
-import { Attribution, Brand } from './Brand';
 import { brand } from './brand';
 import { message, request, type Session } from './api';
 import type { Theme } from './ThemeToggle';
-import { ThemeToggle } from './ThemeToggle';
-import { PhotoSlideshow } from './ui/PhotoSlideshow';
+import { AuthLayout } from './ui/AuthLayout';
+import { Button } from './ui/Button';
+import { Notice } from './ui/Feedback';
+import { PasswordField, TextField } from './ui/Field';
 
 type AccessMode = 'register' | 'sign-in' | 'forgot';
 
@@ -64,7 +65,8 @@ export function AuthScreen({
     event.preventDefault();
     if (busy) return;
     if (mode === 'register' && values.password !== values.confirmPassword) {
-      setFailure('Passwords do not match.');
+      // The confirmation field already says so; take the person there.
+      document.getElementById('confirm-password')?.focus();
       return;
     }
     setBusy(true);
@@ -104,229 +106,196 @@ export function AuthScreen({
 
   const isRegistration = mode === 'register';
   const isForgot = mode === 'forgot';
+  const mismatch =
+    isRegistration &&
+    values.confirmPassword !== '' &&
+    values.password !== values.confirmPassword;
   return (
-    <main className="access-shell">
-      <section className="access-panel">
-        <div className="access-topline">
-          <ThemeToggle theme={theme} toggle={toggleTheme} />
-        </div>
-        <div className="access-content">
-          <div className="access-logo">
-            <Brand />
-          </div>
-          <PhotoSlideshow
-            name="access"
-            className="access-band"
-            crop={{ ratio: 2.4, widths: [480, 720, 1080] }}
-            sizes="(min-width: 452px) 420px, calc(100vw - 32px)"
+    <AuthLayout
+      photos
+      theme={theme}
+      toggleTheme={toggleTheme}
+      title={
+        isRegistration
+          ? 'Create your workspace.'
+          : isForgot
+            ? 'Reset your password.'
+            : 'Welcome back.'
+      }
+      lead={
+        <p>
+          {isRegistration
+            ? 'Start with your company and your own account. You can finish payroll setup next.'
+            : isForgot
+              ? 'Enter the email you sign in with. We’ll send a link to choose a new password.'
+              : 'Sign in to take care of your people and payroll.'}
+        </p>
+      }
+    >
+      {resetSent && (
+        <Notice tone="success" role="status">
+          {resetSent}
+        </Notice>
+      )}
+      {error && (
+        <Notice tone="danger" role="alert">
+          {error}
+        </Notice>
+      )}
+      <form
+        className="form"
+        onSubmit={(event) => void submit(event)}
+        onInvalidCapture={(event) => {
+          const first = event.currentTarget.querySelector(':invalid');
+          if (first === event.target) (first as HTMLElement).focus();
+        }}
+      >
+        <fieldset disabled={busy} className="form-fields">
+          {isRegistration && (
+            <>
+              <TextField
+                id="display-name"
+                label="Your name"
+                autoComplete="name"
+                value={values.displayName}
+                onChange={(e) => update('displayName', e.target.value)}
+                required
+                maxLength={120}
+              />
+              <TextField
+                id="company-name"
+                label="Company name"
+                autoComplete="organization"
+                value={values.companyName}
+                onChange={(e) => update('companyName', e.target.value)}
+                required
+                maxLength={160}
+              />
+              <TextField
+                id="company-code"
+                label="Company code"
+                hint="Filled in from the company name. It names your workspace and must be unique."
+                value={values.companyCode}
+                onChange={(e) => update('companyCode', e.target.value)}
+                pattern="[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+                patternMessage="Use lower-case letters and numbers, starting with a letter, with single hyphens between words."
+                placeholder="your-company"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                maxLength={64}
+              />
+            </>
+          )}
+          <TextField
+            id="email"
+            label="Email address"
+            type="email"
+            autoComplete="username"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="you@company.com"
+            value={values.email}
+            onChange={(e) => update('email', e.target.value)}
+            required
+            maxLength={254}
           />
-          <h1>
-            {isRegistration
-              ? 'Create your workspace.'
-              : isForgot
-                ? 'Reset your password.'
-                : 'Welcome back.'}
-          </h1>
-          <p className="access-description">
-            {isRegistration
-              ? 'Start with your company and owner account. You can complete payroll setup next.'
-              : isForgot
-                ? 'Enter the email you sign in with. We’ll send a link to choose a new password.'
-                : 'Sign in to manage your people and payroll.'}
-          </p>
-          {resetSent && (
-            <p className="notice success" role="status">
-              {resetSent}
-            </p>
+          {!isForgot && (
+            <PasswordField
+              id="password"
+              label="Password"
+              hint={
+                isRegistration
+                  ? 'Use a unique passphrase of at least 15 characters.'
+                  : undefined
+              }
+              autoComplete={
+                isRegistration ? 'new-password' : 'current-password'
+              }
+              visible={visible}
+              onVisibleChange={setVisible}
+              value={values.password}
+              onChange={(e) => update('password', e.target.value)}
+              required
+              maxLength={128}
+            />
           )}
-          {error && (
-            <p className="notice error" role="alert">
-              {error}
-            </p>
+          {mode === 'sign-in' && (
+            <button
+              type="button"
+              className="text-button auth-inline-link"
+              onClick={() => switchMode('forgot')}
+            >
+              Forgot password?
+            </button>
           )}
-          <form onSubmit={(event) => void submit(event)}>
-            <fieldset disabled={busy}>
-              {isRegistration && (
-                <>
-                  <div className="form-field">
-                    <label htmlFor="display-name">Your name</label>
-                    <input
-                      id="display-name"
-                      autoComplete="name"
-                      value={values.displayName}
-                      onChange={(e) => update('displayName', e.target.value)}
-                      required
-                      maxLength={120}
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="company-name">Company name</label>
-                    <input
-                      id="company-name"
-                      autoComplete="organization"
-                      value={values.companyName}
-                      onChange={(e) => update('companyName', e.target.value)}
-                      required
-                      maxLength={160}
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="company-code">Company code</label>
-                    <input
-                      id="company-code"
-                      value={values.companyCode}
-                      onChange={(e) => update('companyCode', e.target.value)}
-                      pattern="[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
-                      placeholder="your-company"
-                      required
-                      maxLength={64}
-                    />
-                    <small>
-                      Used in your workspace address and must be unique.
-                    </small>
-                  </div>
-                </>
-              )}
-              <div className="form-field">
-                <label htmlFor="email">Email address</label>
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="you@company.com"
-                  value={values.email}
-                  onChange={(e) => update('email', e.target.value)}
-                  required
-                  maxLength={254}
-                />
-              </div>
-              {!isForgot && (
-                <div className="form-field">
-                  <label htmlFor="password">Password</label>
-                  <div className="password-input">
-                    <input
-                      id="password"
-                      type={visible ? 'text' : 'password'}
-                      autoComplete={
-                        isRegistration ? 'new-password' : 'current-password'
-                      }
-                      value={values.password}
-                      onChange={(e) => update('password', e.target.value)}
-                      required
-                      maxLength={128}
-                    />
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={visible ? 'Hide password' : 'Show password'}
-                      aria-pressed={visible}
-                      onClick={() => setVisible(!visible)}
-                    >
-                      {visible ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                  {isRegistration ? (
-                    <small>
-                      Use a unique passphrase of at least 15 characters.
-                    </small>
-                  ) : (
-                    <button
-                      type="button"
-                      className="text-button forgot-password"
-                      onClick={() => switchMode('forgot')}
-                    >
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
-              )}
-              {isRegistration && (
-                <div className="form-field">
-                  <label htmlFor="confirm-password">Confirm password</label>
-                  <input
-                    id="confirm-password"
-                    type={visible ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={values.confirmPassword}
-                    onChange={(e) => update('confirmPassword', e.target.value)}
-                    required
-                    maxLength={128}
-                  />
-                </div>
-              )}
-              {failure && (
-                <p className="notice error" role="alert">
-                  {failure}
-                </p>
-              )}
-              <button type="submit" className="access-submit">
-                {busy
-                  ? 'Please wait…'
-                  : isRegistration
-                    ? 'Create workspace'
-                    : isForgot
-                      ? 'Send reset link'
-                      : 'Sign in'}
-              </button>
-            </fieldset>
-          </form>
-          <div className="access-alternative">
-            {isForgot ? (
-              <p>
-                Remembered it?{' '}
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => switchMode('sign-in')}
-                >
-                  Back to sign in
-                </button>
-              </p>
-            ) : isRegistration ? (
-              <p>
-                Already have an account?{' '}
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => switchMode('sign-in')}
-                >
-                  Sign in
-                </button>
-              </p>
-            ) : (
-              <p>
-                New to {brand.productName}?{' '}
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => switchMode('register')}
-                >
-                  Create your workspace
-                </button>
-              </p>
-            )}
-          </div>
+          {isRegistration && (
+            <PasswordField
+              id="confirm-password"
+              label="Confirm password"
+              autoComplete="new-password"
+              visible={visible}
+              onVisibleChange={setVisible}
+              value={values.confirmPassword}
+              onChange={(e) => update('confirmPassword', e.target.value)}
+              {...(mismatch ? { error: 'Passwords do not match.' } : {})}
+              required
+              maxLength={128}
+            />
+          )}
+        </fieldset>
+        {failure && (
+          <Notice tone="danger" role="alert">
+            {failure}
+          </Notice>
+        )}
+        <div className="form-actions">
+          <Button type="submit" block busy={busy} busyLabel="Please wait…">
+            {isRegistration
+              ? 'Create workspace'
+              : isForgot
+                ? 'Send reset link'
+                : 'Sign in'}
+          </Button>
         </div>
-        <footer className="access-footer">
-          <Attribution />
-        </footer>
-      </section>
-      <aside className="access-story" aria-label={`About ${brand.productName}`}>
-        <PhotoSlideshow
-          name="access"
-          className="access-story-photo"
-          crop={{ ratio: 0.7, widths: [600, 900, 1200] }}
-          sizes="45vw"
-        />
-        <div className="access-story-copy">
-          <h2>Pay your people correctly, every month.</h2>
-          <ul className="access-points">
-            <li>Bring your staff across from Excel in minutes.</li>
-            <li>PAYE, NAPSA and NHIMA worked out from rules you verify.</li>
-            <li>Every net pay explained, line by line, in kwacha.</li>
-          </ul>
-        </div>
-      </aside>
-    </main>
+      </form>
+      <p className="auth-switch">
+        {isForgot ? (
+          <>
+            Remembered it?
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => switchMode('sign-in')}
+            >
+              Back to sign in
+            </button>
+          </>
+        ) : isRegistration ? (
+          <>
+            Already have an account?
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => switchMode('sign-in')}
+            >
+              Sign in
+            </button>
+          </>
+        ) : (
+          <>
+            New to {brand.productName}?
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => switchMode('register')}
+            >
+              Create your workspace
+            </button>
+          </>
+        )}
+      </p>
+    </AuthLayout>
   );
 }

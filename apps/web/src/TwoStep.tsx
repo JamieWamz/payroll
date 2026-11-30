@@ -1,57 +1,57 @@
-import { useState, type FormEvent } from 'react';
-import { Brand } from './Brand';
-import { message, request, type Session } from './api';
+import { useState } from 'react';
+import { request, type Session } from './api';
 import { ActionButton } from './components';
+import { AuthLayout } from './ui/AuthLayout';
+import { Button } from './ui/Button';
+import { TextField } from './ui/Field';
+import { Form } from './ui/Form';
 
-/** Asks for six digits; used for setup and for each sign-in. */
+/** Asks for six digits (or a recovery code); used for setup and sign-in. */
 function CodeForm({
   label,
+  hint,
   submit,
   action,
-  pattern = '[0-9 ]{6,7}',
-  inputMode = 'numeric',
+  recovery = false,
+  block = true,
 }: {
   label: string;
+  hint?: string;
   submit: string;
   action: (code: string) => Promise<void>;
-  pattern?: string;
-  inputMode?: 'numeric' | 'text';
+  recovery?: boolean;
+  block?: boolean;
 }) {
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    void action(code)
-      .catch((failure: unknown) => setError(message(failure)))
-      .finally(() => setBusy(false));
-  };
   return (
-    <form className="two-step-form" onSubmit={send}>
-      <label htmlFor="two-step-code">{label}</label>
-      <input
+    <Form
+      block={block}
+      submitLabel={submit}
+      busyLabel="Checking…"
+      action={() => action(code)}
+    >
+      <TextField
         id="two-step-code"
+        className="code-field"
+        label={label}
+        hint={hint}
         value={code}
         onChange={(event) => setCode(event.target.value)}
-        inputMode={inputMode}
+        inputMode={recovery ? 'text' : 'numeric'}
         autoComplete="one-time-code"
-        pattern={pattern}
+        autoCapitalize="none"
+        spellCheck={false}
+        pattern={recovery ? '.{12,20}' : '[0-9 ]{6,7}'}
+        patternMessage={
+          recovery
+            ? 'Enter the whole recovery code, as it was given to you.'
+            : 'Enter the six digits your app shows, without letters.'
+        }
         required
         maxLength={32}
-        aria-describedby={error ? 'two-step-error' : undefined}
+        {...(recovery ? {} : { size: 8 })}
       />
-      {error && (
-        <p id="two-step-error" className="notice error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={busy}>
-        {busy ? 'Checking…' : submit}
-      </button>
-    </form>
+    </Form>
   );
 }
 
@@ -70,14 +70,15 @@ export function RecoveryCodes({
         signs you in once if you lose your authenticator app. You won’t see them
         again.
       </p>
-      <ol className="recovery-codes">
+      <ol className="recovery-codes" aria-label="Recovery codes">
         {codes.map((code) => (
           <li key={code}>
             <code>{code}</code>
           </li>
         ))}
       </ol>
-      <div className="import-actions">
+      <div className="button-row">
+        <Button onClick={done}>I’ve saved my codes</Button>
         <ActionButton
           action={async () => {
             await navigator.clipboard.writeText(codes.join('\n'));
@@ -85,9 +86,6 @@ export function RecoveryCodes({
         >
           Copy codes
         </ActionButton>
-        <button type="button" onClick={done}>
-          I’ve saved my codes
-        </button>
       </div>
     </>
   );
@@ -97,15 +95,20 @@ export function RecoveryCodes({
 export function TwoStepSetup({
   csrf,
   done,
+  block = true,
 }: {
   csrf: string;
   done: () => void;
+  /** Full-width buttons (the sign-in column); off inside settings. */
+  block?: boolean;
 }) {
   const [setup, setSetup] = useState<{
     setupKey: string;
     otpauthUri: string;
   }>();
   const [codes, setCodes] = useState<string[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   if (codes) return <RecoveryCodes codes={codes} done={done} />;
   if (!setup)
     return (
@@ -114,40 +117,67 @@ export function TwoStepSetup({
           You’ll need an authenticator app on your phone, such as Google
           Authenticator or Microsoft Authenticator.
         </p>
-        <ActionButton
-          className=""
-          action={async () =>
-            setSetup(await request('/auth/mfa/enrol', { csrf, method: 'POST' }))
-          }
+        <Button
+          block={block}
+          busy={busy}
+          onClick={() => {
+            setBusy(true);
+            setError('');
+            void request<{ setupKey: string; otpauthUri: string }>(
+              '/auth/mfa/enrol',
+              { csrf, method: 'POST' },
+            )
+              .then(setSetup)
+              .catch((failure: unknown) =>
+                setError(
+                  failure instanceof Error
+                    ? failure.message
+                    : 'Setup didn’t start. Try again.',
+                ),
+              )
+              .finally(() => setBusy(false));
+          }}
         >
           Set up my authenticator app
-        </ActionButton>
+        </Button>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
       </>
     );
   return (
     <>
-      <ol className="two-step-steps">
+      <ol className="steps">
         <li>
-          On this phone,{' '}
-          <a href={setup.otpauthUri}>open the link in your authenticator app</a>
-          . On another device, add an account in the app and type this key:
+          <p>
+            On this phone,{' '}
+            <a href={setup.otpauthUri}>
+              open the link in your authenticator app
+            </a>
+            . On another device, add an account in the app and type this key:
+          </p>
           <p className="setup-key" aria-label="Setup key">
-            <code>{setup.setupKey}</code>
+            {setup.setupKey}
           </p>
         </li>
-        <li>Enter the six-digit code the app shows.</li>
+        <li>
+          <p>Enter the six-digit code the app shows.</p>
+          <CodeForm
+            label="Six-digit code"
+            submit="Turn on two-step sign-in"
+            block={block}
+            action={async (code) => {
+              const result = await request<{ recoveryCodes: string[] }>(
+                '/auth/mfa/enrol/confirm',
+                { csrf, body: { code } },
+              );
+              setCodes(result.recoveryCodes);
+            }}
+          />
+        </li>
       </ol>
-      <CodeForm
-        label="Six-digit code"
-        submit="Turn on two-step sign-in"
-        action={async (code) => {
-          const result = await request<{ recoveryCodes: string[] }>(
-            '/auth/mfa/enrol/confirm',
-            { csrf, body: { code } },
-          );
-          setCodes(result.recoveryCodes);
-        }}
-      />
     </>
   );
 }
@@ -166,77 +196,75 @@ export function TwoStepScreen({
   const refresh = async () => done(await request<Session>('/auth/session'));
   const enrolled = session.mfa?.enrolled ?? false;
   return (
-    <main className="join-shell">
-      <Brand />
-      <section className="join-panel">
-        <h1>{enrolled ? 'Enter your code.' : 'Turn on two-step sign-in.'}</h1>
-        {enrolled ? (
-          recovery ? (
-            <CodeForm
-              label="Recovery code"
-              submit="Sign in with recovery code"
-              pattern=".{12,20}"
-              inputMode="text"
-              action={async (code) => {
-                await request('/auth/mfa/recovery', {
-                  csrf: session.csrfToken,
-                  body: { code },
-                });
-                await refresh();
-              }}
-            />
-          ) : (
-            <>
-              <p>Open your authenticator app and enter the six-digit code.</p>
-              <CodeForm
-                label="Six-digit code"
-                submit="Continue"
-                action={async (code) => {
-                  await request('/auth/mfa/verify', {
-                    csrf: session.csrfToken,
-                    body: { code },
-                  });
-                  await refresh();
-                }}
-              />
-            </>
-          )
-        ) : (
-          <>
-            <p>
-              Your role can change company settings and payroll, so your account
-              needs a code from your phone as well as your password.
-            </p>
-            <TwoStepSetup
-              csrf={session.csrfToken}
-              done={() => void refresh()}
-            />
-          </>
-        )}
-        <div className="two-step-links">
-          {enrolled && (
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setRecovery((value) => !value)}
-            >
-              {recovery ? 'Use my authenticator app' : 'Use a recovery code'}
-            </button>
-          )}
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              void request('/auth/logout', {
-                method: 'POST',
+    <AuthLayout
+      title={enrolled ? 'Enter your code.' : 'Turn on two-step sign-in.'}
+      lead={
+        <p>
+          {!enrolled
+            ? 'Your role can change company settings and payroll, so your account needs a code from your phone as well as your password.'
+            : recovery
+              ? 'Enter one of the recovery codes you saved when you set up two-step sign-in.'
+              : 'Open your authenticator app and enter the six-digit code.'}
+        </p>
+      }
+    >
+      {enrolled ? (
+        recovery ? (
+          <CodeForm
+            key="recovery"
+            label="Recovery code"
+            submit="Sign in with recovery code"
+            recovery
+            action={async (code) => {
+              await request('/auth/mfa/recovery', {
                 csrf: session.csrfToken,
-              }).finally(signOut);
+                body: { code },
+              });
+              await refresh();
             }}
-          >
-            Sign out
-          </button>
-        </div>
-      </section>
-    </main>
+          />
+        ) : (
+          <CodeForm
+            key="code"
+            label="Six-digit code"
+            hint={`For ${session.user.email}. A new code appears every 30 seconds.`}
+            submit="Continue"
+            action={async (code) => {
+              await request('/auth/mfa/verify', {
+                csrf: session.csrfToken,
+                body: { code },
+              });
+              await refresh();
+            }}
+          />
+        )
+      ) : (
+        <TwoStepSetup csrf={session.csrfToken} done={() => void refresh()} />
+      )}
+      {enrolled && (
+        <button
+          type="button"
+          className="text-button auth-inline-link auth-inline-link--after"
+          onClick={() => setRecovery((value) => !value)}
+        >
+          {recovery ? 'Use my authenticator app' : 'Use a recovery code'}
+        </button>
+      )}
+      <p className="auth-switch">
+        Not you, or finishing later?
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => {
+            void request('/auth/logout', {
+              method: 'POST',
+              csrf: session.csrfToken,
+            }).finally(signOut);
+          }}
+        >
+          Sign out
+        </button>
+      </p>
+    </AuthLayout>
   );
 }
