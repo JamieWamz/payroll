@@ -24,3 +24,16 @@ _Summary goes here at the end of the session._
   headers, log-PII test and CI audit gate pushed, ops docs and scripts
   uncommitted). Resumed all three after the reset. Usage limits are now a
   scheduling risk for the remaining work.
+- B finished partial-month proration (4 commits; API 494, web 68, payroll
+  and payslip e2e green). Reports deferred; a tested draft patch is kept in
+  the lead's scratchpad, not on any branch. Sent to the reviewer.
+- D paused with 7 of 8 deliverables pushed; resumed only to finish the
+  performance baseline. Flags: audit gate red on the known `fast-uri`
+  advisory (lockfile fix needed), Accountants can download TPIN/bank numbers
+  in reports without `employee.sensitive.view`, 1,000-employee run cap,
+  250-employee import commit cap.
+- C stopped at the agreed scope: foundation (palette, self-hosted Fraunces
+  and Inter, components, contrast test) and the signed-out account screens,
+  with after-screenshots and visual checks. Shell, Team, Password and
+  sign-in, Notifications, My Work and People remain.
+- A (import fixtures and scale) started in B's slot.
