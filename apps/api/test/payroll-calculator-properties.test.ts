@@ -40,10 +40,7 @@ function generator(seed: number) {
     const roll = next();
     if (roll < 0.1) return 0n;
     if (roll < 0.25)
-      return (
-        BigInt([510000, 710000, 920000, 3416400][int(0, 3)]!) +
-        BigInt(int(-2, 2))
-      );
+      return edges[int(0, edges.length - 1)]! + BigInt(int(-2, 2));
     const kwacha = roll < 0.6 ? int(0, 10_000) : int(0, maxKwacha);
     return BigInt(kwacha) * 100n + BigInt(int(0, 99));
   };
@@ -68,6 +65,17 @@ const napsaCap = toMinor(parameters.napsa['employeeMonthlyCap']!);
 const napsaEmployerCap = toMinor(parameters.napsa['employerMonthlyCap']!);
 const nhimaRate = basisPoints(parameters.nhima['employeeRatePercent']!);
 const min = (a: bigint, b: bigint) => (a < b ? a : b);
+/**
+ * Amounts the generator favours, all read from the TEST configuration: each
+ * bounded PAYE band's monthly upper limit and the earnings at which the
+ * NAPSA employee cap is reached (cap ÷ rate).
+ */
+const edges: readonly bigint[] = [
+  ...parameters.paye.bands
+    .filter((band) => band.upTo !== null)
+    .map((band) => toMinor(band.upTo!)),
+  (napsaCap * 10_000n) / napsaRate,
+];
 
 /** Independent oracle for cumulative PAYE, written from ADR 0011. */
 function oraclePaye(cumulative: bigint, month: number, before: bigint) {

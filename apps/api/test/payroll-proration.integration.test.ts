@@ -260,6 +260,15 @@ describe.runIf(url && migrationUrl)('partial-month proration', () => {
             tpin: `30000${person.number.replace(/\D/g, '').padStart(5, '0')}`,
             napsaNumber: `NAPSA-${person.number}`,
             nhimaNumber: `NHIMA-${person.number}`,
+            // New starters this tax year state their earlier employment
+            // explicitly; zero here means "none". P-006 records nothing.
+            ...(person.number === 'P-006'
+              ? {}
+              : {
+                  openingAsOf: '2026-03-31',
+                  openingTaxableIncome: '0.00',
+                  openingPaye: '0.00',
+                }),
           },
         },
         200,
@@ -368,7 +377,7 @@ describe.runIf(url && migrationUrl)('partial-month proration', () => {
     );
     expect(incomplete.statusCode).toBe(400);
     expect(incomplete.json<{ message: string }>().message).toContain(
-      'P-006: tax history is incomplete',
+      'P-006: joined during this tax year. In the employee profile, record opening balances for earlier employment this tax year, or zero if none',
     );
     await cancel(history, 1);
   });

@@ -205,6 +205,18 @@ export function prorate(value: {
       .filter(({ line }) => line.code === code);
     if (new Set(forCode.map(({ line }) => line.kind)).size !== 1)
       throw invalidProration('code_used_for_earning_and_deduction');
+    // Same rule as the database's no-overlap triggers, checked here too so
+    // the allocation never counts a day twice for one code.
+    for (let i = 0; i < forCode.length; i++)
+      for (let j = i + 1; j < forCode.length; j++) {
+        const a = forCode[i]!.interval;
+        const b = forCode[j]!.interval;
+        if (
+          (a.endsOn === null || a.endsOn >= b.startsOn) &&
+          (b.endsOn === null || b.endsOn >= a.startsOn)
+        )
+          throw invalidProration('overlapping_intervals');
+      }
     const covered = forCode.filter(({ line }) => line.coveredDays > 0);
     if (!covered.length) continue;
     const coveredDays = covered.reduce(
