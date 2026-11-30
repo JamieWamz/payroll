@@ -23,7 +23,9 @@ function stubPolicy(prorationMethod: string) {
 describe('partial-month pay setting', () => {
   it('lets someone who can edit pay choose the method', async () => {
     stubPolicy('working-days');
-    render(<ProrationSetting base="/api/companies/c" csrf="t" canEdit />);
+    render(
+      <ProrationSetting base="/api/companies/c" csrf="t" canView canEdit />,
+    );
     const select = await screen.findByLabelText(
       'When someone starts, leaves or changes pay mid-month',
     );
@@ -33,10 +35,29 @@ describe('partial-month pay setting', () => {
     ).toBeTruthy();
   });
 
+  it('does not ask for the policy without company.view', () => {
+    const fetcher = stubPolicy('calendar-days');
+    const { container } = render(
+      <ProrationSetting
+        base="/api/companies/c"
+        csrf="t"
+        canView={false}
+        canEdit={false}
+      />,
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(container.textContent).toBe('');
+  });
+
   it('is read-only without permission to edit pay', async () => {
     stubPolicy('calendar-days');
     render(
-      <ProrationSetting base="/api/companies/c" csrf="t" canEdit={false} />,
+      <ProrationSetting
+        base="/api/companies/c"
+        csrf="t"
+        canView
+        canEdit={false}
+      />,
     );
     expect(
       await screen.findByText(

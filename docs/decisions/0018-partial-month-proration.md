@@ -56,7 +56,11 @@ reduced) is not verified.
 - A person who joined after January this tax year is not asked for payroll
   runs for their own months before joining, but must have reviewed opening
   balances recorded (taxable income and PAYE from earlier employment this
-  tax year, or zero if none). Without them calculation is refused; nothing is
+  tax year, or zero if none), dated at the end of the month before they
+  joined. An earlier date would leave months unstated and is refused; a
+  later date is accepted for a takeover, where the balance also covers this
+  employer's months paid outside ZamPayroll. Without them calculation is
+  refused; nothing is
   assumed about earlier employers (open question S-new-2). Rehires with
   earlier payroll this year keep the ordinary rule.
 

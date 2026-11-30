@@ -128,6 +128,7 @@ export function Payroll({
       <ProrationSetting
         base={base}
         csrf={csrf}
+        canView={can('company.view')}
         canEdit={can('compensation.edit')}
       />
     </div>

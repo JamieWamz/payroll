@@ -373,7 +373,7 @@ export async function prepareInputs(
       joinedMonth > contextStart &&
       e.startsOn.slice(0, 4) === year &&
       !history.some((h) => h.paymentDate < joinedMonth);
-    let openingRecorded = false;
+    let openingStartsOn: string | null = null;
     if (details.openingAsOf) {
       const d = parseLocalDate(details.openingAsOf);
       if (d >= p.period.startsOn)
@@ -391,7 +391,7 @@ export async function prepareInputs(
             `${label}: opening balances must be dated at a month end.`,
           );
         if (openingStart > contextStart) contextStart = openingStart;
-        openingRecorded = true;
+        openingStartsOn = openingStart;
         taxable = parseDecimalMoney(
           details.openingTaxableIncome,
           parseCurrencyCode('ZMW'),
@@ -407,7 +407,11 @@ export async function prepareInputs(
       }
     }
     if (joinedThisYear) {
-      if (!openingRecorded)
+      // The balance must reach at least the month before they joined: an
+      // earlier date would leave months of other employers' pay unstated.
+      // A later date is a takeover, where the balance also covers this
+      // employer's months paid outside ZamPayroll.
+      if (openingStartsOn === null || openingStartsOn < joinedMonth)
         throw new ApiError(
           400,
           `${label}: joined during this tax year. In the employee profile, record opening balances for earlier employment this tax year, or zero if none, dated at the end of the month before they joined.`,
