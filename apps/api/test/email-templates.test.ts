@@ -28,6 +28,24 @@ describe('email templates', () => {
     expect(email.text).toContain('as Accountant');
   });
 
+  it('tells an invited employee they need their employee number, without giving it', () => {
+    const employee = renderEmail(
+      'invitation',
+      { companyName: 'Fixture School', employeeInvitation: 'true' },
+      'token',
+      context,
+    );
+    expect(employee.text).toContain('employee number');
+    expect(employee.text).toContain('48 hours');
+    const staff = renderEmail(
+      'invitation',
+      { companyName: 'Fixture School' },
+      'token',
+      context,
+    );
+    expect(staff.text).not.toContain('employee number');
+  });
+
   it('escapes company names in HTML', () => {
     const email = renderEmail(
       'invitation',

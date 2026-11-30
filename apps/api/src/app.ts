@@ -20,6 +20,7 @@ import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { meRoutes } from './routes/me.js';
+import { employeeLoginRoutes } from './routes/employee-logins.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
 import { mfaRoutes } from './routes/mfa.js';
 import { notificationRoutes } from './routes/notifications.js';
@@ -126,6 +127,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(meRoutes, { database, environment, prefix: '/api' });
+  await app.register(employeeLoginRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
   await app.register(notificationRoutes, {
     database,
     environment,

@@ -286,7 +286,12 @@ describe.runIf(
       allTableNames.map((tableName) => ({
         migratorAllPolicies: 1,
         runtimeCommands:
-          tableName === 'user_accounts' ? [] : ['INSERT', 'SELECT', 'UPDATE'],
+          tableName === 'user_accounts'
+            ? []
+            : tableName === 'company_memberships'
+              ? // Plus the restrictive access-scope policy (ADR 0017).
+                ['ALL', 'INSERT', 'SELECT', 'UPDATE']
+              : ['INSERT', 'SELECT', 'UPDATE'],
         tableName,
       })),
     );
