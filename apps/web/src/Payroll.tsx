@@ -299,7 +299,8 @@ function PreparePayroll({
               ))}
             </select>
             <small>
-              Payroll covers the whole month. Part months are not supported yet.
+              Payroll covers the whole month. People who start or leave during
+              it are paid for the days worked.
             </small>
           </div>
 

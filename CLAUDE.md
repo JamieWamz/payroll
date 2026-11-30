@@ -92,7 +92,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - A run pins one period and one verified statutory configuration that covers the _whole_ period, and stores immutable employee input/result snapshots and normalized component lines.
 - Calculation batches are rejected unless there is exactly one result per selected employee, references match, and totals reconcile: gross = earnings; statutory = PAYE + NAPSA + NHIMA; net = gross − statutory − other deductions.
 - Lifecycle rules are enforced in both `modules/payroll/domain/payroll-run.ts` and DB triggers and CHECK constraints. Keep them in sync whenever you add a state.
-- MVP: one run per period; full calendar months only. Partial-month employment and mid-month changes are rejected.
+- One run per period, and a period is a full calendar month. Starters, leavers and day-boundary pay changes are prorated by the company's partial-month setting (calendar or working days, pinned into each input snapshot; ADR 0018). New starters this tax year need opening balances dated no earlier than the month before they joined.
 
 **Statutory configuration** (ADR 0005/0012): company-scoped draft → verified → retired versions with no overlapping effective periods.
 

@@ -760,7 +760,7 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
           field: 'startsOn',
           severity: 'warning',
           message:
-            "Starts partway through your first payroll month. ZamPayroll can't pay part-months yet, so pay this person from the next month.",
+            'Starts partway through your first payroll month. That month is paid for the days worked, using the partial-month setting on the Payroll page. If they joined after January, record their opening balances for this tax year (zero if none) before the first run.',
         });
     }
     rows.push(working);
