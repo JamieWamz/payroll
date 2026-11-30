@@ -1,0 +1,155 @@
+# Personal data in ZamPayroll
+
+> [!IMPORTANT]
+> This is an engineering inventory and a set of **proposals** for the product
+> owner and a lawyer. It is not legal advice and draws no conclusion about what
+> the Zambia Data Protection Act No. 3 of 2021 requires. Every retention period
+> below is a proposal to be confirmed (open questions P5 and P6), and nothing
+> here has been implemented as an automatic deletion job.
+
+Written 2026-11-30 from the schema at migration `20261207000000`, `apps/api/src`, and the deployment files. Re-check
+it whenever a migration adds a column that holds personal data.
+
+## 1. Whose data
+
+- **Users**: people who sign in (Owners, staff with a role, and employees who
+  accepted an invitation). Users are global identities; company access is a
+  membership (ADR 0002, 0017).
+- **Employees**: people paid by a customer company, whether or not they ever
+  sign in.
+- **Invitees**: email addresses that received an operator or company
+  invitation but may never have registered.
+
+ZamPayroll acts for the customer company, which decides whose payroll it runs;
+the controller/processor split, registration with the Data Protection
+Commissioner and the hosting region's transfer position are open question P6.
+
+## 2. Inventory
+
+All tables are in the `app` schema of one PostgreSQL database. "RLS" means
+forced row-level security scoped to the company (CLAUDE.md, ADR 0017).
+
+| Table                                                    | Personal data                                                                                                                                                  | Protection                                                                                                                                                                                    |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_accounts`                                          | email, display name                                                                                                                                            | Global table; runtime reaches other users' rows only through reviewed functions.                                                                                                              |
+| `password_credentials`                                   | Argon2id password verifier, failed attempts, lock time                                                                                                         | No runtime table access; security-definer functions only.                                                                                                                                     |
+| `sessions`                                               | user id, SHA-256 digests of session and CSRF tokens, timestamps                                                                                                | Digests only; no runtime table access.                                                                                                                                                        |
+| `mfa_totp_credentials`, `mfa_recovery_codes`             | TOTP secret (AES-256-GCM, `DATA_ENCRYPTION_KEY`), recovery-code digests                                                                                        | Encrypted / digested; no runtime table access.                                                                                                                                                |
+| `password_reset_requests`                                | user id, token digest, timestamps                                                                                                                              | Digest only; no runtime table access.                                                                                                                                                         |
+| `workspace_invitations`, `workspace_invitation_events`   | invitee email, company name, token digest, operator name                                                                                                       | Operator-only (migration role).                                                                                                                                                               |
+| `company_invitations`                                    | invitee email, role, linked employee, token digest                                                                                                             | RLS; `users.manage` / `employee.invite`.                                                                                                                                                      |
+| `company_memberships`, `membership_roles`                | which user belongs to which company with which role; link to an employee                                                                                       | RLS.                                                                                                                                                                                          |
+| `employees`                                              | employee number, given/middle/family name, status                                                                                                              | RLS; company-wide read needs `employee.view`, otherwise the caller's own row.                                                                                                                 |
+| `employments`                                            | position title, start and end dates                                                                                                                            | RLS, as above.                                                                                                                                                                                |
+| `employee_payroll_details`                               | `details` jsonb: **NRC, TPIN, NAPSA and NHIMA numbers, bank name, account name and number, branch and bank codes**, opening PAYE balances                      | RLS; reading the identifiers needs `employee.sensitive.view` and appends `employee.sensitive-viewed` (group names only, never values). **Not encrypted at field level (P4).**                 |
+| `salaries`, `compensation_components`                    | pay amounts and allowances/deductions per employment                                                                                                           | RLS; `compensation.view`.                                                                                                                                                                     |
+| `payroll_run_employees`, `payroll_run_components`        | immutable input and result snapshots per employee: name, number, identifiers and bank details as they were at the run, earnings, PAYE, NAPSA, NHIMA, net pay   | RLS; `payroll.view`; employees see only their own lines on finalized runs. Finalized rows are immutable by design (CLAUDE.md).                                                                |
+| `payroll_filing_events`                                  | operator notes and references                                                                                                                                  | RLS. Notes are free text: users could type personal data.                                                                                                                                     |
+| `employee_import_drafts`                                 | the uploaded workbook (all its columns, which can include NRC, TPIN, bank and salary), mapping state, file name and SHA-256                                    | RLS; the workbook is cleared when the draft expires (120 minutes, `app.purge_expired_import_drafts()`, hourly) or is committed/cancelled.                                                     |
+| `employee_import_batches`, `employee_import_batch_items` | file name, per-row action, employee number, `before` values for undo, report                                                                                   | RLS; kept indefinitely today.                                                                                                                                                                 |
+| `employee_import_column_memory`                          | normalized header names only                                                                                                                                   | RLS.                                                                                                                                                                                          |
+| `notifications`                                          | recipient membership, kind, params (for example a run code)                                                                                                    | Readable only by the recipient.                                                                                                                                                               |
+| `email_outbox`                                           | recipient email address, template, params; one-time tokens in `secret_ciphertext` (encrypted, cleared after sending)                                           | No runtime table access; reviewed functions only. Addresses stay after sending.                                                                                                               |
+| `audit_events`                                           | actor user id, company, event type, target id, request id, source IP **fingerprint** (SHA-256, not the address), small flat metadata without secrets or values | Append-only; the runtime cannot read or change it directly. Viewing NRC/TPIN/bank appends `employee.sensitive-viewed`; every payroll document download appends `payroll.document-downloaded`. |
+| `company_payroll_settings`                               | employer TPIN, NAPSA and NHIMA numbers                                                                                                                         | RLS. Employer data, not personal for a company; may be personal for a sole trader.                                                                                                            |
+
+Not personal data: statutory configurations and sources, gratuity policies,
+roles and permission catalogues, payroll periods, operations settings.
+
+## 3. Who can see it
+
+Roles come from `apps/api/src/modules/identity-access/domain/rbac.ts`:
+
+| Data                                   | Owner, Administrator | HR Manager   | Payroll Manager | Accountant | Manager | Employee (self only)   |
+| -------------------------------------- | -------------------- | ------------ | --------------- | ---------- | ------- | ---------------------- |
+| Names, numbers, employment             | yes                  | yes          | yes             | no         | no      | own profile            |
+| NRC, TPIN, NAPSA, NHIMA, bank (screen) | yes, audited         | yes, audited | yes, audited    | no         | no      | no                     |
+| Pay (salary, components)               | yes                  | view         | view and edit   | no         | no      | own finalized payslips |
+| Payroll runs and lines                 | yes                  | no           | yes             | view       | no      | own finalized payslips |
+| Reports and exports (`reports.view`)   | yes                  | no           | yes             | **yes**    | no      | no                     |
+| Audit (`audit.view`)                   | yes                  | no           | no              | no         | no      | no                     |
+
+Point to review: payroll documents (register, payslips, payment and authority
+schedules) print employee TPIN, NAPSA and NHIMA numbers and bank account
+numbers (`modules/payroll/application/documents.ts`). An Accountant has
+`reports.view` but not `employee.sensitive.view`, so they can obtain these
+identifiers through downloads, which are audited as `payroll.document-downloaded`
+but not as `employee.sensitive-viewed`. This may be intended (accountants file
+returns); listed as P-new-D2 in `docs/workstreams/d.md`.
+
+Operators with database access (the migration role or the PostgreSQL
+superuser) can read everything, including backups. Their access is outside the
+application's audit trail; see `docs/runbook.md`.
+
+## 4. Where it is stored or travels
+
+- **PostgreSQL**: everything above. Staging and production use Neon in a
+  region not yet chosen (P6). Encryption at rest is the provider's.
+- **Backups**: `pg_dump` archives contain every table, including password
+  verifiers, encrypted TOTP secrets and all identifiers. `scripts/ops/backup.sh`
+  writes them mode 600 outside the repository; production backups need
+  encrypted, access-controlled off-site storage (runbook).
+- **Email**: the SMTP provider (P2) receives recipient addresses, the
+  rendered message text and one-time links. Development writes `.eml`
+  files to the git-ignored `.mail-outbox/`.
+- **Browser**: the session cookie (HttpOnly, `SameSite=Strict`, `Path=/api`)
+  and CSRF cookie; `localStorage` holds only the theme choice. Downloaded
+  PDF/CSV files land on the user's device, outside our control.
+- **Logs** (stdout/stderr of the API and the web Nginx; Docker keeps 5 × 10 MB
+  per container): API lines carry the method, the route _pattern_ (never the
+  raw URL, so no company, employee or run ids and no query strings), status,
+  duration and a random request id; failures carry only an error class and a
+  code. Nginx logs request id, method, status, bytes and duration, and neither
+  the URL nor the client address. No bodies, cookies or headers are logged.
+  This is tested by `apps/api/test/log-privacy.integration.test.ts`, which
+  drives a failed sign-in, a password reset, NRC/TPIN/bank details and a
+  payslip PDF and finds none of the fictional values in the output. The outer
+  OCI Nginx (deploy/nginx) uses the default access log format, which **does**
+  record client IP addresses and full URLs; the operator should set a format
+  like the bundled one, or decide a retention period for it.
+
+## 5. Proposed retention defaults (for the owner and a lawyer)
+
+The runtime database role has no `DELETE` privilege and the only sanctioned
+runtime hard delete is the import undo (ADR 0015). Any purge below therefore
+needs a reviewed security-definer function or an operator job, and an ADR.
+Payroll records themselves are not in this table: how long finalized payroll,
+payslips and the identifiers in their snapshots must be kept (tax and
+employment record-keeping duties) is for the lawyer and accountant, and the
+immutability rule means expiry would be anonymisation, not editing.
+
+| Data                                          | Proposed default                                                                                                                               | Reasoning                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Audit events                                  | Keep as long as the payroll records they explain, proposed 7 years after the end of the tax year, then delete                                  | They prove who changed or viewed payroll; useless once the records they explain are gone. |
+| Notifications                                 | Delete 12 months after creation (read or not)                                                                                                  | Convenience only.                                                                         |
+| Email outbox                                  | Clear `to_address` and `params` 30 days after sending or final failure; delete the row after 90 days                                           | Needed only for delivery troubleshooting. Secrets are already cleared after sending.      |
+| Sessions                                      | Delete 30 days after absolute expiry or revocation                                                                                             | Incident review window; digests only.                                                     |
+| Password reset requests                       | Delete 30 days after use or expiry                                                                                                             | Same.                                                                                     |
+| MFA recovery codes                            | Delete used or replaced codes when a new set is issued                                                                                         | No value after use.                                                                       |
+| Import drafts                                 | Workbook cleared after 120 minutes (done); delete the draft row 30 days after it closes                                                        | The workbook is the sensitive part and already expires.                                   |
+| Import batches and items (`before`, `report`) | Drop `before` values once undo is no longer possible (first payroll run including the employees), keep counts                                  | `before` holds old personal values only to support undo.                                  |
+| Company and workspace invitations             | Delete or anonymise the email 12 months after acceptance, revocation or expiry                                                                 | Accepted invitations are recorded as memberships; the token is already a digest.          |
+| Accounts of people who left                   | Per P9: today kept until HR disables the login; propose anonymising user accounts with no active membership after the payroll retention period | Needs the P9 answer.                                                                      |
+| Operational logs                              | 30 days in the log store, 90 days at most                                                                                                      | No personal data by design; short retention limits the damage of a mistake.               |
+| Backups                                       | Daily for 35 days, monthly for 12 months, encrypted                                                                                            | Restore window versus copies of personal data; restored data must honour later deletions. |
+
+## 6. Open questions
+
+Existing (docs/open-questions.md):
+
+- **P4** Field-level encryption of NRC, passport and bank details, and how to
+  search them (keyed hash). Today they are plain jsonb protected by RLS,
+  permissions and audit; backups and anyone with database access see them.
+- **P5** Retention of audit events, notifications and the email outbox: the
+  proposals in section 5.
+- **P6** Registration with the Data Protection Commissioner, controller versus
+  processor, and cross-border transfer for the hosting region.
+- **P7** Owner account recovery when both authenticator and recovery codes are
+  lost: today only a database operator can reset it, which is itself an
+  unaudited access to personal data (runbook).
+
+New (see `docs/workstreams/d.md`): retention jobs need an ADR because they are
+runtime deletes; Accountant access to identifiers through reports; subject
+access and correction requests (who handles them, and how corrections interact
+with immutable finalized payroll); breach notification duty and timeline; the
+outer Nginx access log format.
