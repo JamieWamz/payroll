@@ -1,0 +1,230 @@
+# Operations runbook
+
+For the person operating a ZamPayroll deployment. It covers backups and
+restores, key and password rotation, incident steps, stuck email and logs.
+Deployment itself is in [DEPLOYMENT.md](../DEPLOYMENT.md); what personal data
+exists and where is in [data-protection.md](data-protection.md).
+
+Never paste a connection string, password, key or token into a ticket, chat or
+shell history. The scripts below print none.
+
+## 1. Backups
+
+### Local or Compose PostgreSQL
+
+```sh
+scripts/ops/backup.sh                       # database in DATABASE_URL
+scripts/ops/backup.sh --database zampayroll --out /secure/backups
+```
+
+The script runs `pg_dump --format=custom` inside the Compose `postgres`
+container as `POSTGRES_USER` over the container's local socket, so no password
+travels on a command line. It writes `<database>-<UTC time>.dump` with mode
+600 in a mode 700 directory (default `~/zampayroll-backups`, outside the
+repository so a dump can never be committed), checks the archive with
+`pg_restore --list`, and prints its size and SHA-256. A backup contains every
+table, including password verifiers, encrypted TOTP secrets and employee
+NRC/TPIN/bank details: treat it as the most sensitive file you hold.
+
+### Neon staging and production
+
+Neon keeps its own point-in-time history (check the plan's retention window);
+that protects against operator mistakes but lives in the same provider. Also
+take a logical backup to storage you control, from a machine that is allowed
+to reach Neon, with the migration role (it owns the schema):
+
+```sh
+umask 077
+pg_dump --format=custom --compress=6 --no-password \
+  --file "zampayroll-$(date -u +%Y%m%dT%H%M%SZ).dump" \
+  "$(cat /run/secrets/zampayroll_migration_url)"
+```
+
+Use a `pg_dump` of the same major version as the server (18). The URL comes
+from a root-only secrets file or `PGPASSFILE`, never typed inline.
+
+### Suggested schedule (proposal for the owner)
+
+- Before every migration or release: one backup, kept until the next release
+  is confirmed healthy (DEPLOYMENT.md checklist).
+- Daily: one logical backup, kept 35 days.
+- Monthly: the first daily backup of the month, kept 12 months.
+- Storage: encrypted at rest (for example `age` or `gpg` to a key held
+  offline), off the database host and off the Neon account, access limited to
+  two named people. Record each backup's SHA-256.
+- Retention of backups is also a data-protection question (data-protection.md,
+  P5); restored data must honour deletions made after the backup was taken.
+
+## 2. Restore drill
+
+Restore into a scratch database, never over the live one, at least monthly and
+after every schema change:
+
+```sh
+scripts/ops/backup.sh --database zampayroll_ws_d
+scripts/ops/restore.sh --file ~/zampayroll-backups/zampayroll_ws_d-<time>.dump \
+  --target zampayroll_restore_drill
+diff <(scripts/ops/row-counts.sh zampayroll_ws_d) \
+     <(scripts/ops/row-counts.sh zampayroll_restore_drill)
+```
+
+`restore.sh` creates the target if it does not exist, prepared like
+`docker/postgres/init` (no `PUBLIC` connect, roles' search paths), refuses a
+target that already holds the `app` schema, and refuses the application
+database (the one in `DATABASE_URL`, or `POSTGRES_DB`) unless
+`--allow-main-database` is given. It restores in a single transaction and
+stops at the first error, then prints per-table row counts (as the superuser,
+so row-level security hides nothing).
+
+After a drill, also:
+
+1. Point a local API at the scratch database (`DATABASE_URL` with the
+   `zampayroll_app` role) and check `/api/health/ready`, sign-in and one payroll
+   document download.
+2. Record the time the restore took and the backup's age: those are your
+   measured recovery time and recovery point.
+3. Drop the scratch database (`DROP DATABASE zampayroll_restore_drill;` as the
+   admin user) once the drill is recorded; it holds real data if the backup did.
+
+**Drill performed for this runbook** (2026-11-30, local Compose PostgreSQL
+18.4): see "Restore drill record" in `docs/workstreams/d.md` for the commands,
+timings and the row-count comparison.
+
+### Restoring over the live database (real incident only)
+
+1. Stop the API (`docker compose stop api web`) so nothing writes.
+2. Take a fresh backup of the current state, even if it is damaged.
+3. `scripts/ops/restore.sh --file <backup> --target <live db> --allow-main-database`
+   (drops and recreates every object in one transaction).
+4. Run `npm run db:migrate` with the image matching the backup's schema, start
+   the API, check health, sign-in and the latest payroll runs.
+5. Finalized payroll after the backup point is lost and must be re-entered
+   through the normal workflow; never patch payroll tables by hand.
+
+## 3. Rotating `DATA_ENCRYPTION_KEY`
+
+`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets and
+the one-time tokens in pending outbox emails with AES-256-GCM. Each ciphertext
+starts with its key id, and the keyring
+(`apps/api/src/shared/security/data-encryption.ts`) decrypts with any key it
+holds while encrypting only with the current one.
+
+`DATA_ENCRYPTION_PREVIOUS_KEYS` (comma-separated, same format) lists retired
+keys that may still be needed for decryption. To rotate:
+
+1. Generate a new key with a new id:
+   `node -e "console.log('k2:'+require('crypto').randomBytes(32).toString('base64'))"`
+   (run it where the output goes straight into the secrets store).
+2. Set `DATA_ENCRYPTION_KEY` to the new key and add the old one to
+   `DATA_ENCRYPTION_PREVIOUS_KEYS`. Restart the API. New values use `k2`; old
+   TOTP secrets and pending emails still decrypt.
+3. Keep the old key listed for as long as any value uses it. Outbox tokens
+   expire within hours, but **TOTP secrets keep their key id until the user
+   sets up two-step sign-in again**; there is no re-encryption job yet
+   (docs/workstreams/d.md). Find remaining users of a key id as the database
+   admin: `SELECT count(*) FROM app.mfa_totp_credentials WHERE secret_ciphertext LIKE 'k1.%';`
+4. Remove the old key only when that count is zero (or after asking those
+   users to set up two-step sign-in again).
+
+If a key is **compromised**, rotate as above, then ask every user with a TOTP
+credential under the old key id to set it up again, and revoke their sessions
+(section 4). Removing a key without that makes those users' two-step sign-in
+fail, and the only recovery today is a database operator (P7).
+
+## 4. Revoking sessions in an incident
+
+Sessions are opaque random tokens; the database keeps only SHA-256 digests,
+idle expiry 30 minutes and absolute expiry 8 hours by default.
+
+- One user: a password reset (`/api/auth/password-reset`) revokes every session
+  of that user. HR can also disable an employee login.
+- Everyone, immediately (suspected token theft), as the database admin:
+
+  ```sql
+  UPDATE app.sessions SET revoked_at = statement_timestamp()
+  WHERE revoked_at IS NULL;
+  ```
+
+  Every user must sign in again. Record who ran it and why, because direct
+  database changes are outside the application's audit trail.
+
+- Also consider rotating `DATA_ENCRYPTION_KEY` (section 3) and the database
+  passwords (section 5) if the host was compromised, and preserve logs first.
+
+Personal-data incidents also need the owner's and a lawyer's assessment of
+notification duties (data-protection.md, P6).
+
+## 5. Rotating database role passwords
+
+Role passwords live in PostgreSQL, not in `.env`: changing `.env` alone does
+nothing once the data volume exists. For each role (`zampayroll_app`,
+`zampayroll_migrator`, the admin user):
+
+1. Generate a password (`openssl rand -hex 32`) into the secrets store.
+2. As the admin user, without echoing it:
+
+   ```sh
+   docker compose --env-file .env -f compose.yaml -f compose.dev.yaml exec postgres \
+     sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "\\password zampayroll_app"'
+   ```
+
+   `\password` prompts twice and sends only a SCRAM verifier, so the password
+   never appears in the server log or `pg_stat_activity`.
+
+   (On Neon, reset the role password in the console or API.)
+
+3. Update every URL that embeds it (`DATABASE_URL`, `COMPOSE_DATABASE_URL`,
+   `TEST_DATABASE_URL`, … or the production secrets), URL-encoding reserved
+   characters, and restart the API (or run the next migration with the new
+   migrator URL).
+4. Check `/api/health/ready`. Existing connections keep working until they
+   close, so a stale URL shows up only on the next restart: restart once more
+   to be sure.
+
+## 6. Stuck outbox email
+
+The API drains `app.email_outbox` every `EMAIL_OUTBOX_POLL_MS` (5 s). A failed
+send goes back to `pending` with `next_attempt_at` 2, 4, 8 and 16 minutes
+later and a `last_error_code` (an error class, never message text); a message
+left in `sending` by a crashed API is claimed again. After the fifth failure
+the row becomes `failed`, its one-time token is erased and the audit trail gets
+`notification.email-failed`; such a row cannot be resent, so the person has to
+ask again (new reset or invitation). The API logs
+`Some emails could not be sent yet` with the count only.
+
+As the database admin:
+
+```sql
+SELECT status, count(*), max(attempts), min(next_attempt_at)
+FROM app.email_outbox GROUP BY status;
+SELECT id, template, attempts, last_error_code, next_attempt_at
+FROM app.email_outbox WHERE status <> 'sent' ORDER BY created_at LIMIT 20;
+```
+
+- `ECONNECTION`, `ETIMEDOUT`, `EAUTH` and similar: fix `SMTP_URL` or the
+  provider, restart the API; pending rows are retried automatically.
+- `Encrypted value cannot be read` shows as `send_failed` after a key change
+  without `DATA_ENCRYPTION_PREVIOUS_KEYS`: add the old key back (section 3).
+- Password-reset and invitation emails carry links that expire (30 minutes for
+  a reset); after a long outage ask the person to request a new one rather
+  than forcing old rows through.
+- In development without `SMTP_URL`, messages are `.eml` files in
+  `MAIL_OUTBOX_DIR` (`.mail-outbox/`).
+
+## 7. Logs
+
+- **API**: JSON lines on stdout (pino), level from `LOG_LEVEL` (`info` in
+  production; never `debug`/`trace` with real payroll traffic). One
+  `Request completed` line per request with method, route pattern, status,
+  duration and request id; failures as `Request failed` with an error class.
+  No URLs with ids, query strings, bodies, cookies or headers (tested).
+- **Web Nginx**: access lines on stdout with request id, method, status, bytes
+  and duration; errors on stderr. The same request id is returned to the
+  browser as `X-Request-Id` and, with `TRUST_PROXY=true`, used by the API, so
+  a user-reported id finds the matching API line and audit events.
+- **Docker**: the json-file driver keeps 5 × 10 MB per container
+  (`compose.yaml`); `docker compose logs api` reads them. Ship them to a log
+  store with a retention of 30 days (data-protection.md) for anything longer.
+- **Outer OCI Nginx**: its own access log, by default with client IP and full
+  URL; configure its format and rotation on the VM.
+- **Audit trail**: `app.audit_events` in the database, not in logs.
