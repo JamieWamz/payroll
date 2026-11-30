@@ -27,10 +27,13 @@ while (($#)); do
   shift
 done
 
-if [[ -f .env ]]; then
+# CI_LOCAL_ENV_FILE picks another settings file (for example /dev/null to
+# check that the database stages refuse to run without test databases).
+env_file="${CI_LOCAL_ENV_FILE:-.env}"
+if [[ -f "$env_file" || "$env_file" == /dev/null ]]; then
   set -a
-  # shellcheck disable=SC1091
-  . ./.env
+  # shellcheck disable=SC1090
+  . "$env_file"
   set +a
 fi
 
@@ -69,27 +72,29 @@ require_test_database() {
   fi
 }
 
+# Stage functions run inside `if`, where bash ignores `set -e`, so every
+# step that can fail returns explicitly.
 api_tests() {
-  require_test_database
-  npm run db:migrate
+  require_test_database || return 1
+  npm run db:migrate || return 1
   npm run test --workspace @zampayroll/api -- \
     --maxWorkers=1 --testTimeout=60000 --hookTimeout=300000
 }
 
 compose_config() {
-  docker compose --env-file .env --file compose.yaml config --quiet
+  docker compose --env-file .env --file compose.yaml config --quiet || return 1
   docker compose --env-file .env --file compose.yaml --file compose.dev.yaml config --quiet
 }
 
 e2e() {
-  require_test_database
+  require_test_database || return 1
   local base="http://127.0.0.1:5173"
   if curl --silent --fail "$base/api/health/ready" >/dev/null 2>&1; then
     echo "Something already answers on $base; stop it first." >&2
     return 1
   fi
   local log
-  log="$(mktemp)"
+  log="$(mktemp)" || return 1
   setsid npm run dev >"$log" 2>&1 &
   local dev=$!
   # Stop the whole dev-server process group, whatever happens.
