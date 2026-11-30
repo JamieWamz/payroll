@@ -1,5 +1,14 @@
 name: zampayroll
 
+# Bounded container logs: Docker's json-file driver keeps everything otherwise.
+# 5 x 10 MB per container; ship logs elsewhere for longer retention (see
+# docs/runbook.md and docs/data-protection.md).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   postgres:
     image: postgres:18.4-bookworm
@@ -37,6 +46,20 @@ services:
       start_period: 10s
     shm_size: 128mb
     stop_grace_period: 30s
+    # Writable data volume only; the socket and temp directories are tmpfs.
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql:uid=999,gid=999,mode=0775
+      - /tmp:mode=1777
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          pids: 200
+          cpus: '${POSTGRES_CPUS:-2}'
+          memory: ${POSTGRES_MEMORY_LIMIT:-1g}
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -64,6 +87,13 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: 'no'
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          pids: 100
+          cpus: '1'
+          memory: 512m
     networks:
       - database
 
@@ -92,6 +122,7 @@ services:
       TZ: UTC
       WEB_ORIGIN: ${COMPOSE_WEB_ORIGIN:-http://127.0.0.1:8080}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+      DATA_ENCRYPTION_PREVIOUS_KEYS: ${DATA_ENCRYPTION_PREVIOUS_KEYS:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-ZamPayroll <no-reply@zampayroll.invalid>}
       MAIL_OUTBOX_DIR: ${MAIL_OUTBOX_DIR:-/tmp/mail-outbox}
@@ -106,6 +137,14 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging: *logging
+    # Main heap plus up to two spreadsheet workers (128 MB old generation each).
+    deploy:
+      resources:
+        limits:
+          pids: 200
+          cpus: '${API_CPUS:-2}'
+          memory: ${API_MEMORY_LIMIT:-768m}
     ports:
       - 127.0.0.1:${API_PORT:-3000}:3000
     networks:
@@ -129,6 +168,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          pids: 100
+          cpus: '1'
+          memory: 128m
     ports:
       - 127.0.0.1:${WEB_PORT:-8080}:8080
     networks:

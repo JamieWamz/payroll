@@ -72,6 +72,50 @@ permission to assess.
   preserve minimal incident evidence, and escalate privately for legal and
   incident-response assessment.
 
+## API response headers
+
+The API sends this baseline on every response, including errors and 404s
+(`apps/api/src/config/security-headers.ts`, tested in
+`apps/api/test/security-headers.test.ts`):
+
+| Header                         | Value                                                                                                       | Why                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `Content-Security-Policy`      | `default-src 'none';base-uri 'none';form-action 'none';frame-ancestors 'none'`                              | The API serves JSON and downloads, never pages; nothing may load or frame it. |
+| `X-Frame-Options`              | `DENY`                                                                                                      | Framing protection for older browsers.                                        |
+| `X-Content-Type-Options`       | `nosniff`                                                                                                   | Browsers must not reinterpret JSON, CSV or PDF as script or HTML.             |
+| `Referrer-Policy`              | `no-referrer`                                                                                               | API URLs contain company, employee and run ids.                               |
+| `Cross-Origin-Resource-Policy` | `same-origin`                                                                                               | Other sites cannot embed API responses.                                       |
+| `Cross-Origin-Opener-Policy`   | `same-origin`                                                                                               | Isolates the browsing context.                                                |
+| `Cache-Control`                | `no-store` unless the route sets its own                                                                    | Every answer is per-user payroll or account data.                             |
+| `Strict-Transport-Security`    | `max-age=31536000`, only when `DEPLOYMENT_ENV` is `staging`/`production` and the request arrived over HTTPS | HSTS over HTTP is meaningless, and local or CI HTTP must keep working.        |
+
+Helmet's remaining defaults (`Origin-Agent-Cluster`, `X-DNS-Prefetch-Control`,
+`X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0`)
+are also sent. "Arrived over HTTPS" uses `X-Forwarded-Proto`, which Fastify
+believes only with `TRUST_PROXY=true`; staging and production set it (see
+DEPLOYMENT.md), so HSTS is sent there. `includeSubDomains` and `preload` are left
+to the operator, who knows what else runs under the domain; add them at the
+public HTTPS proxy if wanted.
+
+The web Nginx (`apps/web/docker/default.conf`) sends the page policy (CSP,
+`X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) for the React app
+only. Its `/api/` location has its own `add_header` lines, which stops Nginx
+from also adding the page headers to API answers; before this, proxied API
+answers carried two conflicting `X-Frame-Options` and `Referrer-Policy`
+values. That location sets the API's CSP, `X-Frame-Options: DENY` and
+`X-Content-Type-Options: nosniff` with `always`, so Nginx's own 429, 502 and
+504 pages carry them too, and hides the API's copies of those three so each
+appears once (checked against a stand-in upstream; the values are kept equal
+to the API's by `security-headers.test.ts`). It also returns `X-Request-Id`.
+
+Request ids: the API uses a random UUID per request. Behind the trusted proxy
+(`TRUST_PROXY=true`) it reuses Nginx's `$request_id` when the header has
+Nginx's 32-hex format, so the `X-Request-Id` a user reports matches the API log
+line and the `request_id` of any audit event. A client behind the bundled
+Nginx can't choose the id, because Nginx overwrites the header. If the API is
+reached directly with `TRUST_PROXY=true`, a client could send any 32-hex value,
+so only enable that setting behind a proxy that overwrites `X-Request-Id`.
+
 ## Deployment responsibility
 
 The Compose files are a local and foundation deployment baseline. Example
