@@ -111,7 +111,10 @@ to the API's by `security-headers.test.ts`). It also returns `X-Request-Id`.
 Request ids: the API uses a random UUID per request. Behind the trusted proxy
 (`TRUST_PROXY=true`) it reuses Nginx's `$request_id` when the header has
 Nginx's 32-hex format, so the `X-Request-Id` a user reports matches the API log
-line and the `request_id` of any audit event. A client can never choose the id.
+line and the `request_id` of any audit event. A client behind the bundled
+Nginx can't choose the id, because Nginx overwrites the header. If the API is
+reached directly with `TRUST_PROXY=true`, a client could send any 32-hex value,
+so only enable that setting behind a proxy that overwrites `X-Request-Id`.
 
 ## Deployment responsibility
 
