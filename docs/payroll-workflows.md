@@ -70,8 +70,11 @@ deductions that change on any day, are prorated
 - Someone who joined after January this tax year needs reviewed opening
   balances in their profile, dated at the end of the month before they
   joined: taxable income and PAYE from earlier employment this tax year, or
-  zero if none. Zero is an explicit statement; nothing is assumed. Their own
-  months before joining are not required as payroll runs.
+  zero if none. Zero is an explicit statement; nothing is assumed. A balance
+  dated earlier (for example 31 January for a June joiner) is refused,
+  because the months in between would be unstated. A later date is accepted
+  when this employer's own first months were paid outside ZamPayroll. Their
+  own months before joining are not required as payroll runs.
 - **When deploying this change:** payroll that is calculated or approved but
   not finalized must be recalculated before approval or finalization,
   because each review now records the proration method. Approval and

@@ -3,6 +3,7 @@ import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadProrationMethod } from '../src/modules/payroll/application/preparation.js';
+import { setTrustedTenant } from './helpers/tenant-context.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -26,6 +27,9 @@ describe.runIf(url && migrationUrl)('proration policy visibility', () => {
   });
 
   afterAll(async () => {
+    await migrator?.query('DELETE FROM app.companies WHERE id = $1', [
+      companyId,
+    ]);
     await runtime?.end();
     await migrator?.end();
   });
@@ -37,11 +41,7 @@ describe.runIf(url && migrationUrl)('proration policy visibility', () => {
     const client = await runtime.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `SELECT pg_catalog.set_config('app.current_company_id', $1, true),
-                pg_catalog.set_config('app.current_permissions', $2, true)`,
-        [companyId, permissions],
-      );
+      await setTrustedTenant(client, companyId, permissions.split(','));
       return await work(client);
     } finally {
       await client.query('ROLLBACK');

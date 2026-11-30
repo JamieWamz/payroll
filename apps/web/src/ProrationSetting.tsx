@@ -13,22 +13,25 @@ const explanation =
 
 /**
  * The company's partial-month pay method (ADR 0018). Editable with
- * compensation.edit; read-only otherwise. Hidden when it can't be read.
+ * compensation.edit; read-only otherwise. Not shown without company.view.
  */
 export function ProrationSetting({
   base,
   csrf,
+  canView,
   canEdit,
 }: {
   base: string;
   csrf: string;
+  /** company.view: without it the policy is not requested at all. */
+  canView: boolean;
   canEdit: boolean;
 }) {
   const [revision, setRevision] = useState(0);
   const policy = useRemote<{
     prorationMethod: keyof typeof labels;
     version: number;
-  }>(`${base}/payroll-policy`, revision);
+  }>(canView ? `${base}/payroll-policy` : '', revision);
   if (!policy.data) return null;
   if (!canEdit)
     return (

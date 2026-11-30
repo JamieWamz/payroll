@@ -558,4 +558,91 @@ describe.runIf(url && migrationUrl)('partial-month proration', () => {
       await reassignRole(migrator, companyId, 'accountant', 'owner');
     }
   });
+
+  it("needs a new starter's opening balances to reach the month before they joined", async () => {
+    const created = (
+      await ok(
+        'POST',
+        '/employees',
+        {
+          employeeNumber: 'P-008',
+          givenName: 'P008',
+          familyName: 'Fixture',
+          employment: { positionTitle: 'Teacher', startsOn: '2026-06-08' },
+        },
+        201,
+      )
+    ).json<{ id: string; employment: { id: string } }>();
+    await ok(
+      'POST',
+      `/employments/${created.employment.id}/salaries`,
+      { amount: '6000.00', startsOn: '2026-06-08' },
+      201,
+    );
+    const details = (openingAsOf: string) => ({
+      tpin: '3000000008',
+      napsaNumber: 'NAPSA-P-008',
+      nhimaNumber: 'NHIMA-P-008',
+      openingAsOf,
+      openingTaxableIncome: '0.00',
+      openingPaye: '0.00',
+    });
+    // Dated 31 January: February to May would be unstated.
+    await ok(
+      'PUT',
+      `/employees/${created.id}/payroll-details`,
+      { expectedVersion: 0, details: details('2026-01-31') },
+      200,
+    );
+    const june = (
+      await ok(
+        'POST',
+        '/payroll-periods',
+        {
+          code: 'JUN-2026',
+          startsOn: '2026-06-01',
+          endsOn: '2026-06-30',
+          paymentDate: '2026-06-30',
+        },
+        201,
+      )
+    ).json<{ id: string }>().id;
+    const juneRun = async () =>
+      (
+        await ok(
+          'POST',
+          '/payroll-runs',
+          {
+            payrollPeriodId: june,
+            statutoryConfigurationId: configurationId,
+            employeeIds: [created.id],
+          },
+          201,
+        )
+      ).json<{ id: string }>().id;
+    const early = await juneRun();
+    const refused = await call('POST', `/payroll-runs/${early}/calculate`, {
+      expectedVersion: 1,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json<{ message: string }>().message).toContain(
+      'P-008: joined during this tax year. In the employee profile, record opening balances for earlier employment this tax year, or zero if none, dated at the end of the month before they joined.',
+    );
+    await cancel(early, 1);
+
+    // Dated 31 May, the end of the month before joining: accepted.
+    await ok(
+      'PUT',
+      `/employees/${created.id}/payroll-details`,
+      { expectedVersion: 1, details: details('2026-05-31') },
+      200,
+    );
+    const accepted = await juneRun();
+    await ok(
+      'POST',
+      `/payroll-runs/${accepted}/calculate`,
+      { expectedVersion: 1 },
+      200,
+    );
+  });
 });
