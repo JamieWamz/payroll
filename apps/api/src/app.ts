@@ -1,6 +1,5 @@
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
-import helmet from '@fastify/helmet';
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -10,6 +9,8 @@ import Fastify, {
 
 import type { Environment } from './config/environment.js';
 import { safeError } from './config/logger.js';
+import { createRequestIdGenerator } from './config/request-id.js';
+import { registerSecurityHeaders } from './config/security-headers.js';
 import type { Database } from './infrastructure/database.js';
 import type { PasswordBlocklist } from './modules/identity-access/security/index.js';
 import { DomainError } from './shared/domain/domain-error.js';
@@ -53,6 +54,8 @@ interface BuildAppOptions {
   keyring?: DataKeyring;
   logger?: FastifyServerOptions['logger'];
   passwordBlocklist?: PasswordBlocklist;
+  /** One "Request completed" line per request; off by default under NODE_ENV=test. */
+  requestLogging?: boolean;
 }
 
 export async function buildApp({
@@ -62,9 +65,11 @@ export async function buildApp({
   keyring = createDataKeyring(environment.DATA_ENCRYPTION_KEY),
   logger = false,
   passwordBlocklist,
+  requestLogging = environment.NODE_ENV !== 'test',
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     bodyLimit: 1_048_576,
+    genReqId: createRequestIdGenerator(environment),
     logController: new LogController({
       disableRequestLogging: true,
     }),
@@ -72,7 +77,9 @@ export async function buildApp({
     trustProxy: environment.TRUST_PROXY,
   });
 
-  if (environment.NODE_ENV !== 'test') {
+  // Route pattern, never the raw URL: paths carry company, employee and run
+  // ids, and query strings can carry search terms or emails.
+  if (requestLogging) {
     app.addHook('onResponse', async (request, reply) => {
       request.log.info(
         {
@@ -86,9 +93,7 @@ export async function buildApp({
     });
   }
 
-  await app.register(helmet, {
-    contentSecurityPolicy: false,
-  });
+  await registerSecurityHeaders(app, environment);
   await app.register(cors, {
     credentials: true,
     origin: environment.WEB_ORIGIN,
