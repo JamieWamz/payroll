@@ -2,11 +2,69 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
 import type { Environment } from '../config/environment.js';
-import type { Database } from '../infrastructure/database.js';
+import type {
+  Database,
+  TenantTransaction,
+} from '../infrastructure/database.js';
+import {
+  toEmployeePayslip,
+  toEmployeePayslipSummary,
+  type EmployeePayslip,
+} from '../modules/payroll/application/employee-payslip.js';
+import {
+  decode,
+  type PreparedInput,
+} from '../modules/payroll/application/preparation.js';
+import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
+import { ApiError } from './api-error.js';
 import { parse } from './payroll-runs.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 
 const companyParams = z.object({ companyId: z.uuid() });
+const payslipParams = companyParams.extend({ payslipId: z.uuid() });
+const noQuery = z.object({}).strict();
+
+/** The same answer for every payslip the caller can't have. */
+export const payslipNotFound = 'Payslip not found.';
+
+/**
+ * The caller's own finalized payslips, newest first. The employee comes from
+ * the session (app.current_employee_id()), never from the request. RLS
+ * already limits an employee to their own finalized lines; the explicit
+ * filters matter for Owners and Administrators, who also hold self.* and can
+ * read every line through company.view. Without a linked employee,
+ * current_employee_id() is NULL and nothing matches.
+ */
+export async function loadOwnPayslips(
+  tx: TenantTransaction,
+  payslipId?: string,
+): Promise<EmployeePayslip[]> {
+  const rows = await tx.query<{
+    id: string;
+    input: unknown;
+    outcome: unknown;
+  }>(
+    `SELECT line.id, line.input_snapshot AS input, line.result_snapshot AS outcome
+     FROM app.payroll_run_employees AS line
+     JOIN app.payroll_runs AS run
+       ON run.company_id = line.company_id AND run.id = line.payroll_run_id
+     JOIN app.payroll_periods AS period
+       ON period.company_id = run.company_id AND period.id = run.payroll_period_id
+     WHERE line.company_id = app.current_company_id()
+       AND line.employee_id = app.current_employee_id()
+       AND run.status = 'finalized'
+       AND ($1::uuid IS NULL OR line.id = $1::uuid)
+     ORDER BY period.payment_date DESC, line.id`,
+    [payslipId ?? null],
+  );
+  return rows.rows.map((row) =>
+    toEmployeePayslip(
+      row.id,
+      decode<PreparedInput>(row.input),
+      decode<PayrollCalculationOutcome>(row.outcome),
+    ),
+  );
+}
 
 interface OwnEmployee {
   id: string;
@@ -69,6 +127,47 @@ export const meRoutes: FastifyPluginAsync<{
         },
       );
       return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+
+  app.get(
+    '/companies/:companyId/me/payslips',
+    { config: { permission: 'self.payslips.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(companyParams, request.params);
+      parse(noQuery, request.query);
+      const items = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'self.payslips.view',
+        },
+        async (tx) => (await loadOwnPayslips(tx)).map(toEmployeePayslipSummary),
+      );
+      return reply.header('cache-control', 'no-store').send({ items });
+    },
+  );
+
+  app.get(
+    '/companies/:companyId/me/payslips/:payslipId',
+    { config: { permission: 'self.payslips.view' } },
+    async (request, reply) => {
+      const { companyId, payslipId } = parse(payslipParams, request.params);
+      parse(noQuery, request.query);
+      const payslip = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'self.payslips.view',
+        },
+        async (tx) => (await loadOwnPayslips(tx, payslipId))[0],
+      );
+      if (!payslip) throw new ApiError(404, payslipNotFound);
+      return reply.header('cache-control', 'no-store').send(payslip);
     },
   );
 };
