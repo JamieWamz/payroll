@@ -137,4 +137,4 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 ## Branching
 
-Feature branches (`feature/short-description`) go into `develop`; `develop` is promoted to `main`, which is production. See [docs/production-readiness.md](docs/production-readiness.md).
+Branches flow `feature/short-description` → `development` → `staging` → `main` (production); urgent fixes use `hotfix/*` from `main`. CI and the release workflow use these names. See [docs/production-readiness.md](docs/production-readiness.md).
