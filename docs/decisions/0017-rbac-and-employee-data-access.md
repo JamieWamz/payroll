@@ -86,8 +86,10 @@ Notes on the matrix:
 - The Manager's leave permissions apply only to direct reports. The link to
   direct reports arrives with leave in Phase 2. Until then, a Manager sees only
   their own records.
-- `self.*` permissions do nothing unless the membership is linked to an active
-  employee.
+- `self.*` permissions do nothing unless the membership is linked to an
+  employee. Once the employee is archived, only `self.profile.view` and
+  `self.payslips.view` remain (read-only access to their own past payslips)
+  until HR disables the login; see "Former employees" below.
 
 ### Guard rails
 
@@ -115,8 +117,8 @@ rows stay as history, unused.
 
 **The link.** `app.company_memberships.employee_id` (nullable, unique per
 company, composite foreign key) links a login to an employee in that company.
-It is set only when an employee invitation is accepted. An employee who is not
-active loses self-access.
+It is set only when an employee invitation is accepted. An archived employee
+keeps read-only access to their own records until HR disables the login.
 
 **Session-scoped settings.** `resolve_company_authorization` (security definer)
 sets three transaction-local settings:
@@ -221,6 +223,19 @@ encryption of these values is planned with the Phase 2 profile work, using the
   "wrong password for your existing account" from "choose a new password";
   only the holder of a valid token (and employee number) can reach it, and the
   inviter already knows the address.
+
+### Former employees (30 November 2026)
+
+The owner chose this default; it is open question P9. An archived employee's
+login keeps read-only access to their own profile and finalized payslips, so
+a leaver can still fetch their payslips. HR (`employee.invite`) disables the
+login from the employee's profile through `app.disable_employee_login`, which
+suspends an employee-only membership, revokes any waiting invitation for that
+employee and appends `team.employee-login-disabled`. A login that also holds a
+staff role is refused (409) and stays with Team (`users.manage`). Membership
+rows now have their own restrictive policy: company-wide reads need
+`company.view`, otherwise only your own row is visible, and writes need
+`users.manage`.
 
 ### Verification
 

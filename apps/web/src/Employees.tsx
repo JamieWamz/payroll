@@ -263,12 +263,13 @@ function EmployeeProfile({
         </div>
         <span className={`badge ${e.status}`}>{e.status}</span>
       </section>
-      {permissions.includes('employee.invite') && e.status === 'active' && (
-        <SelfServiceInvite
+      {permissions.includes('employee.invite') && (
+        <EmployeeLogin
           base={base}
           csrf={csrf}
           employeeId={e.id}
           employeeNumber={e.employeeNumber}
+          employeeActive={e.status === 'active'}
           name={e.givenName}
         />
       )}
@@ -743,18 +744,122 @@ function EmployeeHistory({
 }
 
 /** Invites an employee to sign in and see their own payslips and records. */
-function SelfServiceInvite({
+interface EmployeeLoginState {
+  status: 'none' | 'invited' | 'active' | 'disabled';
+  staff: boolean;
+  invitationExpiresAt: string | null;
+}
+
+/**
+ * The employee's own login, from HR's side: invite them, see that an
+ * invitation is waiting, or disable the login when they leave. A former
+ * employee keeps read-only access to their past payslips until then.
+ */
+function EmployeeLogin({
   base,
   csrf,
   employeeId,
   employeeNumber,
+  employeeActive,
   name,
 }: {
   base: string;
   csrf: string;
   employeeId: string;
   employeeNumber: string;
+  employeeActive: boolean;
   name: string;
+}) {
+  const [revision, setRevision] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const { data, error } = useRemote<EmployeeLoginState>(
+    `${base}/employees/${employeeId}/login`,
+    revision,
+  );
+  if (error) return <p className="notice error">{error}</p>;
+  if (!data) return null;
+  if (data.status === 'none')
+    return employeeActive ? (
+      <SelfServiceInvite
+        base={base}
+        csrf={csrf}
+        employeeId={employeeId}
+        employeeNumber={employeeNumber}
+        name={name}
+        onInvited={() => setRevision((value) => value + 1)}
+      />
+    ) : null;
+  if (data.status === 'invited')
+    return (
+      <p className="notice self-service-invite">
+        {name} has an invitation waiting
+        {data.invitationExpiresAt
+          ? `, which expires ${new Date(data.invitationExpiresAt).toLocaleString()}`
+          : ''}
+        .
+      </p>
+    );
+  if (data.status === 'disabled')
+    return (
+      <p className="notice self-service-invite">
+        {name}’s login is disabled. They can’t sign in to this company.
+      </p>
+    );
+  return (
+    <section className="card employee-login">
+      <h2>{name}’s login</h2>
+      <p>
+        {employeeActive
+          ? `${name} can sign in and see their own payslips.`
+          : `${name} has left, but can still sign in to see their past payslips. Disable the login when they no longer need it.`}
+      </p>
+      {data.staff ? (
+        <p className="muted">
+          This login also has staff access. An Owner or Administrator can change
+          it from Team.
+        </p>
+      ) : confirming ? (
+        <div className="import-actions">
+          <ActionButton
+            className="primary"
+            action={async () => {
+              await request(`${base}/employees/${employeeId}/login/disable`, {
+                csrf,
+                body: {},
+              });
+              setConfirming(false);
+              setRevision((value) => value + 1);
+            }}
+          >
+            Disable {name}’s login
+          </ActionButton>
+          <button className="text-button" onClick={() => setConfirming(false)}>
+            Keep the login
+          </button>
+        </div>
+      ) : (
+        <button className="secondary" onClick={() => setConfirming(true)}>
+          Disable login
+        </button>
+      )}
+    </section>
+  );
+}
+
+function SelfServiceInvite({
+  base,
+  csrf,
+  employeeId,
+  employeeNumber,
+  name,
+  onInvited,
+}: {
+  base: string;
+  csrf: string;
+  employeeId: string;
+  employeeNumber: string;
+  name: string;
+  onInvited: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState('');
@@ -788,7 +893,13 @@ function SelfServiceInvite({
           >
             Copy invitation link
           </ActionButton>
-          <button className="text-button" onClick={() => setLink('')}>
+          <button
+            className="text-button"
+            onClick={() => {
+              setLink('');
+              onInvited();
+            }}
+          >
             Done
           </button>
         </div>

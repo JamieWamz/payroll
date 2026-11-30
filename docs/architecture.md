@@ -319,13 +319,24 @@ only, `.eml` files in the git-ignored `MAIL_OUTBOX_DIR`.
 `routes/audit.ts`, with flat metadata that never holds secret-like keys or
 personal values. These are appended inside security-definer functions:
 
-| Event                                                                                                                                                                       | When                                                   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `authentication.registration`, `authentication.login`, `authentication.logout`                                                                                              | Sign-up, sign-in (succeeded or denied) and sign-out    |
-| `authentication.password-reset-requested`, `authentication.password-reset-completed`, `authentication.password-changed`, `authentication.sessions-revoked`                  | Password and session changes                           |
-| `authentication.mfa-enrolled`, `authentication.mfa-verified`, `authentication.mfa-failed`, `authentication.mfa-recovery-used`, `authentication.mfa-recovery-codes-replaced` | Two-step sign-in                                       |
-| `team.invitation-accepted`, `team.role-changed`                                                                                                                             | Team changes                                           |
-| `notification.email-failed`                                                                                                                                                 | An email gave up after five attempts (error code only) |
+| Event                                                                                                                                                                       | When                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `authentication.registration`, `authentication.login`, `authentication.logout`                                                                                              | Sign-up, sign-in (succeeded or denied) and sign-out                                              |
+| `authentication.password-reset-requested`, `authentication.password-reset-completed`, `authentication.password-changed`, `authentication.sessions-revoked`                  | Password and session changes                                                                     |
+| `authentication.mfa-enrolled`, `authentication.mfa-verified`, `authentication.mfa-failed`, `authentication.mfa-recovery-used`, `authentication.mfa-recovery-codes-replaced` | Two-step sign-in                                                                                 |
+| `team.invitation-accepted`, `team.role-changed`                                                                                                                             | Team changes                                                                                     |
+| `team.invitation-number-rejected`, `team.employee-login-disabled`                                                                                                           | A wrong employee number on an employee invitation (count only); HR disabling an employee's login |
+| `notification.email-failed`                                                                                                                                                 | An email gave up after five attempts (error code only)                                           |
+
+**Former employees.** When an employee is archived, their login keeps
+read-only access to their own profile and finalized payslips
+(`self.profile.view`, `self.payslips.view`); every other self-service
+permission stops. HR (`employee.invite`) can disable an employee-only login
+from the employee's profile (`POST …/employees/:employeeId/login/disable`,
+through `app.disable_employee_login`). Logins with staff roles are changed
+from Team. Membership rows are readable company-wide only with
+`company.view` (otherwise just your own) and writable only with
+`users.manage`.
 
 Opening an employee's NRC, TPIN, NAPSA, NHIMA or bank details appends
 `employee.sensitive-viewed` with the field groups shown, and every payroll
