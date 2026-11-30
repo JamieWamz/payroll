@@ -37,3 +37,10 @@ _Summary goes here at the end of the session._
   with after-screenshots and visual checks. Shell, Team, Password and
   sign-in, Notifications, My Work and People remain.
 - A (import fixtures and scale) started in B's slot.
+- About 17:00: second usage-limit stop for every agent (reset 19:30). At the
+  stop: B had its review fixes written but not pushed (it missed the
+  20-minute rule; nothing lost), A had pushed a `wip:` commit (fixtures,
+  edge-case tests, cleaning fixes), the reviewer was partway through D.
+- 21:09: resumed after the reset. Past the 19:00 cutoff, so no new work:
+  B finishes the review fixes, A verifies its in-flight commit, the reviewer
+  finishes D. C stays paused and still needs its review before merging.
