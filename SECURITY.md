@@ -99,9 +99,14 @@ public HTTPS proxy if wanted.
 
 The web Nginx (`apps/web/docker/default.conf`) sends the page policy (CSP,
 `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) for the React app
-only. Its `/api/` location sets its own `X-Request-Id`, which stops Nginx from
-also adding the page headers to API answers; before this, proxied API answers
-carried two conflicting `X-Frame-Options` and `Referrer-Policy` values.
+only. Its `/api/` location has its own `add_header` lines, which stops Nginx
+from also adding the page headers to API answers; before this, proxied API
+answers carried two conflicting `X-Frame-Options` and `Referrer-Policy`
+values. That location sets the API's CSP, `X-Frame-Options: DENY` and
+`X-Content-Type-Options: nosniff` with `always`, so Nginx's own 429, 502 and
+504 pages carry them too, and hides the API's copies of those three so each
+appears once (checked against a stand-in upstream; the values are kept equal
+to the API's by `security-headers.test.ts`). It also returns `X-Request-Id`.
 
 Request ids: the API uses a random UUID per request. Behind the trusted proxy
 (`TRUST_PROXY=true`) it reuses Nginx's `$request_id` when the header has
