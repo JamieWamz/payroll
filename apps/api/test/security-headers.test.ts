@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
@@ -198,5 +200,29 @@ describe('request ids', () => {
 
   it('reuse the trusted Nginx $request_id to join proxy and API logs', async () => {
     expect(await idOf({ ...base, TRUST_PROXY: 'true' }, nginxId)).toBe(nginxId);
+  });
+});
+
+describe('web Nginx /api/ location', () => {
+  it('sets the same framing, sniffing and content policy as the API', () => {
+    const conf = readFileSync(
+      new URL('../../web/docker/default.conf', import.meta.url),
+      'utf8',
+    );
+    const api = conf.slice(conf.indexOf('location /api/'));
+    const block = api.slice(0, api.indexOf('\n  }'));
+    expect(block).toContain(
+      `add_header Content-Security-Policy "${apiContentSecurityPolicy}" always;`,
+    );
+    expect(block).toContain('add_header X-Frame-Options "DENY" always;');
+    expect(block).toContain(
+      'add_header X-Content-Type-Options "nosniff" always;',
+    );
+    for (const header of [
+      'Content-Security-Policy',
+      'X-Content-Type-Options',
+      'X-Frame-Options',
+    ])
+      expect(block).toContain(`proxy_hide_header ${header};`);
   });
 });
