@@ -62,7 +62,10 @@ export async function buildApp({
   database,
   environment,
   emailSender,
-  keyring = createDataKeyring(environment.DATA_ENCRYPTION_KEY),
+  keyring = createDataKeyring(
+    environment.DATA_ENCRYPTION_KEY,
+    environment.DATA_ENCRYPTION_PREVIOUS_KEYS,
+  ),
   logger = false,
   passwordBlocklist,
   requestLogging = environment.NODE_ENV !== 'test',

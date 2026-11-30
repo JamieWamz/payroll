@@ -122,6 +122,7 @@ services:
       TZ: UTC
       WEB_ORIGIN: ${COMPOSE_WEB_ORIGIN:-http://127.0.0.1:8080}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+      DATA_ENCRYPTION_PREVIOUS_KEYS: ${DATA_ENCRYPTION_PREVIOUS_KEYS:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-ZamPayroll <no-reply@zampayroll.invalid>}
       MAIL_OUTBOX_DIR: ${MAIL_OUTBOX_DIR:-/tmp/mail-outbox}

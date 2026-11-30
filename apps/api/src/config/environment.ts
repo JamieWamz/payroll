@@ -67,6 +67,26 @@ const environmentSchema = z
         })
         .optional(),
     ),
+    /**
+     * Retired keys, comma-separated, same format: still used to decrypt values
+     * written before a rotation, never to encrypt (docs/runbook.md).
+     */
+    DATA_ENCRYPTION_PREVIOUS_KEYS: z.preprocess(
+      blankToUndefined,
+      z
+        .string()
+        .transform((value) => value.split(',').map((key) => key.trim()))
+        .pipe(
+          z
+            .array(
+              z.string().regex(/^[a-z0-9-]{1,16}:[A-Za-z0-9+/]{43}=$/, {
+                message: 'must be "<key-id>:<32 bytes as base64>" entries',
+              }),
+            )
+            .max(5),
+        )
+        .optional(),
+    ),
     /** smtp:// or smtps:// URL; without it, email is written to MAIL_OUTBOX_DIR. */
     SMTP_URL: z.preprocess(
       blankToUndefined,
