@@ -1,0 +1,120 @@
+/* My Work: the employee's own pay. One figure leads (net pay); everything
+   else is a quiet ruled statement, like the printed payslip. */
+.latest-pay h2,
+.payslip-view h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-h2);
+}
+.payslip-view h2:focus {
+  outline: none;
+}
+.payslip-view h2:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.latest-pay-net {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.latest-pay-net span {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.latest-pay-net strong {
+  font-family: var(--font-display);
+  color: var(--success-text);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.latest-pay-lines {
+  margin: var(--space-4) 0;
+}
+.latest-pay-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.latest-pay-lines dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.payslip-year h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+}
+.payslip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.payslip-list li {
+  border-bottom: 1px solid var(--border);
+}
+.payslip-list button {
+  display: flex;
+  width: 100%;
+  min-height: var(--target);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+.payslip-list button:hover {
+  background: var(--surface-sunken);
+}
+.payslip-list button > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.payslip-list small {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.payslip-list-net {
+  align-items: flex-end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-work-back {
+  margin: 0 0 var(--space-3) calc(-1 * var(--space-2));
+}
+.payslip-net {
+  margin-top: var(--space-4);
+}
+.my-work-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+@media (max-width: 480px) {
+  .my-work-actions button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .payslip-list button:active:not(:disabled) {
+    transform: none;
+  }
+}

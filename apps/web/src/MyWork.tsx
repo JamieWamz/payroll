@@ -1,5 +1,6 @@
 import { brand } from './brand';
 import { Loading } from './components';
+import { MyPayslips } from './MyPayslips';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import type { Me } from './me';
@@ -29,14 +30,16 @@ export function MyWork({ base }: CompanyProps) {
           Hello, {employee.givenName} {employee.familyName}
         </h2>
         <p className="muted">Employee number {employee.employeeNumber}</p>
+        {employee.status !== 'active' && (
+          <p className="notice">
+            Your employment here has ended. You can still see and download your
+            past payslips until your employer closes this login.
+          </p>
+        )}
       </section>
-      <section className="card">
-        <h2>Coming next</h2>
-        <p>
-          Your payslips, leave balance and documents will appear here. Until
-          then, ask your payroll team for a copy of your payslip.
-        </p>
-      </section>
+      {data.permissions.includes('self.payslips.view') && (
+        <MyPayslips base={base} />
+      )}
     </>
   );
 }
