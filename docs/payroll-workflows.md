@@ -41,14 +41,24 @@ People who start or leave during the month, and salaries, allowances or
 deductions that change on any day, are prorated
 ([ADR 0018](decisions/0018-partial-month-proration.md)).
 
-- **Settings → Partial-month pay** chooses the method: calendar days (default,
+- **Payroll → Partial-month pay** chooses the method: calendar days (default,
   for example 12 of 31 days) or working days (Monday to Friday; public
   holidays are not taken into account). Changing it needs permission to edit
-  pay and is audited. Payroll already calculated must be recalculated before
-  approval.
+  pay (Payroll Manager, Administrator, Owner) and is audited; others with
+  payroll access see it read-only. Payroll already calculated must be
+  recalculated before approval.
+- Under working days, someone who starts on the Monday after a month that
+  begins on a weekend is paid in full: the weekend days are not working days,
+  so they cover every basis day (for example 2 February 2026, a Monday, in a
+  month that starts on Sunday). Starting on a Saturday or Sunday is the same
+  as starting on the following Monday.
 - Each amount is the monthly amount × days covered ÷ days in the month, worked
   out per code in ngwee and rounded half-up once. A salary change on the 16th
   pays the old salary for the first part and the new one for the rest.
+- Deductions are prorated the same way as earnings: a K300 staff loan
+  repayment for someone employed 20 of 30 days becomes K200. If a repayment
+  should be taken in full, give it a separate interval covering the days
+  employed, or adjust the amount (open product question P-new-2).
 - Every employed day needs a salary; a gap is refused with its dates. Someone
   with no days to pay under the chosen method is refused with a reason rather
   than paid zero. An archived leaver can still receive their final month.
@@ -57,9 +67,15 @@ deductions that change on any day, are prorated
 - The method, day counts and each line's covered dates are kept with the
   finalized payroll. Payslips and **Explain this net pay** show
   "Prorated: 18 of 30 calendar days".
-- Someone who joined this tax year is not asked for payroll or opening
-  balances before the month they joined. If they earned elsewhere earlier in
-  the year, record those reviewed figures as opening balances.
+- Someone who joined after January this tax year needs reviewed opening
+  balances in their profile, dated at the end of the month before they
+  joined: taxable income and PAYE from earlier employment this tax year, or
+  zero if none. Zero is an explicit statement; nothing is assumed. Their own
+  months before joining are not required as payroll runs.
+- **When deploying this change:** payroll that is calculated or approved but
+  not finalized must be recalculated before approval or finalization,
+  because each review now records the proration method. Approval and
+  finalization report that the proration setting changed.
 
 | Route (under `/api/companies/:companyId`) | Permission          | Purpose                             |
 | ----------------------------------------- | ------------------- | ----------------------------------- |
