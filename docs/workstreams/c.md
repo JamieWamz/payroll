@@ -31,6 +31,36 @@ no API changes.
   ErrorState, DataList (one column definition: table from 768px, stacked
   label/value rows below).
 
+- **Signed-out screens** share `ui/AuthLayout.tsx`. Button names that specs
+  rely on were kept, including "Accept invitation & sign in" and "& set up
+  payroll" (the audit flags the ampersand; renaming touches payroll.spec.ts,
+  which another workstream also edits). The photo hooks `.access-band` and
+  `.access-story-photo` are kept as extra classes so external-requests.spec
+  keeps working; its panel heading assertion now reads "Good payroll. Peace
+  of mind." (the login concept's headline).
+- **Scope cut by the lead** (30 November): stop after the foundation and the
+  signed-out account screens.
+
 ## Open questions
 
+- P-new: the "Where you're signed in" list can only say "This device" /
+  "Another device"; the sessions API returns no device or browser hint.
+- P-new: rename "Accept invitation & …" buttons to "and" (needs a
+  coordinated spec change).
+
 ## Left undone
+
+Audited (see docs/ui-audit.md) but not redesigned, by the lead's scope cut:
+
+- Shell and account menu (Workspace.tsx): one account menu at all widths,
+  Notifications and Password and sign-in moved out of the My Work area. A
+  draft patch and CSS exist only in this agent's scratchpad, not committed.
+- Password and sign-in (AccountSecurity.tsx), Team (Team.tsx),
+  Notifications, My Work / payslips (MyWork.tsx, MyPayslips.tsx,
+  PayslipView.tsx), People (Employees.tsx). They pick up the new palette and
+  type but keep their old layout.
+- Legacy `access-*` / `join-*` rules in styles.css and product.css are now
+  unused and can be deleted (about 2 KB of CSS).
+- The two-step "Turn on" and the employee join e2e paths were checked; no
+  visual snapshot exists for join or two-step, because their pages carry
+  per-run emails and tokens.

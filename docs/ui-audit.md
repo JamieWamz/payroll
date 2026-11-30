@@ -166,3 +166,50 @@ tab bar part-way down the page; that is a capture artefact, not a bug.
   40 px tall.
 - Muted text contrast passes (`#3d5a52` on paper is about 7:1).
 - Reduced motion is honoured (slideshow holds still; press scale is off).
+
+## After: signed-out account screens (30 November 2026)
+
+Captured with the same spec, prefix `after-`
+(`UI_AUDIT=1 UI_AUDIT_PREFIX=after`). Only the screens redesigned in this
+pass have after-screenshots; the signed-in screens are unchanged apart from
+the new palette and type.
+
+| Screen                     | Before                                    | After                                     |
+| -------------------------- | ----------------------------------------- | ----------------------------------------- |
+| Sign-in                    | `audit-sign-in-{360,1280}.jpg`            | `after-sign-in-{360,1280}.jpg`            |
+| Create workspace           | `audit-sign-up-{360,1280}.jpg`            | `after-sign-up-{360,1280}.jpg`            |
+| Forgot password            | `audit-forgot-password-{360,1280}.jpg`    | `after-forgot-password-{360,1280}.jpg`    |
+| Choose a new password      | `audit-reset-password-{360,1280}.jpg`     | `after-reset-password-{360,1280}.jpg`     |
+| Workspace invitation       | `audit-workspace-invitation-*.jpg`        | `after-workspace-invitation-*.jpg`        |
+| Join (staff, employee)     | `audit-join-{staff,employee}-*.jpg`       | `after-join-{staff,employee}-*.jpg`       |
+| Two-step setup, code entry | `audit-two-step-{start,setup,code}-*.jpg` | `after-two-step-{start,setup,code}-*.jpg` |
+
+What changed (presentation only; labels, button names and API calls are
+the same):
+
+- **One layout for every signed-out moment** (`ui/AuthLayout.tsx`): logo and
+  theme control in one row, one left-aligned 400 px form column, attribution
+  at the foot; from 1024 px the dark green `#0F2A22` brand panel from the
+  login concept ("Good payroll. Peace of mind.", the three-step path to pay
+  day, PAYE / NAPSA / NHIMA / Payslips). Reset, invitations and two-step no
+  longer use a different page shape or a card inside the page.
+- **Type and colour**: Fraunces headings, Inter text, deep green `#0F5C46`
+  primary buttons and links, ink on paper. The theme toggle is a quiet icon
+  button instead of the second-loudest control.
+- **Forms**: every field uses `TextField` / `PasswordField`, with the hint
+  above the input and errors in words beside the field (on leaving it and
+  on submit), focus moved to the first problem, values kept on error.
+  Every password field has Show/Hide; confirmation fields say "Passwords do
+  not match" as you type. Submit buttons are full width and 48 px tall.
+- **Invitations** show the company, access role (properly capitalised) and
+  email as a short ruled list instead of a blue banner.
+- **Two-step**: numbered setup steps, the setup key and recovery codes in a
+  legible monospaced box, the code input sized for six digits, "Use a
+  recovery code" as a secondary link and "Sign out" under a rule.
+- **Photos**: the sign-in slideshow is unchanged in behaviour; on wide
+  screens it sits in a framed slot inside the panel instead of under a
+  gradient scrim (gradients are no longer used).
+
+Visual checks: `tests/e2e/account-visual.spec.ts` compares sign-in, create
+workspace and choose a new password at 360 px and 1280 px against committed
+snapshots.
