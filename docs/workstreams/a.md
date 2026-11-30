@@ -61,16 +61,28 @@ preparation).
 ## Measurements
 
 Machine: 4 cores, about 3 GB free, other agents running; API in-process via
-`app.inject`, PostgreSQL 18 in Docker. Times in milliseconds, single runs.
+`app.inject`, PostgreSQL 18 in Docker. Times in milliseconds from two runs
+(15:21 and 21:10); the spread is load from other agents, not the code.
 
-| Step                                                     | 300 employees | 2,000 employees            |
-| -------------------------------------------------------- | ------------- | -------------------------- |
-| Workbook size                                            | 23.6 KB       | 136 KB                     |
-| Upload (parse in worker + draft + first preview)         | 1,268         | 2,928 (refused, see below) |
-| Review (PATCH first payroll month, full preview)         | 395           | n/a                        |
-| Commit (all writes, audit, batch items, one transaction) | 1,215         | n/a                        |
-| Review again with 300 existing matches                   | 1,392         |                            |
-| Undo                                                     | 1,196         |                            |
+| Step                                                     | 300 employees, run 1 | 300 employees, run 2 |
+| -------------------------------------------------------- | -------------------- | -------------------- |
+| Workbook size                                            | 23.6 KB              | 23.6 KB              |
+| Upload (parse in worker + draft + first preview)         | 1,268                | 2,036                |
+| Review (PATCH first payroll month, full preview)         | 395                  | 775                  |
+| Commit (all writes, audit, batch items, one transaction) | 1,215                | 1,836                |
+| Review again with 300 existing matches                   | 1,392                | 1,077                |
+| Undo                                                     | 1,196                | 3,481                |
+
+2,000 employees (136 KB workbook): a single upload took 2,928 and 2,127 ms
+and is refused (see below). Imported as seven files of up to 300 in a row
+(run 2, `IMPORT_SCALE_2000=1`): uploads 1,721–2,693 ms, reviews
+952–1,396 ms, commits 1,940–3,992 ms each, 42.5 s in total for all 2,000.
+Later files, checked against up to 1,800 existing employees, were not
+noticeably slower than the first.
+
+To reproduce: `IMPORT_SCALE_2000=1 IMPORT_TIMINGS_FILE=/path/timings.json
+npm run test --workspace @zampayroll/api -- --maxWorkers=1
+test/employee-import-fixtures.integration.test.ts` (with `.env` loaded).
 
 Pure parse and prepare without the database (tsx, cold): parsing 2,000 rows
 took 127 ms; cleaning and previewing a 2,000-row grid took 813 ms; the
@@ -88,20 +100,19 @@ limit to 2,000:
 
 - Every review edit returns the whole preview: about 1.5 MB per fix at
   2,000 rows, too heavy on a phone connection (the ADR's target device).
-- The commit is one transaction with an advisory lock per company; at
-  roughly 4 ms per employee it would hold the lock for about 8 seconds.
+- The commit is one transaction with an advisory lock per company; at the
+  measured 4–13 ms per employee it would hold the lock for roughly 8 to 26
+  seconds.
 - Reviewing 2,000 rows one screen at a time is not a 30-minute migration;
   splitting by department or site is easier to check.
 
-The split path is measured by the opt-in test
-`IMPORT_SCALE_2000=1 … test/employee-import-fixtures.integration.test.ts`
-(seven files in a row): see the results below once run.
+The split path (seven files in a row) is measured above.
 
 ## Decisions
 
 - Raised `employeesPerImport` 250 → 300 and `storedRowsPerSheet` 300 → 350
   (and `decisions` to match). Reason: the roadmap's reference customer size
-  is 300 employees, and at 300 every step stays near or under 1.4 s here.
+  is 300 employees, and at 300 every step took 0.4–3.5 s here under load.
   Worker memory and time limits are unchanged; parsing 2,000 rows fits well
   within them because only 350 rows are stored.
 - Kept the legacy CSV endpoint (`POST /employee-import`) and its 250-row

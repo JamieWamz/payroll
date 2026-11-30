@@ -2,12 +2,14 @@
  * Runs the shared fictional fixtures through the real upload, review,
  * commit and undo routes: every messy shape must end as a listed automatic
  * change or a clear row problem, and a 300-employee file must import in one
- * go. Timings are printed so they can be recorded in docs/workstreams/a.md.
+ * go. Timings are written to IMPORT_TIMINGS_FILE when set, so they can be
+ * recorded in docs/workstreams/a.md.
  *
  * The 2,000-employee run (seven files in a row) is slow, so it only runs
  * with IMPORT_SCALE_2000=1.
  */
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 
 import { strToU8 } from 'fflate';
@@ -226,8 +228,12 @@ describe.runIf(url && migrationUrl)(
     });
 
     afterAll(async () => {
-      if (Object.keys(timings).length)
-        console.info(`import timings (ms): ${JSON.stringify(timings)}`);
+      // Vitest hides console output of passing files, so timings can go to a file.
+      if (Object.keys(timings).length && process.env.IMPORT_TIMINGS_FILE)
+        writeFileSync(
+          process.env.IMPORT_TIMINGS_FILE,
+          `${JSON.stringify(timings, null, 2)}\n`,
+        );
       await app?.close();
       if (!pool) return;
       const client = await pool.connect();
