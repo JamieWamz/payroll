@@ -180,6 +180,44 @@ Health endpoints are unauthenticated and contain no database details:
 - `GET /api/health/live` confirms the API process is running.
 - `GET /api/health/ready` checks that the configured database/schema is ready.
 
+## Container hardening
+
+What the Compose files and images do, and how each point was checked
+(2026-11-30). "Verified" means run on this machine; "CI" means the CI job
+exercises it; "reviewed" means read only.
+
+| Control                       | postgres                                                       | migrate                 | api                              | web                     | Checked                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------- | ----------------------- | -------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Non-root process              | entrypoint drops to `postgres`                                 | `USER node`             | `USER node`                      | `USER nginx`, port 8080 | reviewed (Dockerfiles)                                                                                               |
+| Read-only root filesystem     | yes, tmpfs `/var/run/postgresql` and `/tmp`                    | yes, tmpfs `/tmp`       | yes, tmpfs `/tmp`                | yes, tmpfs `/tmp`       | postgres verified (fresh init, healthy, restart); others CI                                                          |
+| `no-new-privileges`           | yes                                                            | yes                     | yes                              | yes                     | postgres verified; others CI                                                                                         |
+| Capabilities                  | default (entrypoint needs chown/setuid)                        | all dropped             | all dropped                      | all dropped             | reviewed                                                                                                             |
+| Memory / CPU / process limits | 1 GB, 2 CPUs, 200 pids                                         | 512 MB, 1 CPU, 100 pids | 768 MB, 2 CPUs, 200 pids         | 128 MB, 1 CPU, 100 pids | `docker compose config` verified; postgres limits verified with `docker inspect`; api/web CI                         |
+| Health check                  | roles exist                                                    | n/a (one-shot)          | `/api/health/ready` (Dockerfile) | `/health` (Dockerfile)  | CI waits for `healthy`                                                                                               |
+| Restart policy                | `unless-stopped`                                               | `no`                    | `unless-stopped`                 | `unless-stopped`        | reviewed                                                                                                             |
+| Log rotation                  | json-file 5 × 10 MB                                            | same                    | same                             | same                    | postgres verified with `docker inspect`                                                                              |
+| Published ports               | none in `compose.yaml`; `127.0.0.1` only in `compose.dev.yaml` | none                    | `127.0.0.1`                      | `127.0.0.1`             | `docker compose config` verified                                                                                     |
+| Secrets in images             | none                                                           | none                    | none                             | none                    | reviewed: `.dockerignore` excludes `.env*` (except the example); secrets arrive as environment variables at run time |
+
+The API limit leaves room for the main heap plus two spreadsheet parser workers
+(128 MB old generation each, `import/limits.ts`). Override with
+`API_MEMORY_LIMIT`, `API_CPUS`, `POSTGRES_MEMORY_LIMIT` and `POSTGRES_CPUS`.
+Images were not rebuilt locally for this review (memory constraints); CI builds
+and starts them on every run.
+
+Not done, recommended before production: pin base images by digest
+(`node:24.18.0-bookworm-slim@sha256:…`, `nginx:1.29.1-alpine@sha256:…`) and
+renew them deliberately; scan images in the release job; keep secrets out of
+the environment of `docker inspect` by using Docker secrets or a root-only env
+file on the VM.
+
+HSTS: the API sends `Strict-Transport-Security` only in staging and production
+and only when `X-Forwarded-Proto` says HTTPS, which Fastify believes only with
+`TRUST_PROXY=true` (required above). Static pages come from the web Nginx,
+which does not send HSTS; add `add_header Strict-Transport-Security
+"max-age=31536000" always;` to the outer HTTPS server block if wanted for every
+response. The API header baseline is in SECURITY.md.
+
 ## Deployment checklist
 
 Before every staging or production release:
