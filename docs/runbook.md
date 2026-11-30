@@ -33,15 +33,38 @@ that protects against operator mistakes but lives in the same provider. Also
 take a logical backup to storage you control, from a machine that is allowed
 to reach Neon, with the migration role (it owns the schema):
 
+Keep the password out of the command line (where `ps` and
+`/proc/<pid>/cmdline` show it to every local user) by giving `pg_dump` a
+connection service plus a password file, both readable only by the backup
+account:
+
+```ini
+# ~/.pg_service.conf (mode 600): no password here
+[zampayroll-production]
+host=<neon-endpoint-host>
+port=5432
+dbname=<database>
+user=zampayroll_migrator
+sslmode=verify-full
+```
+
+```text
+# ~/.pgpass (mode 600): host:port:database:user:password
+<neon-endpoint-host>:5432:<database>:zampayroll_migrator:<password from the secrets store>
+```
+
 ```sh
 umask 077
 pg_dump --format=custom --compress=6 --no-password \
   --file "zampayroll-$(date -u +%Y%m%dT%H%M%SZ).dump" \
-  "$(cat /run/secrets/zampayroll_migration_url)"
+  "service=zampayroll-production"
 ```
 
-Use a `pg_dump` of the same major version as the server (18). The URL comes
-from a root-only secrets file or `PGPASSFILE`, never typed inline.
+`PGSERVICEFILE` and `PGPASSFILE` can point to other paths, for example a
+root-only secrets mount. `sslmode=verify-full` needs the system CA bundle
+(`sslrootcert=system` on libpq 16 or later). Use a `pg_dump` of the same major
+version as the server (18). Never paste the connection URL into the command,
+since it carries the password.
 
 ### Suggested schedule (proposal for the owner)
 
