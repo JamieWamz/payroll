@@ -21,13 +21,20 @@ body {
   font-size: var(--text-body);
 }
 h1,
-h2,
-h3 {
+h2 {
   color: var(--text);
   font-family: var(--font-display);
-  line-height: 1.25;
-  letter-spacing: -0.015em;
   font-weight: var(--weight-strong);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+  text-wrap: balance;
+}
+h3 {
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-strong);
+  line-height: 1.35;
 }
 h1 {
   font-size: var(--text-h1);
@@ -37,7 +44,7 @@ h2 {
   font-size: var(--text-h2);
 }
 h3 {
-  font-size: var(--text-lead);
+  font-size: var(--text-h3);
 }
 p,
 li,
