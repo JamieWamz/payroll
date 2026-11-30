@@ -18,3 +18,9 @@ _Summary goes here at the end of the session._
   **C** UI/UX (`feat/ui-account-redesign`), **D** platform and security
   (`feat/platform-hardening`). **A** import fixtures and scale
   (`feat/import-fixtures`) waits for a free slot.
+- 14:30: all three agents stopped on the account's five-hour usage limit
+  mid-task. Work was intact (B: golden and property tests pushed, proration
+  uncommitted; C: audit pushed, components and screens uncommitted; D:
+  headers, log-PII test and CI audit gate pushed, ops docs and scripts
+  uncommitted). Resumed all three after the reset. Usage limits are now a
+  scheduling risk for the remaining work.
