@@ -293,6 +293,17 @@ their own payroll lines only on finalized runs. With nothing set, everything
 is denied. Direct runtime-role test code uses
 `test/helpers/tenant-context.ts` to set a full company scope explicitly.
 
+**Self routes** (`routes/me.ts`, `self.*` permissions): `GET …/me`,
+`GET …/me/payslips`, `GET …/me/payslips/:payslipId` and its `/pdf`. They
+never take an employee id from the client; queries filter on
+`app.current_employee_id()` and `run.status = 'finalized'` explicitly as well
+as through RLS, because Owners and Administrators hold `self.*` and can read
+every line company-wide. Every payslip the caller can't have (a colleague's,
+an unfinalized month, another company's, a random id) gets the same 404. The
+employee view (`modules/payroll/application/employee-payslip.ts`) is built
+from the run's snapshots and leaves out employer contributions and identity
+numbers; the PDF reuses `payrollPdf` with `audience: 'employee'`.
+
 **Account security.**
 
 - Password reset by email: single-use tokens stored as digests, a 30-minute

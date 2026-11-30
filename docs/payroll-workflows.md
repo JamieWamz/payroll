@@ -167,16 +167,40 @@ at least one active Owner, and nobody changes their own role.
 
 **Employee self-service.** From a person's profile, **Invite to ZamPayroll**
 (HR Manager, Payroll Manager, Administrator, Owner) creates an employee
-invitation. Accepting it links the new login to that employee record. Employees
-land on **My work** and see nothing about anyone else: the API refuses company
-routes, and RLS returns only their own rows (their payroll lines only once a
-run is finalized). Payslips, leave and documents in My work arrive in Phase 2.
+invitation. Accepting it links the new login to that employee record. To accept, the employee also enters the employee number shown to the inviter
+(tell them separately; it is never in the email). Employees land on **My work**
+and see nothing about anyone else: the API refuses company routes, and RLS
+returns only their own rows (their payroll lines only once a run is
+finalized). Leave and documents in My work arrive in Phase 2.
 
-**Invitations.** Links work once, expire after seven days and can be revoked.
+**Your payslips (My work).** An employee sees what they were last paid (net
+pay, gross pay and total deductions), every finalized month grouped by year,
+and each payslip in full: basic salary, allowances, gross pay, PAYE, NAPSA,
+NHIMA, other deductions and net pay. **Download PDF** gives the same payslip
+as a PDF with the company name and "ZamPayroll, by Telos Technologies".
+Employer contributions are not shown to employees. Draft, calculated and
+approved runs never appear; a payslip shows up once its run is finalized.
+
+| Route (under `/api/companies/:companyId`) | Returns                                       |
+| ----------------------------------------- | --------------------------------------------- |
+| `GET /me/payslips`                        | The caller's finalized payslips, newest first |
+| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own   |
+| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download   |
+
+The employee always comes from the session. A login without an employee
+record (for example an Owner) gets an empty list.
+
+**When someone leaves.** Archiving an employee keeps their login's read-only
+access to their own profile and past payslips. From the employee's profile, HR
+sees whether they have a login and can **Disable login**, which is audited.
+Logins that also have a staff role are changed from **Team**.
+
+**Invitations.** Links work once, expire after 48 hours and can be revoked.
 Only the token's digest is stored. The invitation is emailed (see
 `SMTP_URL` / `MAIL_OUTBOX_DIR`), and the inviter can still copy the link.
 Tokens travel in the URL fragment and POST body, never in API paths or query
-strings. Existing account holders accept with their existing password.
+strings. Existing account holders accept with their existing password. Five
+wrong employee numbers end an employee invitation; send a new one.
 
 **Signing in.**
 

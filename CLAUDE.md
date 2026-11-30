@@ -127,6 +127,8 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.
 - The legacy CSV endpoint `POST /employee-import` must keep working unchanged.
 
+**Employee self routes** (`routes/me.ts`): `/companies/:companyId/me` and `/me/payslips` (list, detail, PDF) never take an employee id from the client. They filter on `app.current_employee_id()` and finalized runs explicitly as well as through RLS, because Owners and Administrators also hold `self.*`. Anything not the caller's own is the same 404. Employees never see employer contributions. Archived employees keep read-only payslip access until HR disables the login (`POST …/employees/:employeeId/login/disable`).
+
 **Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox the API drains on a timer (not under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`). Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
 
 **Web.** `apps/web/src` is a flat set of screen components (`Workspace.tsx` hosts navigation; `Payroll.tsx`, `Employees.tsx`, `Setup.tsx`, `Reports.tsx` and others) and one API client in `api.ts`. The setup/readiness progress shown in the UI is derived from database records, never from client state. Each file may export only components (`react-refresh/only-export-components` is a lint error); put shared constants in a separate module.

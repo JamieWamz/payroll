@@ -224,6 +224,31 @@ encryption of these values is planned with the Phase 2 profile work, using the
   only the holder of a valid token (and employee number) can reach it, and the
   inviter already knows the address.
 
+### Employee payslips (30 November 2026)
+
+Employees read their own finalized payslips through three self routes under
+`/companies/:companyId/me/payslips` (list, detail, PDF), all with
+`self.payslips.view`. Company-scoped paths stay, because every tenant route,
+the route guard and the access matrix depend on them, and one login can
+belong to several companies.
+
+- **Whose payslips:** always the session's employee. Queries filter on
+  `app.current_employee_id()` and finalized runs explicitly, not only through
+  RLS: Owners and Administrators also hold `self.*` and can read every line
+  through `company.view`. Without a linked employee the list is empty.
+- **One answer for "not yours":** a colleague's payslip, the employee's own
+  unfinalized month, another company's payslip and a random id all return the
+  same 404, so guessing ids reveals nothing.
+- **What employees see:** basic salary, allowances, PAYE, NAPSA and NHIMA
+  (employee shares), other deductions, gross, taxable income, total
+  deductions and net pay, built from the run's immutable snapshots. Employer
+  contributions, employer cost, NRC, TPIN, NAPSA, NHIMA and bank numbers are
+  left out of the JSON. The PDF reuses the payroll PDF generator without the
+  employer contributions section; it keeps the employee's own TPIN, NAPSA and
+  NHIMA numbers, as Zambian payslips usually do (open question S12).
+- **Audit:** viewing one's own payslip on screen isn't audited; each PDF
+  download appends `payroll.document-downloaded` with `kind=own-payslip`.
+
 ### Former employees (30 November 2026)
 
 The owner chose this default; it is open question P9. An archived employee's
