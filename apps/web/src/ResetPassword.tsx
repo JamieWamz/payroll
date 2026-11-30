@@ -67,7 +67,7 @@ export function ResetPassword({
               label="Confirm new password"
               autoComplete="new-password"
               visible={visible}
-              onVisibleChange={setVisible}
+              toggle={false}
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
               {...(mismatch ? { error: 'Passwords do not match.' } : {})}

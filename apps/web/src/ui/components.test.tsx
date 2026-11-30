@@ -84,9 +84,23 @@ describe('PasswordField', () => {
     expect(input).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(input).toHaveAttribute('type', 'text');
-    expect(
-      screen.getByRole('button', { name: 'Hide password' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    const hide = screen.getByRole('button', { name: 'Hide password' });
+    // A changing label, so no aria-pressed as well (one signal, not two).
+    expect(hide).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('lets a confirmation field follow the main field’s toggle', () => {
+    render(
+      <>
+        <PasswordField label="Password" visible />
+        <PasswordField label="Confirm password" visible toggle={false} />
+      </>,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute(
+      'type',
+      'text',
+    );
   });
 });
 

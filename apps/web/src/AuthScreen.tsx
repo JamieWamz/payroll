@@ -236,7 +236,7 @@ export function AuthScreen({
               label="Confirm password"
               autoComplete="new-password"
               visible={visible}
-              onVisibleChange={setVisible}
+              toggle={false}
               value={values.confirmPassword}
               onChange={(e) => update('confirmPassword', e.target.value)}
               {...(mismatch ? { error: 'Passwords do not match.' } : {})}
