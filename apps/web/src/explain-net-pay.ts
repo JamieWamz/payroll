@@ -1,6 +1,6 @@
 // "Explain this net pay": built only from a stored calculation outcome.
 // No figures are recalculated in the browser and no rates are stated.
-import type { Money, Outcome } from './payroll-types';
+import type { Money, Outcome, Proration } from './payroll-types';
 
 export interface ExplainedLine {
   label: string;
@@ -32,15 +32,36 @@ export function componentLabel(code: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function explainNetPay(outcome: Outcome): NetPayExplanation {
+/** "Prorated: 18 of 30 calendar days", from the stored allocation only. */
+export function prorationNote(
+  proration: Proration | null | undefined,
+  code: string,
+  kind: 'earning' | 'deduction',
+): string | undefined {
+  const allocated = proration?.allocated.find(
+    (a) => a.code === code && a.kind === kind,
+  );
+  if (!proration || !allocated?.prorated) return undefined;
+  return `Prorated: ${allocated.coveredDays} of ${proration.basisDays} ${proration.method === 'working-days' ? 'working' : 'calendar'} days`;
+}
+
+export function explainNetPay(
+  outcome: Outcome,
+  proration?: Proration | null,
+): NetPayExplanation {
   const lines = Array.isArray(outcome.breakdown) ? outcome.breakdown : [];
   const payeRefund = outcome.paye.amount.startsWith('-');
+  const note = (code: string, kind: 'earning' | 'deduction') => {
+    const text = prorationNote(proration, code, kind);
+    return text ? { note: text } : {};
+  };
   return {
     earnings: lines
       .filter((line) => line.kind === 'earning')
       .map((line) => ({
         label: componentLabel(line.code),
         amount: line.amount,
+        ...note(line.code, 'earning'),
       })),
     grossPay: outcome.grossPay,
     taxableIncome: outcome.taxableIncome,
@@ -63,11 +84,17 @@ export function explainNetPay(outcome: Outcome): NetPayExplanation {
         note: "The employee's share of national health insurance.",
       },
       ...lines
-        .filter((line) => line.kind === 'deduction')
+        // The API names these other_deduction; 'deduction' is kept for
+        // older fixtures.
+        .filter(
+          (line) =>
+            line.kind === 'other_deduction' || line.kind === 'deduction',
+        )
         .map((line) => ({
           label: componentLabel(line.code),
           amount: line.amount,
           note: 'A fixed deduction set up for this person.',
+          ...note(line.code, 'deduction'),
         })),
     ],
     netPay: outcome.netPay,

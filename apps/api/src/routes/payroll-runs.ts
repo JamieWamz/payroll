@@ -28,6 +28,7 @@ import {
   fingerprint,
   type PreparedInput,
   money,
+  payableEmployment,
 } from '../modules/payroll/application/preparation.js';
 import { DomainError } from '../shared/domain/domain-error.js';
 import { parseEntityId } from '../shared/domain/entity-id.js';
@@ -153,7 +154,8 @@ export async function loadRun(tx: TenantTransaction, id: string) {
   };
   return { record, employees, run: restored };
 }
-export function serializeOutcome(result: PayrollCalculationOutcome) {
+/** JSON view of a snapshot with every Money value as a decimal string. */
+export function serializeOutcome(result: object) {
   return JSON.parse(
     JSON.stringify(result, (_, value: unknown) => {
       if (
@@ -213,6 +215,7 @@ export async function runView(tx: TenantTransaction, id: string) {
       id: e.employeeId,
       identity: input.identity ?? null,
       outcome: outcome ? serializeOutcome(outcome) : null,
+      proration: input.proration ? serializeOutcome(input.proration) : null,
     };
   });
   return {
@@ -401,20 +404,33 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               ],
             );
             for (const employeeId of run.employeeIds) {
-              const employment = (
+              // Any employment overlapping the month qualifies; starters and
+              // leavers are prorated when the run is calculated (ADR 0018).
+              const employments = (
                 await tx.query<{
                   id: string;
                   name: string;
                   employeeNumber: string;
+                  status: string;
+                  endsOn: string | null;
                 }>(
-                  `SELECT j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber" FROM app.employments j JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.company_id = app.current_company_id() AND j.employee_id = $1 AND e.status = 'active' AND j.starts_on <= $2::date AND (j.ends_on IS NULL OR j.ends_on >= $3::date)`,
+                  `SELECT j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber", e.status, j.ends_on::text AS "endsOn" FROM app.employments j JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.company_id = app.current_company_id() AND j.employee_id = $1 AND j.starts_on <= $3::date AND (j.ends_on IS NULL OR j.ends_on >= $2::date) ORDER BY j.starts_on`,
                   [employeeId, p.startsOn, p.endsOn],
                 )
-              ).rows[0];
-              if (!employment)
+              ).rows;
+              const employment = employments[0];
+              if (
+                employments.length !== 1 ||
+                !employment ||
+                !payableEmployment(
+                  employment.status,
+                  employment.endsOn,
+                  p.endsOn,
+                )
+              )
                 throw new ApiError(
                   400,
-                  `${employeeId}: select an active employee whose employment covers the month.`,
+                  `${employment?.employeeNumber ?? employeeId}: select an employee with one active employment during the month.`,
                 );
               await tx.query(
                 `INSERT INTO app.payroll_run_employees(id,company_id,payroll_run_id,employee_id,employment_id,input_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
@@ -586,6 +602,9 @@ export const payrollRunRoutes: FastifyPluginAsync<{
             await tx.query(
               'SELECT employee_id FROM app.employee_payroll_details WHERE company_id = app.current_company_id() FOR SHARE',
             );
+            await tx.query(
+              'SELECT company_id FROM app.company_payroll_policies WHERE company_id = app.current_company_id() FOR SHARE',
+            );
             const inputs = await prepareInputs(tx, run);
             if (action !== 'calculate') {
               if (!body.confirmed)
@@ -606,7 +625,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               )
                 throw new ApiError(
                   409,
-                  'Employee details, compensation or tax history changed. Recalculate and review before approval.',
+                  'Employee details, compensation, tax history or the proration setting changed. Recalculate and review before approval.',
                 );
               const employer = inputs[0]?.identity.employerDetails;
               if (
