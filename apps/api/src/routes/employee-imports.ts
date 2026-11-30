@@ -1187,6 +1187,14 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
         companyId,
         true,
         async (tx, principal) => {
+          // The undo is one statement over up to 300 employees (measured up to
+          // 3.5 s), so this transaction alone gets a longer statement timeout.
+          // set_config(..., true) is SET LOCAL: it ends with the transaction
+          // and never reaches the pooled connection's next user.
+          await tx.query(
+            "SELECT pg_catalog.set_config('statement_timeout', $1, true)",
+            [`${importLimits.undoStatementTimeoutMs}ms`],
+          );
           const outcome = (
             await tx.query<{
               result: {

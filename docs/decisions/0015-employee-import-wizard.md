@@ -36,7 +36,11 @@ in under 30 minutes, on a phone if necessary.
 - Legacy `.xls` (BIFF) is not supported. Users are told to save as `.xlsx`.
 - CSV uploads use the existing `parseCsv` and become a single text-only sheet.
 - Every limit is a constant in `modules/workforce/import/limits.ts`, with
-  boundary tests.
+  boundary tests. One import holds at most 300 employees (350 stored sheet
+  rows). This was raised from 250 on 30 November 2026 after measuring a
+  300-employee file end to end (upload, review, commit and undo each took
+  0.4–3.5 s on a loaded development machine); 2,000 rows stay refused because every review edit would
+  return about 1.5 MB of preview. See `docs/workstreams/a.md`.
 
 ### Reviewing a draft
 
@@ -85,6 +89,12 @@ deletes".**
 - It returns a result rather than raising, so a refused undo changes nothing.
 - The undo window has no time limit; it closes when payroll first includes an
   imported employee.
+- The undo is one statement. A 300-employee undo measured 1.2 s and 3.5 s on
+  a loaded development machine, leaving only about 1.5 s of margin under the
+  default 5 s statement timeout. The undo transaction therefore sets a 30 s
+  statement timeout with `set_config('statement_timeout', …, true)` (the
+  same as `SET LOCAL`), so it ends with that transaction and never applies
+  to the pooled connection's next use; an integration test checks this.
 
 ## Consequences
 
