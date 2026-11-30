@@ -95,7 +95,8 @@ A 2,000-row `.xlsx` uploads, but the preview is blocked with "This sheet has
 more than 350 rows, and one import can hold at most 300 employees. Split the
 sheet into files of up to 300 employees and import them one after
 another." A 2,000-row CSV is refused at upload with "This file has more than
-300 employees. Split it into smaller files." Reasons for not raising the
+350 rows. One import can hold at most 300 employees: split it into smaller
+files." Reasons for not raising the
 limit to 2,000:
 
 - Every review edit returns the whole preview: about 1.5 MB per fix at
@@ -115,6 +116,14 @@ The split path (seven files in a row) is measured above.
   is 300 employees, and at 300 every step took 0.4–3.5 s here under load.
   Worker memory and time limits are unchanged; parsing 2,000 rows fits well
   within them because only 350 rows are stored.
+- Undo statement timeout (lead decision after review, keeping the 300
+  limit): undo is the single statement `app.revert_employee_import()`, and a
+  300-employee undo measured 1,196 ms and 3,481 ms, about 1.5 s short of the
+  5 s `DATABASE_STATEMENT_TIMEOUT_MS` default. The undo transaction alone now
+  sets a 30 s statement timeout (`importLimits.undoStatementTimeoutMs`,
+  transaction-local `set_config`). The fixture test runs with a one-connection
+  pool and checks that the same backend shows the default timeout after the
+  undo.
 - Kept the legacy CSV endpoint (`POST /employee-import`) and its 250-row
   limit unchanged.
 

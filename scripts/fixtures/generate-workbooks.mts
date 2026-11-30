@@ -1,16 +1,29 @@
-// Writes the FICTIONAL import fixture workbooks to a git-ignored folder, so
-// people can try the import wizard by hand with the same files the tests use:
-//   npx tsx scripts/fixtures/generate-workbooks.mts [output-folder]
-// Every name, NRC (999…) and TPIN (999…) in these files is invented.
+// Writes the FICTIONAL import fixture workbooks to the git-ignored
+// fixtures-output/ folder at the repository root, so people can try the
+// import wizard by hand with the same files the tests use:
+//   npx tsx scripts/fixtures/generate-workbooks.mts [subfolder]
+// The optional subfolder must stay inside fixtures-output/, so generated
+// files never land where git would pick them up. Every name, NRC (999…)
+// and TPIN (999…) in these files is invented.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   edgeCaseWorkbook,
   scaleWorkbook,
 } from '../../apps/api/test/fixtures/import/payroll-workbooks.ts';
 
-const output = resolve(process.argv[2] ?? 'fixtures-output/import');
+// Resolved from this script's location, not the current directory.
+const root = fileURLToPath(new URL('../../fixtures-output/', import.meta.url));
+const output = resolve(root, process.argv[2] ?? 'import');
+const inside = relative(root, output);
+if (!inside || inside.startsWith('..') || isAbsolute(inside)) {
+  console.error(
+    `Choose a subfolder of ${root}: generated files stay in the git-ignored fixtures-output folder.`,
+  );
+  process.exit(1);
+}
 mkdirSync(output, { recursive: true });
 
 const files: Record<string, Uint8Array> = {
