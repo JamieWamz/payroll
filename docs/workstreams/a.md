@@ -54,9 +54,9 @@ payroll month March 2026 gets employment `starts_on = 2026-03-15` and salary
 `starts_on = 2026-03-15` (salary starts on the later of the first payroll
 day and the start date). Earlier starters keep their real employment start
 date; their salary starts on the 1st of the first payroll month. The review
-still warns "ZamPayroll can't pay part-months yet…"; that text should change
-when the proration workstream lands (not changed here, to stay out of payroll
-preparation).
+warns that the first month is paid for the days worked (partial-month
+setting) and that a new starter this tax year needs opening balances; the
+lead reworded it at integration, after the proration workstream landed.
 
 ## Measurements
 
