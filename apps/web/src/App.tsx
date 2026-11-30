@@ -17,6 +17,7 @@ import './styles.css';
 import './product.css';
 import './ui/tokens.css';
 import './ui/base.css';
+import './ui/components.css';
 import './ui/shell.css';
 import './ui/auth.css';
 import './ui/imagery.css';
