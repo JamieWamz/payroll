@@ -4,25 +4,23 @@ Branch `feat/platform-hardening`, Agent D, 2026-11-30.
 
 ## Status (paused by the lead, 2026-11-30)
 
-| #   | Deliverable                            | State                       | Verification                                                                                                                                                                                                          |
-| --- | -------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Characterization tests                 | Done (`5c4debc`)            | Passed against the original code                                                                                                                                                                                      |
-| 2   | API security headers                   | Done (`9aefb58`)            | API 477 + web 66 tests, build, e2e payroll / employee-payslip / external-requests (7 passed, 1 skipped live-CDN); nginx `-t` syntax OK in nginx:1.29.1-alpine; inheritance fix reviewed, not run against a live Nginx |
-| 3   | PII-free logging                       | Done (`3ebc93f`)            | `log-privacy.integration.test.ts` passes; fails when the route pattern is replaced by the raw URL                                                                                                                     |
-| 4   | CI audit gate + local runner           | Done (`385e11e`)            | YAML parsed with PyYAML, Prettier; gate script run locally (fails on fast-uri as expected); `ci-local.sh` format/compose/audit stages run; not run on GitHub                                                          |
-| 5   | Compose hardening                      | Done (`ad37bc8`)            | `docker compose config` both files; postgres hardening run in a throwaway project; api/web limits only via CI                                                                                                         |
-| 6   | Backup/restore + runbook, key rotation | Done (`4ec26ea`, `98f4e05`) | Drill below; API 480 + web 66 tests, build                                                                                                                                                                            |
-| 7   | Performance baseline                   | **WIP** (`8aa566d`)         | Script smoke-tested at 20 and 260 employees; full 300/2,000 run and `docs/performance.md` not done                                                                                                                    |
-| 8   | data-protection.md                     | Done (`cf266e6`)            | Review only (docs)                                                                                                                                                                                                    |
+| #   | Deliverable                            | State                                        | Verification                                                                                                                                                                                                          |
+| --- | -------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Characterization tests                 | Done (`5c4debc`)                             | Passed against the original code                                                                                                                                                                                      |
+| 2   | API security headers                   | Done (`9aefb58`)                             | API 477 + web 66 tests, build, e2e payroll / employee-payslip / external-requests (7 passed, 1 skipped live-CDN); nginx `-t` syntax OK in nginx:1.29.1-alpine; inheritance fix reviewed, not run against a live Nginx |
+| 3   | PII-free logging                       | Done (`3ebc93f`)                             | `log-privacy.integration.test.ts` passes; fails when the route pattern is replaced by the raw URL                                                                                                                     |
+| 4   | CI audit gate + local runner           | Done (`385e11e`)                             | YAML parsed with PyYAML, Prettier; gate script run locally (fails on fast-uri as expected); `ci-local.sh` format/compose/audit stages run; not run on GitHub                                                          |
+| 5   | Compose hardening                      | Done (`ad37bc8`)                             | `docker compose config` both files; postgres hardening run in a throwaway project; api/web limits only via CI                                                                                                         |
+| 6   | Backup/restore + runbook, key rotation | Done (`4ec26ea`, `98f4e05`)                  | Drill below; API 480 + web 66 tests, build                                                                                                                                                                            |
+| 7   | Performance baseline                   | Done (`8aa566d` script, docs/performance.md) | Full run at 300 and 2,000 employees through heavy.sh; results, limits and recommendations in docs/performance.md                                                                                                      |
+| 8   | data-protection.md                     | Done (`cf266e6`)                             | Review only (docs)                                                                                                                                                                                                    |
 
 ### Remaining
 
-- Run `node --import tsx scripts/perf/baseline.mjs --yes-seed-this-database --sizes 300,2000`
-  through heavy.sh (expected 10 to 20 minutes) and write `docs/performance.md` from its JSON.
 - Not yet run: full `scripts/ci-local.sh` end to end, and the e2e suites after
   the key-rotation commit (that change touches only environment parsing).
 
-### Early performance findings (smoke runs only, loaded laptop, not a baseline)
+### Early performance findings (smoke runs; superseded by docs/performance.md)
 
 - **Writes to one company are serialized.** While seeding, every concurrent
   request waited on `pg_advisory_xact_lock` (the company-level overlap lock),
@@ -164,7 +162,6 @@ Branch `feat/platform-hardening`, Agent D, 2026-11-30.
 
 ## Left undone / follow-ups
 
-- Performance baseline run and docs/performance.md (see Status).
 - `npm audit fix` (lockfile) and making the audit job required.
 - A re-encryption job for TOTP secrets after a key rotation (today they keep
   the old key id until the user re-enrols).
