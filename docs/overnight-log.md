@@ -50,3 +50,10 @@ _Summary goes here at the end of the session._
   making them), C approved with seven minor items. Five of those went back
   to C's agent; leftover legacy CSS is a follow-up. The reviewer now reviews
   A, then re-checks B's fixes.
+- 22:10: D's seven fixes done and checked by the lead (`58396ef`..`1310c36`;
+  API 482, web 66): **D approved**. A reviewed: **approved** with one major
+  item (undo of a 300-employee import is one statement measured at up to
+  3.5 s against the 5 s statement timeout) and four minor ones; queued for
+  A's agent when a slot frees. B re-check: items 2–8 resolved; one gap
+  left in the new-starter rule (an opening balance dated too early leaves
+  months uncovered), sent back to B.
