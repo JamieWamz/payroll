@@ -80,7 +80,11 @@ snapshot; outcomes, totals and the rest of each input are identical
   permission would own it.
 - Permission `compensation.edit` to change it (Payroll Manager, Administrator,
   Owner): it changes what people are paid, like a salary. `company.view` to
-  read it so Settings loads for every staff role.
+  read it. Correction after review: the control first went into Settings,
+  which the Payroll Manager cannot open (the page needs `company.edit`), so
+  it now lives on the Payroll page (`ProrationSetting.tsx`), read-only
+  without `compensation.edit`. Reading the policy without `company.view`
+  fails loudly instead of defaulting.
 - Rounding once per code (sum of amount × days, then half-up division), not
   per interval: one well-defined place, and a full month is exact.
 - `proration` is recorded for every employee, including full months, so the
@@ -90,9 +94,16 @@ snapshot; outcomes, totals and the rest of each input are identical
   deductions are prorated by their own dates.
 - Archived employees are payable when the employment ended by the period
   end (leaver's final pay).
-- New starters this tax year: months before the joining month are not
-  required; with no opening balances the calculator uses year-to-date bands
-  with zero prior income, which equals entering zero openings (S-new-2).
+- New starters this tax year (lead decision after review): their own months
+  before joining are not required as payroll runs, but reviewed opening
+  balances must be recorded (zero is an explicit statement). Without them
+  calculation is refused. An earlier version of this branch assumed zero;
+  that was reverted (S-new-2).
+- Allocation refusals name their rule (overlap, negative amount, invalid
+  date, mixed kind, …), and `prorate()` rejects overlapping intervals of one
+  code itself as well as relying on the database triggers.
+- Property-test favoured amounts (band edges, NAPSA ceiling earnings) are
+  derived from the TEST configuration, not hardcoded.
 - Fixed a real bug on the way: the explain-net-pay drawer filtered
   `kind === 'deduction'` but the API emits `other_deduction`, so loans and
   similar deductions were missing from the explanation.
@@ -103,16 +114,19 @@ snapshot; outcomes, totals and the rest of each input are identical
   ceiling prorated, and is NHIMA affected? Current behaviour: full monthly
   ceiling, NHIMA on the allocated base. No switch added (would need a
   verified rule to switch to).
-- S-new-2: For a new starter mid-tax-year without previous-employer figures,
-  should PAYE use cumulative year-to-date bands (current: same as zero
-  opening balances) or bands from the joining month only?
+- S-new-2: For a new starter mid-tax-year, how should PAYE treat earlier
+  employment: cumulative year-to-date bands with previous-employer figures
+  as opening balances (current: required, zero allowed as an explicit
+  statement), or bands from the joining month only?
 - S-new-3: Public holidays in the working-days method: which official list,
   and do they count as working days for pay?
 - P-new-1: Rehires within the same tax year still need opening balances or
   history for the months away; should months without employment be skipped?
-- P-new-2: Should a company be able to prorate allowances differently from
-  salary (for example fixed transport paid in full)? Today every code uses the
-  same method.
+- P-new-2: Should a company be able to prorate allowances or deductions
+  differently from salary (for example fixed transport paid in full, or a
+  STAFF_LOAN repayment taken in full)? Today every code, deductions
+  included, is prorated by the same method; documented in
+  `docs/payroll-workflows.md`.
 
 ## Not done
 
