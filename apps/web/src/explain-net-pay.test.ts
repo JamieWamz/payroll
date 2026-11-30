@@ -59,6 +59,69 @@ describe('explain this net pay', () => {
     expect(explained.deductions[0]?.label).toBe('PAYE refund (income tax)');
   });
 
+  it('shows deductions the API names other_deduction', () => {
+    const explained = explainNetPay(
+      outcome({
+        breakdown: [
+          { code: 'BASE_SALARY', kind: 'earning', amount: money('10000.00') },
+          {
+            code: 'STAFF_LOAN',
+            kind: 'other_deduction',
+            amount: money('198.50'),
+          },
+        ],
+      }),
+    );
+    expect(explained.deductions.map((d) => d.label)).toContain('Staff loan');
+  });
+
+  it('notes prorated lines from the stored allocation only', () => {
+    const explained = explainNetPay(
+      outcome({
+        breakdown: [
+          { code: 'BASE_SALARY', kind: 'earning', amount: money('3870.97') },
+          { code: 'HOUSING', kind: 'earning', amount: money('500.00') },
+          {
+            code: 'STAFF_LOAN',
+            kind: 'other_deduction',
+            amount: money('77.42'),
+          },
+        ],
+      }),
+      {
+        method: 'calendar-days',
+        basisDays: 31,
+        allocated: [
+          {
+            code: 'BASE_SALARY',
+            kind: 'earning',
+            coveredDays: 12,
+            prorated: true,
+          },
+          {
+            code: 'HOUSING',
+            kind: 'earning',
+            coveredDays: 31,
+            prorated: false,
+          },
+          {
+            code: 'STAFF_LOAN',
+            kind: 'deduction',
+            coveredDays: 12,
+            prorated: true,
+          },
+        ],
+      },
+    );
+    expect(explained.earnings.map((e) => e.note)).toEqual([
+      'Prorated: 12 of 31 calendar days',
+      undefined,
+    ]);
+    expect(explained.deductions.at(-1)?.note).toBe(
+      'Prorated: 12 of 31 calendar days',
+    );
+  });
+
   it('turns codes into plain labels', () => {
     expect(componentLabel('HOUSING_ALLOWANCE')).toBe('Housing allowance');
     expect(componentLabel('BASE_SALARY')).toBe('Basic salary');

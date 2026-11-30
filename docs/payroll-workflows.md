@@ -18,7 +18,7 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
    dates and rounding before recording verification. Use **Use 2026 rates** to prefill a dated draft, then save and
    verify it after reviewing the evidence and company component treatments. Invalid monthly parameter structures are rejected on creation.
 5. Choose **Payroll → Prepare payroll**, the full monthly period, verified rules
-   and employees. Calculate, inspect per-person breakdowns and resolve exceptions.
+   and employees (starters and leavers are prorated, see below). Calculate, inspect per-person breakdowns and resolve exceptions.
 6. Finalize after confirming review. Source changes invalidate the review and
    require recalculation. Missing employee or employer statutory identifiers block
    finalization. Company mutations share a transaction lock with finalization.
@@ -32,10 +32,39 @@ cancelled, recalculated or overwritten. Corrections/reversals require a separate
 settlement design; do not mutate the database to simulate one.
 
 This orchestration supports regular, full calendar months paid during that month.
-It rejects partial-month employment, mid-month salary/component changes and
-missing cumulative history. Off-cycle periods and gratuity previews remain
-available, but are not posted by the monthly payroll orchestrator. An explicit
-allocation policy is required to extend calculation to those cases.
+Off-cycle periods and gratuity previews remain available, but are not posted by
+the monthly payroll orchestrator. Missing cumulative history is still rejected.
+
+## Partial months: starters, leavers and pay changes
+
+People who start or leave during the month, and salaries, allowances or
+deductions that change on any day, are prorated
+([ADR 0018](decisions/0018-partial-month-proration.md)).
+
+- **Settings → Partial-month pay** chooses the method: calendar days (default,
+  for example 12 of 31 days) or working days (Monday to Friday; public
+  holidays are not taken into account). Changing it needs permission to edit
+  pay and is audited. Payroll already calculated must be recalculated before
+  approval.
+- Each amount is the monthly amount × days covered ÷ days in the month, worked
+  out per code in ngwee and rounded half-up once. A salary change on the 16th
+  pays the old salary for the first part and the new one for the rest.
+- Every employed day needs a salary; a gap is refused with its dates. Someone
+  with no days to pay under the chosen method is refused with a reason rather
+  than paid zero. An archived leaver can still receive their final month.
+- Statutory caps and PAYE bands are applied as for a full month; part-month
+  ceilings are not verified.
+- The method, day counts and each line's covered dates are kept with the
+  finalized payroll. Payslips and **Explain this net pay** show
+  "Prorated: 18 of 30 calendar days".
+- Someone who joined this tax year is not asked for payroll or opening
+  balances before the month they joined. If they earned elsewhere earlier in
+  the year, record those reviewed figures as opening balances.
+
+| Route (under `/api/companies/:companyId`) | Permission          | Purpose                             |
+| ----------------------------------------- | ------------------- | ----------------------------------- |
+| `GET /payroll-policy`                     | `company.view`      | Current method and version          |
+| `PUT /payroll-policy`                     | `compensation.edit` | Change the method (CSRF, versioned) |
 
 ## Documents and filing
 

@@ -42,6 +42,7 @@ import { payrollPeriodRoutes } from './routes/payroll-periods.js';
 import { payrollRunRoutes } from './routes/payroll-runs.js';
 import { payrollDetailsRoutes } from './routes/payroll-details.js';
 import { payrollDocumentRoutes } from './routes/payroll-documents.js';
+import { payrollPolicyRoutes } from './routes/payroll-policy.js';
 import { operationsRoutes } from './routes/operations.js';
 import { statutoryConfigurationRoutes } from './routes/statutory-configurations.js';
 
@@ -216,6 +217,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(payrollDocumentRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(payrollPolicyRoutes, {
     database,
     environment,
     prefix: '/api',

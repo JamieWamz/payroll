@@ -14,6 +14,16 @@ import {
   type Money,
 } from '../../../shared/domain/money.js';
 import type { PayrollRun } from '../domain/payroll-run.js';
+import {
+  countDays,
+  defaultProrationMethod,
+  parseProrationMethod,
+  prorate,
+  uncoveredRanges,
+  type ProrationMethod,
+  type ProrationResult,
+} from '../domain/proration.js';
+import { DomainError } from '../../../shared/domain/domain-error.js';
 import type {
   PayrollCalculationInput,
   PayrollCalculationOutcome,
@@ -48,7 +58,95 @@ export function fingerprint(value: unknown) {
   );
   return createHash('sha256').update(canonical).digest('hex');
 }
+/**
+ * How each compensation line was allocated to the month (ADR 0018). Pinned in
+ * the input snapshot so a finalized payslip can explain a prorated amount;
+ * absent from snapshots made before proration existed.
+ */
+export interface ProrationSnapshot {
+  method: ProrationMethod;
+  /** Days in the month under the method: the divisor. */
+  basisDays: number;
+  /** Calendar days in the month. */
+  periodDays: number;
+  employment: {
+    coveredFrom: string | null;
+    coveredTo: string | null;
+    coveredDays: number;
+  };
+  lines: {
+    componentId: string;
+    code: string;
+    kind: 'earning' | 'deduction';
+    monthlyAmount: Money;
+    coveredFrom: string | null;
+    coveredTo: string | null;
+    coveredDays: number;
+  }[];
+  allocated: {
+    code: string;
+    kind: 'earning' | 'deduction';
+    amount: Money;
+    coveredDays: number;
+    prorated: boolean;
+  }[];
+}
+export function prorationSnapshot(result: ProrationResult): ProrationSnapshot {
+  return {
+    method: result.method,
+    basisDays: result.basisDays,
+    periodDays: countDays(
+      'calendar-days',
+      result.periodStartsOn,
+      result.periodEndsOn,
+    ),
+    employment: { ...result.employment },
+    lines: result.lines.map((line) => ({
+      componentId: line.componentId,
+      code: line.code,
+      kind: line.kind,
+      monthlyAmount: money(line.monthlyAmount),
+      coveredFrom: line.coveredFrom,
+      coveredTo: line.coveredTo,
+      coveredDays: line.coveredDays,
+    })),
+    allocated: result.components.map((component) => ({
+      code: component.code,
+      kind: component.kind,
+      amount: money(component.amount),
+      coveredDays: component.coveredDays,
+      prorated: component.prorated,
+    })),
+  };
+}
+/** The company's proration method; no stored policy means the default. */
+export async function loadProrationMethod(
+  tx: TenantTransaction,
+): Promise<ProrationMethod> {
+  const row = (
+    await tx.query<{ method: string }>(
+      'SELECT proration_method AS method FROM app.company_payroll_policies WHERE company_id = app.current_company_id()',
+    )
+  ).rows[0];
+  return row ? parseProrationMethod(row.method) : defaultProrationMethod;
+}
+/**
+ * Whether an employee may be paid in a run for this period: active, or
+ * archived after an employment that ended no later than the period's end
+ * (a leaver's final pay).
+ */
+export function payableEmployment(
+  status: string,
+  endsOn: string | null,
+  periodEndsOn: string,
+): boolean {
+  return (
+    status === 'active' ||
+    (status === 'archived' && endsOn !== null && endsOn <= periodEndsOn)
+  );
+}
 export interface PreparedInput extends PayrollCalculationInput {
+  proration?: ProrationSnapshot;
   identity: {
     employeeNumber: string;
     name: string;
@@ -99,7 +197,7 @@ export function assertMonthlyPeriod(run: Pick<PayrollRun, 'payrollPeriod'>) {
   )
     throw new ApiError(
       400,
-      'Select a regular, full calendar month with a payment date in that month. Partial-month and off-cycle payroll need an explicit allocation policy.',
+      'Select a regular, full calendar month with a payment date in that month. Off-cycle periods are not supported; people who start or leave during the month are prorated within it.',
     );
 }
 
@@ -115,6 +213,7 @@ export async function prepareInputs(
       `SELECT c.name, s.details FROM app.companies c LEFT JOIN app.company_payroll_settings s ON s.company_id = c.id WHERE c.id = app.current_company_id()`,
     )
   ).rows[0]!;
+  const method = await loadProrationMethod(tx);
   const inputs: PreparedInput[] = [];
   for (const employeeId of run.employeeIds) {
     const employments = (
@@ -125,31 +224,34 @@ export async function prepareInputs(
     ).rows;
     const e = employments[0];
     const label = e?.employeeNumber ?? employeeId;
-    if (
-      employments.length !== 1 ||
-      !e ||
-      e.status !== 'active' ||
-      e.startsOn > p.period.startsOn ||
-      (e.endsOn && e.endsOn < p.period.endsOn)
-    )
+    if (!e || !payableEmployment(e.status, e.endsOn, p.period.endsOn))
       throw new ApiError(
         400,
-        `${label}: an active employment must cover the entire month. Review employment dates; partial-month pay needs an allocation policy.`,
+        `${label}: no active employment falls in this month. Review employment dates or remove them from this payroll.`,
       );
+    if (employments.length !== 1)
+      throw new ApiError(
+        400,
+        `${label}: more than one employment falls in this month. Pay each employment in a separate month or review the employment dates.`,
+      );
+    const coveredFrom =
+      e.startsOn > p.period.startsOn ? e.startsOn : p.period.startsOn;
+    const coveredTo =
+      e.endsOn && e.endsOn < p.period.endsOn ? e.endsOn : p.period.endsOn;
     const salaries = (
       await tx.query<CompensationRow>(
         `SELECT id, 'BASE_SALARY' AS code, 'earning' AS kind, amount_minor_units::text AS amount, starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM app.salaries WHERE company_id = app.current_company_id() AND employment_id = $1 AND starts_on <= $3::date AND (ends_on IS NULL OR ends_on >= $2::date) ORDER BY starts_on`,
         [e.id, p.period.startsOn, p.period.endsOn],
       )
     ).rows;
-    if (
-      salaries.length !== 1 ||
-      salaries[0]!.startsOn > p.period.startsOn ||
-      (salaries[0]!.endsOn && salaries[0]!.endsOn! < p.period.endsOn)
-    )
+    const gaps = uncoveredRanges(
+      { from: coveredFrom, to: coveredTo },
+      salaries,
+    );
+    if (gaps.length)
       throw new ApiError(
         400,
-        `${label}: add one monthly salary covering this period. Mid-month salary changes require allocation.`,
+        `${label}: no salary is recorded from ${gaps.map((g) => (g.from === g.to ? g.from : `${g.from} to ${g.to}`)).join(', ')}. Every employed day in the month needs a monthly salary.`,
       );
     const components = (
       await tx.query<CompensationRow>(
@@ -157,21 +259,8 @@ export async function prepareInputs(
         [e.id, p.period.startsOn, p.period.endsOn],
       )
     ).rows;
-    if (
-      components.some(
-        (c) =>
-          c.startsOn > p.period.startsOn ||
-          (c.endsOn && c.endsOn < p.period.endsOn),
-      )
-    )
-      throw new ApiError(
-        400,
-        `${label}: an allowance or deduction changes during this month. Review the effective dates before calculation.`,
-      );
     const all = [...salaries, ...components];
-    const codes = all.map((c) => c.code);
     if (
-      new Set(codes).size !== codes.length ||
       components.some((c) =>
         [
           'PAYE',
@@ -185,7 +274,35 @@ export async function prepareInputs(
     )
       throw new ApiError(
         400,
-        `${label}: compensation codes must be unique and must not reuse statutory codes.`,
+        `${label}: allowance and deduction codes must not reuse statutory codes.`,
+      );
+    let allocation: ProrationResult;
+    try {
+      allocation = prorate({
+        method,
+        period: p.period,
+        employment: { startsOn: e.startsOn, endsOn: e.endsOn },
+        intervals: all.map((c) => ({
+          id: c.id,
+          code: c.code,
+          kind: c.kind,
+          amount: BigInt(c.amount),
+          startsOn: c.startsOn,
+          endsOn: c.endsOn,
+        })),
+      });
+    } catch (error) {
+      if (error instanceof DomainError)
+        throw new ApiError(
+          400,
+          `${label}: a compensation code is used both as an allowance and as a deduction this month. Use separate codes.`,
+        );
+      throw error;
+    }
+    if (allocation.employment.coveredDays === 0)
+      throw new ApiError(
+        400,
+        `${label}: the employment covers no ${method === 'working-days' ? 'working days (Monday to Friday)' : 'days'} in this month, so there is nothing to pay. Remove them from this payroll.`,
       );
     const stored = (
       await tx.query<{ details: unknown }>(
@@ -211,6 +328,18 @@ export async function prepareInputs(
     let napsaEmployer = 0n;
     let napsaEarnings = 0n;
     let contextStart = `${year}-01-01`;
+    // A person who joined during this tax year has no payroll with this
+    // company before their first month, so none is required for those months.
+    // Opening balances still apply when recorded (ADR 0018, open question on
+    // previous employers' pay).
+    const joinedMonth = `${e.startsOn.slice(0, 7)}-01`;
+    // A rehire with earlier finalized payroll this year keeps the full rule.
+    if (
+      joinedMonth > contextStart &&
+      e.startsOn.slice(0, 4) === year &&
+      !history.some((h) => h.paymentDate < joinedMonth)
+    )
+      contextStart = joinedMonth;
     if (details.openingAsOf) {
       const d = parseLocalDate(details.openingAsOf);
       if (d >= p.period.startsOn)
@@ -221,12 +350,13 @@ export async function prepareInputs(
       if (d.slice(0, 4) === year) {
         const next = new Date(`${d}T00:00:00Z`);
         next.setUTCDate(next.getUTCDate() + 1);
-        contextStart = next.toISOString().slice(0, 10);
-        if (!contextStart.endsWith('-01'))
+        const openingStart = next.toISOString().slice(0, 10);
+        if (!openingStart.endsWith('-01'))
           throw new ApiError(
             400,
             `${label}: opening balances must be dated at a month end.`,
           );
+        if (openingStart > contextStart) contextStart = openingStart;
         taxable = parseDecimalMoney(
           details.openingTaxableIncome,
           parseCurrencyCode('ZMW'),
@@ -319,16 +449,19 @@ export async function prepareInputs(
         napsaEmployerContributionBeforePeriod: money(napsaEmployer),
         napsaEarningsBeforePeriod: money(napsaEarnings),
       },
-      compensation: all.map((c) => ({
-        componentId: parseEntityId(c.id, 'CompensationComponent'),
+      // The calculator stays pure: it receives the amounts allocated to this
+      // month, one per code, never the monthly rates.
+      compensation: allocation.components.map((c) => ({
+        componentId: parseEntityId(c.componentId, 'CompensationComponent'),
         code: c.code,
         kind: c.kind,
-        amount: money(BigInt(c.amount)),
+        amount: money(c.amount),
         effectivePeriod: {
           startsOn: parseLocalDate(c.startsOn),
           ...(c.endsOn ? { endsOn: parseLocalDate(c.endsOn) } : {}),
         },
       })),
+      proration: prorationSnapshot(allocation),
       identity: {
         employeeNumber: e.employeeNumber,
         name: e.name,

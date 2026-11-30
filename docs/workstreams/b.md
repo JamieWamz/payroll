@@ -58,7 +58,63 @@ Branch `feat/payroll-proration`. Migration prefix `20261210000000`–`2026121099
   negative-net guard removed → net property fails. Determinism was not
   mutation-tested (no plausible pure-code mutation without adding state).
 
+## 3. Partial-month proration
+
+See ADR 0018 and `docs/payroll-workflows.md`. Code:
+`modules/payroll/domain/proration.ts` (pure), `application/preparation.ts`,
+`routes/payroll-policy.ts`, `routes/payroll-runs.ts` (run creation accepts
+overlapping employment; policy row share-locked during
+calculate/approve/finalize), migration `20261210000000_payroll_proration_policy.sql`.
+Tests: `test/payroll-proration.test.ts` (unit),
+`test/payroll-proration.integration.test.ts` (HTTP: policy route, refusals,
+working days then calendar days, stale approval, snapshot and register).
+The reference golden gained only the `proration` block in each input
+snapshot; outcomes, totals and the rest of each input are identical
+(checked by script before regenerating).
+
 ## Decisions
+
+- Proration setting in its own table, not `company_payroll_settings`: that
+  row is a free-form document replaced whole by the Settings form with
+  `company.edit`; a new key would be reset by every save and the wrong
+  permission would own it.
+- Permission `compensation.edit` to change it (Payroll Manager, Administrator,
+  Owner): it changes what people are paid, like a salary. `company.view` to
+  read it so Settings loads for every staff role.
+- Rounding once per code (sum of amount × days, then half-up division), not
+  per interval: one well-defined place, and a full month is exact.
+- `proration` is recorded for every employee, including full months, so the
+  method is always pinned and part of the fingerprint. Side effect: runs
+  calculated but not finalized before deploy need one recalculation.
+- Salary must cover every employed day (gap refused); allowances and
+  deductions are prorated by their own dates.
+- Archived employees are payable when the employment ended by the period
+  end (leaver's final pay).
+- New starters this tax year: months before the joining month are not
+  required; with no opening balances the calculator uses year-to-date bands
+  with zero prior income, which equals entering zero openings (S-new-2).
+- Fixed a real bug on the way: the explain-net-pay drawer filtered
+  `kind === 'deduction'` but the API emits `other_deduction`, so loans and
+  similar deductions were missing from the explanation.
+
+## Open questions
+
+- S-new-1: For an employee paid for part of a month, is the NAPSA monthly
+  ceiling prorated, and is NHIMA affected? Current behaviour: full monthly
+  ceiling, NHIMA on the allocated base. No switch added (would need a
+  verified rule to switch to).
+- S-new-2: For a new starter mid-tax-year without previous-employer figures,
+  should PAYE use cumulative year-to-date bands (current: same as zero
+  opening balances) or bands from the joining month only?
+- S-new-3: Public holidays in the working-days method: which official list,
+  and do they count as working days for pay?
+- P-new-1: Rehires within the same tax year still need opening balances or
+  history for the months away; should months without employment be skipped?
+- P-new-2: Should a company be able to prorate allowances differently from
+  salary (for example fixed transport paid in full)? Today every code uses the
+  same method.
+
+## Not done
 
 ## Open questions
 

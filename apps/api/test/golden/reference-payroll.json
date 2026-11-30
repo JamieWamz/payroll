@@ -67,6 +67,44 @@
             "periodId": "<id>",
             "startsOn": "2026-02-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 28,
+            "employment": {
+              "coveredDays": 28,
+              "coveredFrom": "2026-02-01",
+              "coveredTo": "2026-02-28"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 28
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -432,6 +470,164 @@
             "periodId": "<id>",
             "startsOn": "2026-02-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                },
+                "code": "MEAL",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                },
+                "code": "STAFF_LOAN",
+                "coveredDays": 28,
+                "kind": "deduction",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                },
+                "code": "TRANSPORT",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                },
+                "code": "UNION_DUES",
+                "coveredDays": 28,
+                "kind": "deduction",
+                "prorated": false
+              }
+            ],
+            "basisDays": 28,
+            "employment": {
+              "coveredDays": 28,
+              "coveredFrom": "2026-02-01",
+              "coveredTo": "2026-02-28"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "MEAL",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "STAFF_LOAN",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "TRANSPORT",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "UNION_DUES",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 28
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -795,6 +991,68 @@
             "periodId": "<id>",
             "startsOn": "2026-02-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 28,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 28,
+            "employment": {
+              "coveredDays": 28,
+              "coveredFrom": "2026-02-01",
+              "coveredTo": "2026-02-28"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 28,
+                "coveredFrom": "2026-02-01",
+                "coveredTo": "2026-02-28",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 28
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -1155,6 +1413,44 @@
             "paymentDate": "2026-01-31",
             "periodId": "<id>",
             "startsOn": "2026-01-01"
+          },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-01-01",
+              "coveredTo": "2026-01-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
           },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
@@ -1521,6 +1817,164 @@
             "periodId": "<id>",
             "startsOn": "2026-01-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                },
+                "code": "MEAL",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                },
+                "code": "STAFF_LOAN",
+                "coveredDays": 31,
+                "kind": "deduction",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                },
+                "code": "TRANSPORT",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                },
+                "code": "UNION_DUES",
+                "coveredDays": 31,
+                "kind": "deduction",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-01-01",
+              "coveredTo": "2026-01-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "MEAL",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "STAFF_LOAN",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "TRANSPORT",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "UNION_DUES",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -1884,6 +2338,68 @@
             "periodId": "<id>",
             "startsOn": "2026-01-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-01-01",
+              "coveredTo": "2026-01-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-01-01",
+                "coveredTo": "2026-01-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -2244,6 +2760,44 @@
             "paymentDate": "2026-03-31",
             "periodId": "<id>",
             "startsOn": "2026-03-01"
+          },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-03-01",
+              "coveredTo": "2026-03-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "400000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
           },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
@@ -2610,6 +3164,164 @@
             "periodId": "<id>",
             "startsOn": "2026-03-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                },
+                "code": "MEAL",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                },
+                "code": "STAFF_LOAN",
+                "coveredDays": 31,
+                "kind": "deduction",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                },
+                "code": "TRANSPORT",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                },
+                "code": "UNION_DUES",
+                "coveredDays": 31,
+                "kind": "deduction",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-03-01",
+              "coveredTo": "2026-03-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1200000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "150000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "MEAL",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "30000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "STAFF_LOAN",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "20000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "TRANSPORT",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "UNION_DUES",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "5000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -2973,6 +3685,68 @@
             "periodId": "<id>",
             "startsOn": "2026-03-01"
           },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                },
+                "code": "HOUSING",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-03-01",
+              "coveredTo": "2026-03-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "4500000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "HOUSING",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "500000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
+          },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
             "configurationId": "<id>",
@@ -3282,6 +4056,44 @@
             "paymentDate": "2026-03-31",
             "periodId": "<id>",
             "startsOn": "2026-03-01"
+          },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "600000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-03-01",
+              "coveredTo": "2026-03-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "600000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
           },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {
@@ -3608,6 +4420,92 @@
             "paymentDate": "2026-03-31",
             "periodId": "<id>",
             "startsOn": "2026-03-01"
+          },
+          "proration": {
+            "allocated": [
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1000000",
+                  "scale": 2
+                },
+                "code": "BASE_SALARY",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "25000",
+                  "scale": 2
+                },
+                "code": "STAFF_LOAN",
+                "coveredDays": 31,
+                "kind": "deduction",
+                "prorated": false
+              },
+              {
+                "amount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                },
+                "code": "TRANSPORT",
+                "coveredDays": 31,
+                "kind": "earning",
+                "prorated": false
+              }
+            ],
+            "basisDays": 31,
+            "employment": {
+              "coveredDays": 31,
+              "coveredFrom": "2026-03-01",
+              "coveredTo": "2026-03-31"
+            },
+            "lines": [
+              {
+                "code": "BASE_SALARY",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "1000000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "STAFF_LOAN",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "deduction",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "25000",
+                  "scale": 2
+                }
+              },
+              {
+                "code": "TRANSPORT",
+                "componentId": "<id>",
+                "coveredDays": 31,
+                "coveredFrom": "2026-03-01",
+                "coveredTo": "2026-03-31",
+                "kind": "earning",
+                "monthlyAmount": {
+                  "currency": "ZMW",
+                  "minorUnits": "80000",
+                  "scale": 2
+                }
+              }
+            ],
+            "method": "calendar-days",
+            "periodDays": 31
           },
           "roundingPolicy": "ZMW-2DP-HALF-UP",
           "statutoryConfiguration": {

@@ -31,6 +31,7 @@ export const auditEventTypes = [
   'payroll.run-calculated',
   'payroll.run-finalized',
   'payroll.period-created',
+  'payroll.policy-updated',
   'payroll.run-cancelled',
   'payroll.run-created',
   'statutory-configuration.draft-created',
