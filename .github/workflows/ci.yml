@@ -4,15 +4,20 @@ on:
   push:
     branches:
       - main
+      - develop
       - development
       - staging
       - 'feature/**'
+      - 'feat/**'
       - 'hotfix/**'
+      - 'integration/**'
   pull_request:
     branches:
       - main
+      - develop
       - development
       - staging
+      - 'integration/**'
   workflow_call:
   workflow_dispatch:
 
@@ -24,6 +29,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A separate job so a newly published advisory shows as its own red check
+  # with the advisory list in the job summary, without hiding the result of
+  # the build and test job. Make it a required status check once it is green
+  # (see docs/workstreams/d.md for the advisory open when this was added).
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Set up pinned npm
+        run: |
+          set -Eeuo pipefail
+          npm install --global npm@11.16.0 --ignore-scripts
+          test "$(npm --version)" = '11.16.0'
+
+      - name: Fail on high or critical advisories in runtime dependencies
+        run: bash scripts/ci/npm-audit-gate.sh
+
   verify:
     name: Verify and smoke test
     runs-on: ubuntu-24.04
