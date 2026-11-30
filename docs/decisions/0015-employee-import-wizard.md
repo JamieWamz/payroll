@@ -89,6 +89,12 @@ deletes".**
 - It returns a result rather than raising, so a refused undo changes nothing.
 - The undo window has no time limit; it closes when payroll first includes an
   imported employee.
+- The undo is one statement. A 300-employee undo measured 1.2 s and 3.5 s on
+  a loaded development machine, leaving only about 1.5 s of margin under the
+  default 5 s statement timeout. The undo transaction therefore sets a 30 s
+  statement timeout with `set_config('statement_timeout', …, true)` (the
+  same as `SET LOCAL`), so it ends with that transaction and never applies
+  to the pooled connection's next use; an integration test checks this.
 
 ## Consequences
 

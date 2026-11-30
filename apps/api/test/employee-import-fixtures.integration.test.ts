@@ -83,6 +83,7 @@ describe.runIf(url && migrationUrl)(
   'employee import fixtures through the HTTP workflow',
   () => {
     let app: Awaited<ReturnType<typeof buildApp>>;
+    let database: ReturnType<typeof createPostgresDatabase>;
     let pool: Pool;
     const companyIds: string[] = [];
     const userIds: string[] = [];
@@ -219,11 +220,11 @@ describe.runIf(url && migrationUrl)(
       const environment = loadEnvironment({
         DATABASE_URL: url,
         NODE_ENV: 'test',
+        // One connection, so a setting that leaked from the undo would be seen.
+        DATABASE_POOL_MAX: '1',
       });
-      app = await buildApp({
-        environment,
-        database: createPostgresDatabase(environment),
-      });
+      database = createPostgresDatabase(environment);
+      app = await buildApp({ environment, database });
       pool = new Pool({ connectionString: migrationUrl });
     });
 
@@ -493,8 +494,25 @@ describe.runIf(url && migrationUrl)(
           .statusCode,
       ).toBe(204);
 
+      const session = () =>
+        database.withSystemTransaction(
+          async (tx) =>
+            (
+              await tx.query<{ pid: number; timeout: string }>(
+                "SELECT pg_backend_pid() AS pid, current_setting('statement_timeout') AS timeout",
+              )
+            ).rows[0]!,
+        );
+      const before = await session();
       await time('300 undo', () => undo(owner, batch));
       expect(await employeeCount(owner)).toBe(0);
+      // The undo's longer statement timeout ended with its transaction.
+      const after = await session();
+      expect(after.pid).toBe(before.pid);
+      expect(after.timeout).toBe(before.timeout);
+      expect(after.timeout).not.toBe(
+        `${importLimits.undoStatementTimeoutMs / 1000}s`,
+      );
     });
 
     it('refuses 2,000 employees in one file with a clear message', async () => {
@@ -533,7 +551,10 @@ describe.runIf(url && migrationUrl)(
       );
       expect(csv.statusCode).toBe(400);
       expect(csv.json<{ message: string }>().message).toContain(
-        `more than ${importLimits.employeesPerImport} employees`,
+        `more than ${importLimits.storedRowsPerSheet} rows`,
+      );
+      expect(csv.json<{ message: string }>().message).toContain(
+        `at most ${importLimits.employeesPerImport} employees`,
       );
     });
 

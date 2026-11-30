@@ -17,7 +17,7 @@ export const importLimits = Object.freeze({
   cellCharacters: 1000,
   sharedStrings: 200_000,
   mergedRanges: 2000,
-  /** Measured end to end in employee-import-scale.integration.test.ts. */
+  /** Measured end to end in employee-import-fixtures.integration.test.ts. */
   employeesPerImport: 300,
   workerTimeoutMs: 5000,
   workerStartupTimeoutMs: 10_000,
@@ -30,6 +30,12 @@ export const importLimits = Object.freeze({
   fixCharacters: 200,
   decisions: 300,
   draftTtlMinutes: 120,
+  /**
+   * Undo runs as one statement (app.revert_employee_import). A 300-employee
+   * undo measured up to 3.5 s on a loaded machine, too close to the default
+   * 5 s statement timeout, so the undo transaction alone allows 30 s.
+   */
+  undoStatementTimeoutMs: 30_000,
   columnMemoryEntries: 300,
 });
 
