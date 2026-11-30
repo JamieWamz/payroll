@@ -1,5 +1,10 @@
 import { explainNetPay } from './explain-net-pay';
-import { currency, type Money, type Outcome } from './payroll-types';
+import {
+  currency,
+  type Money,
+  type Outcome,
+  type Proration,
+} from './payroll-types';
 import { monthName } from './readiness';
 import { Drawer } from './ui/Drawer';
 import './ui/explain.css';
@@ -23,6 +28,7 @@ export function ExplainNetPay({
   name,
   startsOn,
   outcome,
+  proration,
   rulesVersion,
 }: {
   open: boolean;
@@ -30,9 +36,10 @@ export function ExplainNetPay({
   name: string;
   startsOn: string;
   outcome: Outcome | null;
+  proration?: Proration | null;
   rulesVersion: string;
 }) {
-  const explained = outcome ? explainNetPay(outcome) : undefined;
+  const explained = outcome ? explainNetPay(outcome, proration) : undefined;
   return (
     <Drawer
       title={`${name}, ${monthName(startsOn)}`}
@@ -50,7 +57,10 @@ export function ExplainNetPay({
           <dl className="explain-lines">
             {explained.earnings.map((line, index) => (
               <div key={index}>
-                <dt>{line.label}</dt>
+                <dt>
+                  {line.label}
+                  {line.note && <small>{line.note}</small>}
+                </dt>
                 <dd>{currency(line.amount)}</dd>
               </div>
             ))}

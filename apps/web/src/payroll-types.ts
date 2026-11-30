@@ -30,6 +30,17 @@ export interface Outcome {
   employerContributions: { code: string; amount: Money }[];
   breakdown: { code: string; kind: string; amount: Money }[];
 }
+/** How pay was allocated to a part month (ADR 0018), from the run snapshot. */
+export interface Proration {
+  method: 'calendar-days' | 'working-days';
+  basisDays: number;
+  allocated: {
+    code: string;
+    kind: 'earning' | 'deduction';
+    coveredDays: number;
+    prorated: boolean;
+  }[];
+}
 export interface RunDetail extends Run {
   employees: {
     id: string;
@@ -39,6 +50,7 @@ export interface RunDetail extends Run {
       details?: Record<string, string>;
     } | null;
     outcome: Outcome | null;
+    proration?: Proration | null;
   }[];
   totals: Record<string, Money>;
 }

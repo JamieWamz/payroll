@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { download, request } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { ExplainNetPay } from './ExplainNetPay';
+import { ProrationSetting } from './ProrationSetting';
 import {
   currency,
   date,
@@ -124,6 +125,12 @@ export function Payroll({
       ) : (
         <Loading error={error} />
       )}
+      <ProrationSetting
+        base={base}
+        csrf={csrf}
+        canView={can('company.view')}
+        canEdit={can('compensation.edit')}
+      />
     </div>
   );
 }
@@ -827,6 +834,7 @@ function PayrollRun({
         name={explained?.identity?.name ?? 'Employee'}
         startsOn={data.startsOn}
         outcome={explained?.outcome ?? null}
+        proration={explained?.proration ?? null}
         rulesVersion={data.configurationVersion}
       />
     </section>
