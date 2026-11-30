@@ -495,7 +495,7 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
   if (sheet.truncatedRows)
     blockers.push({
       code: 'sheet-too-long',
-      message: `This sheet has more than ${importLimits.storedRowsPerSheet} rows. Import at most ${importLimits.employeesPerImport} employees at a time.`,
+      message: `This sheet has more than ${importLimits.storedRowsPerSheet} rows, and one import can hold at most ${importLimits.employeesPerImport} employees. Split the sheet into files of up to ${importLimits.employeesPerImport} employees and import them one after another.`,
     });
   if (sheet.truncatedColumns)
     blockers.push({
@@ -647,6 +647,18 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
       );
     }
 
+    if (
+      has('tpin') &&
+      working.values.tpin === undefined &&
+      !working.issues.some((i) => i.field === 'tpin')
+    )
+      working.issues.push({
+        field: 'tpin',
+        severity: 'warning',
+        message:
+          'TPIN is missing. You can still import this person; add the TPIN before preparing the ZRA PAYE return.',
+      });
+
     if (state.opening.enabled) {
       for (const field of ['openingTaxableIncome', 'openingPaye'] as const) {
         const cleaned = cleanMoney(source(field), { allowZero: true });
@@ -791,6 +803,7 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
   else if (state.employeeNumberSource === 'column')
     for (const working of rows)
       if (
+        working.skipReason !== 'total-row' &&
         working.values.employeeNumber === undefined &&
         !working.issues.some((i) => i.field === 'employeeNumber')
       )
@@ -1132,7 +1145,7 @@ export function buildPreview(
   if (importing > importLimits.employeesPerImport)
     blockers.push({
       code: 'too-many-employees',
-      message: `This file has ${importing} employees to import. Import at most ${importLimits.employeesPerImport} at a time.`,
+      message: `This file has ${importing} employees to import, and one import can hold at most ${importLimits.employeesPerImport}. Skip some rows, or split the sheet into smaller files and import them one after another.`,
     });
   const counts = {
     rows: rows.length,

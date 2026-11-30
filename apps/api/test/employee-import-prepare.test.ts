@@ -112,6 +112,8 @@ describe('preview', () => {
     });
     const totals = result.rows.at(-1)!;
     expect(totals).toMatchObject({ status: 'skip', skipReason: 'total-row' });
+    // A skipped totals row has no employee number, and that is not a problem.
+    expect(totals.issues).toEqual([]);
     const first = result.rows[0]!;
     expect(first.values).toMatchObject({
       employeeNumber: 'EMP-001',
@@ -303,6 +305,52 @@ describe('preview', () => {
     expect(result.rows[0]!.issues.map((i) => i.message)).toContainEqual(
       expect.stringContaining('partway through your first payroll month'),
     );
+  });
+
+  it('warns, without blocking, when a mapped TPIN cell is blank', () => {
+    const sheet = (tpin: boolean) =>
+      readXlsxWorkbook(
+        buildXlsx({
+          sheets: [
+            {
+              name: 'S',
+              rows: [
+                ['Emp No', 'Names', 'Job', 'Start Date', 'Salary'].concat(
+                  tpin ? ['TPIN'] : [],
+                ),
+                ['A1', 'Jane Banda', 'Clerk', '01/01/2020', '5000'],
+                ['A2', 'John Phiri', 'Clerk', '01/01/2020', '5000'].concat(
+                  tpin ? ['1000000001'] : [],
+                ),
+              ],
+            },
+          ],
+        }),
+      );
+    const withColumn = sheet(true);
+    const result = preview(
+      { ...defaultState(withColumn, memory), firstPayrollMonth: '2026-12' },
+      [],
+      withColumn,
+    );
+    expect(result.counts).toMatchObject({ create: 2, needsFixing: 0 });
+    expect(result.rows[0]!.issues).toEqual([
+      expect.objectContaining({
+        field: 'tpin',
+        severity: 'warning',
+        message: expect.stringContaining('TPIN is missing'),
+      }),
+    ]);
+    expect(result.rows[1]!.issues).toEqual([]);
+    // Without a TPIN column there is nothing to warn about row by row.
+    const without = sheet(false);
+    expect(
+      preview(
+        { ...defaultState(without, memory), firstPayrollMonth: '2026-12' },
+        [],
+        without,
+      ).rows[0]!.issues,
+    ).toEqual([]);
   });
 });
 

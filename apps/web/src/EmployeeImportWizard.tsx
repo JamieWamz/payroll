@@ -289,7 +289,7 @@ function UploadStep({
       <label className="import-drop">
         <strong>Choose your Excel workbook or CSV file</strong>
         <span className="muted">
-          Up to 5 MB and 250 employees. Use the sheet you already keep for
+          Up to 5 MB and 300 employees. Use the sheet you already keep for
           payroll; we will find the columns.
         </span>
         <input
