@@ -39,6 +39,23 @@ describe('DATA_ENCRYPTION_KEY rotation (docs/runbook.md)', () => {
     ).toThrow('Encrypted value cannot be read');
   });
 
+  it('refuses a key id that is configured twice', () => {
+    const k1Other = `k1:${Buffer.alloc(32, 9).toString('base64')}`;
+    for (const previous of [k1Other, `${k0},${k0}`])
+      expect(() =>
+        keyringFor({
+          DATA_ENCRYPTION_KEY: k1,
+          DATA_ENCRYPTION_PREVIOUS_KEYS: previous,
+        }),
+      ).toThrow(/configured more than once/);
+    expect(() =>
+      keyringFor({
+        DATA_ENCRYPTION_KEY: k1,
+        DATA_ENCRYPTION_PREVIOUS_KEYS: k1,
+      }),
+    ).toThrow(/configured more than once/);
+  });
+
   it('treats blank as none and rejects malformed entries', () => {
     expect(
       loadEnvironment({ ...base, DATA_ENCRYPTION_PREVIOUS_KEYS: '' })

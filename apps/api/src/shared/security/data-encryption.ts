@@ -40,7 +40,12 @@ export function createDataKeyring(
   const keys = new Map<string, Buffer>([[primary.id, primary.key]]);
   for (const value of previous) {
     const parsed = parseDataKey(value);
-    if (!keys.has(parsed.id)) keys.set(parsed.id, parsed.key);
+    // A repeated id would make old ciphertexts ambiguous: refuse to start.
+    if (keys.has(parsed.id))
+      throw new Error(
+        `Data encryption key id "${parsed.id}" is configured more than once`,
+      );
+    keys.set(parsed.id, parsed.key);
   }
 
   return Object.freeze({
