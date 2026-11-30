@@ -129,3 +129,14 @@ The split path (seven files in a row) is measured above.
 
 - No N+1 rewrite of commit: 300 creates take about 1.2 s, so batching the
   inserts was not worth the risk to the undo bookkeeping.
+
+## Verification (21:30, after the 19:00 cutoff, so no new items)
+
+format:check, lint and typecheck pass. API: 474 tests pass, 1 skipped (the
+opt-in 2,000-row run). Web: 66 pass. Build passes, within bundle budgets.
+`tests/e2e/employee-import.spec.ts` passes. The opt-in 2,000-row run passed
+separately (4 of 4).
+
+Not done because of the cutoff: the brief's optional e2e coverage of the
+edge-case workbook, and updating the mid-month warning text once proration
+lands.
