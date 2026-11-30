@@ -31,6 +31,33 @@ Branch `feat/payroll-proration`. Migration prefix `20261210000000`–`2026121099
   - PAYE already deducted no longer carried forward in `preparation.ts`: the
     integration golden fails (March calculation rejects negative net pay).
 
+## 2. Property-based calculator tests
+
+- `apps/api/test/payroll-calculator-properties.test.ts`: 1,600 generated
+  cases (four fixed seeds × 400; `PROPERTY_SEED=n` replays one seed). Failures
+  name the seed and case index.
+- Decision: a seeded generator (mulberry32, about 20 lines) instead of
+  `fast-check`. It needs no new dependency or lock-file change, is fully
+  deterministic in CI, and the cases we need (amounts biased to band edges,
+  refunds, cap hits, excess prior contributions) are easy to generate
+  directly. Shrinking is the main thing lost; the case dump is small enough.
+- Properties: only two explicit rejection reasons (negative net, prior
+  contribution above the monthly target); net = gross − PAYE − NAPSA − NHIMA −
+  other deductions and never negative; contributions never negative and,
+  with prior contributions, never above the configured caps; an independent
+  oracle (written from ADR 0011, rates read from the TEST configuration) for
+  PAYE, NAPSA and NHIMA; breakdown lines reconcile to every total; every
+  money value is a ZMW bigint at scale 2 with no fractional numbers;
+  deterministic for equal inputs; a K1 rise in basic never lowers net pay.
+- Mutation proof (each applied temporarily to
+  `zambian-monthly-calculator.ts`, then reverted with `git checkout`):
+  net omitting NHIMA → net property fails; caps ignored → cap, oracle and
+  rejection properties fail; rounding `+4_999n` → oracle fails; employer
+  NHIMA line dropped from the breakdown → reconciliation fails; prior
+  contribution guard removed → cap and rejection properties fail;
+  negative-net guard removed → net property fails. Determinism was not
+  mutation-tested (no plausible pure-code mutation without adding state).
+
 ## Decisions
 
 ## Open questions
