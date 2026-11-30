@@ -116,6 +116,14 @@ snapshot; outcomes, totals and the rest of each input are identical
 
 ## Not done
 
-## Open questions
-
-## Not done
+- Step 4 (employer-cost report and universal payment schedule): not started
+  on this branch, by the lead's instruction to stop after proration. A
+  draft that passed its own tests locally (employer-cost CSV/PDF, payment
+  schedule CSV/.xlsx via a minimal `fflate` SpreadsheetML writer, Reports
+  buttons, 10 tests) was removed from the worktree and kept outside the
+  repository as a patch for whoever picks it up; it was never run through
+  the full suite or reviewed.
+- Rehires within the same tax year (P-new-1) and per-code proration rules
+  (P-new-2) are not handled.
+- No e2e spec exercises proration in the browser; it is covered by the API
+  integration test and the web unit test for the explain drawer.
