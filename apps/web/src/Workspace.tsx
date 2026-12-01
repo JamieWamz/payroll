@@ -18,6 +18,7 @@ import { Drawer } from './ui/Drawer';
 import { EmptyState, Notice } from './ui/Feedback';
 import { TextField } from './ui/Field';
 import { Form } from './ui/Form';
+import { PageActions, Section } from './ui/Layout';
 import { PageActionSlot } from './ui/page-slot';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
@@ -89,10 +90,17 @@ export type Page = (typeof pages)[number];
 
 /** Five areas (docs/ui-redesign.md §5); each page belongs to one. */
 const areas: readonly {
-  key: 'My Work' | 'Overview' | 'People' | 'Payroll' | 'Reports' | 'Settings';
+  key:
+    | 'My Work'
+    | 'Overview'
+    | 'People'
+    | 'Payroll'
+    | 'Reports'
+    | 'Settings'
+    | 'Account';
   pages: readonly Page[];
 }[] = [
-  { key: 'My Work', pages: ['My Work', 'Notifications', 'Security'] },
+  { key: 'My Work', pages: ['My Work'] },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
   { key: 'People', pages: ['People'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
@@ -108,6 +116,9 @@ const areas: readonly {
       'About',
     ],
   },
+  // The signed-in person's own pages: reached from the account sheet and
+  // the notifications button, not from the main navigation.
+  { key: 'Account', pages: ['Security', 'Notifications'] },
 ];
 
 /** Plain-language titles; the hash route keeps the page key. */
@@ -264,7 +275,9 @@ export function Workspace({
   const visibleAreas = areas
     .filter(
       (item) =>
-        item.pages.some(allowed) && (!selfOnly || item.key === 'My Work'),
+        item.key !== 'Account' &&
+        item.pages.some(allowed) &&
+        (!selfOnly || item.key === 'My Work'),
     )
     .sort((a, b) => Number(a.key === 'My Work') - Number(b.key === 'My Work'));
   // Phones show at most five tabs: four areas and More when there are six.
@@ -714,51 +727,41 @@ export function Periods({ base, csrf }: CompanyProps) {
   };
   return (
     <>
-      <section className="card">
-        <h2>Pay schedule</h2>
-        <p className="muted">
-          Each pay month sets the dates a payroll covers and when people are
-          paid. Adding one does not calculate or pay anyone.
-        </p>
-        {next && (
-          <div className="schedule-next">
-            <button
-              type="button"
-              className="primary"
-              disabled={adding}
-              onClick={() => void addNext()}
-            >
-              {adding ? 'Adding…' : `Add ${monthName(next.startsOn)}`}
-            </button>
-            <span className="muted">
-              {periodRange(next.startsOn, next.endsOn)}, paid{' '}
-              {longDate(next.paymentDate)}
-            </span>
-          </div>
-        )}
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        {data ? (
-          <DataTable
-            caption="Pay months, newest first"
-            columns={['Month', 'Covers', 'Pay date', 'Type']}
-            rows={data.items.map((item) => [
-              item.kind === 'regular'
-                ? monthName(item.startsOn)
-                : `${monthName(item.startsOn)} (${item.code})`,
-              periodRange(item.startsOn, item.endsOn),
-              longDate(item.paymentDate),
-              item.kind === 'regular' ? 'Monthly' : 'Off-cycle',
-            ])}
-            empty="No pay months yet. Add the first one above."
-          />
-        ) : (
-          <Loading error={error} />
-        )}
-      </section>
+      {next && (
+        <PageActions>
+          <Button
+            busy={adding}
+            busyLabel="Adding…"
+            onClick={() => void addNext()}
+          >
+            {`Add ${monthName(next.startsOn)}`}
+          </Button>
+        </PageActions>
+      )}
+      <p className="page-lede">
+        Each pay month sets the dates a payroll covers and when people are paid.
+        Adding one does not calculate or pay anyone.
+        {next &&
+          ` Next: ${periodRange(next.startsOn, next.endsOn)}, paid ${longDate(next.paymentDate)}.`}
+      </p>
+      {notice && <Notice role="status">{notice}</Notice>}
+      {data ? (
+        <DataTable
+          caption="Pay months, newest first"
+          columns={['Month', 'Covers', 'Pay date', 'Type']}
+          rows={data.items.map((item) => [
+            item.kind === 'regular'
+              ? monthName(item.startsOn)
+              : `${monthName(item.startsOn)} (${item.code})`,
+            periodRange(item.startsOn, item.endsOn),
+            longDate(item.paymentDate),
+            item.kind === 'regular' ? 'Monthly' : 'Off-cycle',
+          ])}
+          empty="No pay months yet. Add the first one above."
+        />
+      ) : (
+        <Loading error={error} />
+      )}
       <details className="schedule-custom">
         <summary>Different dates or an off-cycle run</summary>
         <EntryForm
@@ -811,14 +814,13 @@ function Gratuity({ base, csrf }: CompanyProps) {
   }));
   return (
     <>
-      <p className="notice">
+      <Notice>
         Contract-expiry preview only. Confirm legal coverage, contract terms and
         applicable exemptions. Enter total basic pay actually earned during the
         contract—not the final month's salary. This preview does not post a
         benefit into payroll.
-      </p>
-      <section className="card">
-        <h2>Company gratuity policies</h2>
+      </Notice>
+      <Section title="Company gratuity policies" variant="plain">
         {policies.data ? (
           <DataTable
             columns={['Policy', 'Rate', 'From', 'To', 'Reference']}
@@ -833,7 +835,7 @@ function Gratuity({ base, csrf }: CompanyProps) {
         ) : (
           <Loading error={policies.error} />
         )}
-      </section>
+      </Section>
       <EntryForm
         title="Create a policy version"
         submit="Save gratuity policy"
@@ -941,14 +943,13 @@ function Compliance({ base, csrf }: CompanyProps) {
     ) ?? [];
   return (
     <>
-      <p className="notice">
+      <Notice>
         This check covers configured monthly basic-pay minimums only. It does
         not certify working hours, overtime, leave, notice, redundancy, contract
         classification or collective-agreement compliance. Industry orders and
         exemptions require an authorized review.
-      </p>
-      <section className="card">
-        <h2>Industry & agreement profiles</h2>
+      </Notice>
+      <Section title="Industry and agreement profiles" variant="plain">
         {operations.data ? (
           <DataTable
             columns={['Industry', 'Worker category', 'Agreement reference']}
@@ -961,7 +962,7 @@ function Compliance({ base, csrf }: CompanyProps) {
         ) : (
           <Loading error={operations.error} />
         )}
-      </section>
+      </Section>
       {configurations.error && <Loading error={configurations.error} />}
       <EntryForm
         title="Save an industry profile"
