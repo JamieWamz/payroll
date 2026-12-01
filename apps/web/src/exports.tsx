@@ -41,8 +41,13 @@ export function ExportWorkspace({
   base,
   csrf,
   purpose,
+  permissions,
 }: CompanyProps & { purpose: 'salary_batch' | 'paye_return' }) {
   const salary = purpose === 'salary_batch';
+  // Salary layouts carry account numbers, so exporting them needs
+  // payments.export (P12); PAYE layouts stay with reports.view.
+  const canExport =
+    !salary || !permissions || permissions.includes('payments.export');
   const payrollRuns = useRemote<{ items: Run[] }>(
     `${base}/payroll-runs?limit=100`,
   );
@@ -64,37 +69,39 @@ export function ExportWorkspace({
   const template = templates.find((item) => item.id === selected);
   return (
     <>
-      <EntryForm
-        title="Export finalized payroll"
-        submit="Download mapped payroll CSV"
-        fields={[
-          {
-            name: 'runId',
-            label: 'Finalized payroll',
-            options: (payrollRuns.data?.items ?? [])
-              .filter((r) => r.status === 'finalized')
-              .map((r) => ({ value: r.id, label: r.code })),
-          },
-          {
-            name: 'templateId',
-            label: 'Saved export template',
-            options: templates.map((t) => ({ value: t.id, label: t.name })),
-          },
-        ]}
-        action={async (values) => {
-          await download(
-            `${base}/payroll-runs/${values.runId}/template-export/${values.templateId}`,
-            'mapped-payroll.csv',
-          );
-          return 'Finalized payroll exported. No payment or return was submitted.';
-        }}
-      >
-        <p className="muted">
-          Use a saved layout reviewed against your provider’s requirements.
-          Amounts and identifiers come directly from the finalized record.
-        </p>
-        {payrollRuns.error && <Loading error={payrollRuns.error} />}
-      </EntryForm>
+      {canExport && (
+        <EntryForm
+          title="Export finalized payroll"
+          submit="Download mapped payroll CSV"
+          fields={[
+            {
+              name: 'runId',
+              label: 'Finalized payroll',
+              options: (payrollRuns.data?.items ?? [])
+                .filter((r) => r.status === 'finalized')
+                .map((r) => ({ value: r.id, label: r.code })),
+            },
+            {
+              name: 'templateId',
+              label: 'Saved export template',
+              options: templates.map((t) => ({ value: t.id, label: t.name })),
+            },
+          ]}
+          action={async (values) => {
+            await download(
+              `${base}/payroll-runs/${values.runId}/template-export/${values.templateId}`,
+              'mapped-payroll.csv',
+            );
+            return 'Finalized payroll exported. No payment or return was submitted.';
+          }}
+        >
+          <p className="muted">
+            Use a saved layout reviewed against your provider’s requirements.
+            Amounts and identifiers come directly from the finalized record.
+          </p>
+          {payrollRuns.error && <Loading error={payrollRuns.error} />}
+        </EntryForm>
+      )}
       <p className="notice">
         {salary
           ? 'Bank directory and configurable CSV previews—not live bank integrations. No funds can be sent from this workspace. Obtain your bank’s approved file layout and onboarding requirements.'
@@ -147,6 +154,7 @@ export function ExportWorkspace({
         </section>
       )}
       {salary &&
+        canExport &&
         data?.resources?.some((item) => item.id === 'fnb-zambia-csv') && (
           <FnbBatch base={base} csrf={csrf} />
         )}

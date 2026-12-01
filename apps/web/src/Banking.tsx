@@ -241,6 +241,7 @@ function StatementReview({
   csrf,
   bank,
   run,
+  permissions,
 }: CompanyProps & { bank: string; run: Run }) {
   const path = `${base}/payroll-runs/${run.id}/banking`;
   const expected = useRemote<{ items: Payment[] }>(`${path}/instructions`);
@@ -267,16 +268,18 @@ function StatementReview({
       <section className="card">
         <div className="page-intro">
           <h2>Expected salary payments</h2>
-          <ActionButton
-            action={() =>
-              download(
-                `${base}/payroll-runs/${run.id}/documents/payments`,
-                'payment-instructions.csv',
-              )
-            }
-          >
-            Download payment instructions
-          </ActionButton>
+          {(!permissions || permissions.includes('payments.export')) && (
+            <ActionButton
+              action={() =>
+                download(
+                  `${base}/payroll-runs/${run.id}/documents/payments`,
+                  'payment-instructions.csv',
+                )
+              }
+            >
+              Download payment instructions
+            </ActionButton>
+          )}
         </div>
         <p className="muted">
           Use these references in your bank payment file. The download is a

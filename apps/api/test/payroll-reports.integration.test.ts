@@ -12,6 +12,7 @@ import {
   runPayroll,
   type ApiCall,
 } from './helpers/payroll-fixture.js';
+import { pdfText } from './helpers/pdf-text.js';
 import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
@@ -44,6 +45,7 @@ const people = [
     bankDetails: false,
   },
 ] as const;
+const accountNumbers = ['6200000101', '6200000202'];
 
 /** Parses the quoted CSV the API writes (no embedded newlines). */
 function parseCsv(body: string): string[][] {
@@ -321,6 +323,177 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
       expect((await doc(finalizedRun, 'register', 'xlsx')).statusCode).toBe(
         400,
       );
+    });
+  });
+
+  describe('report access (P12)', () => {
+    const tpins = ['2000000001', '2000000002', '2000000003'];
+    const napsa = people.map((p) => `FIXTURE-NAPSA-${p.employeeNumber}`);
+    const nhima = people.map((p) => `FIXTURE-NHIMA-${p.employeeNumber}`);
+    const noBankNumbers = (label: string, text: string) => {
+      for (const account of accountNumbers)
+        expect(text, `${label} prints ${account}`).not.toContain(account);
+      expect(text, `${label} prints a bank name`).not.toContain('Fixture Bank');
+    };
+    let payeTemplate: string;
+    let salaryTemplate: string;
+
+    beforeAll(async () => {
+      const template = async (settings: Record<string, unknown>) => {
+        const saved = await call('POST', '/operations', {
+          kind: 'export_template',
+          settings: {
+            sourceReference: 'Synthetic operator template',
+            header: true,
+            delimiter: ',',
+            ...settings,
+          },
+        });
+        expect(saved.statusCode, saved.body).toBe(201);
+        return saved.json<{ id: string }>().id;
+      };
+      payeTemplate = await template({
+        name: 'Fixture PAYE layout',
+        purpose: 'paye_return',
+        columns: [
+          { header: 'TPIN', field: 'employeeTpin' },
+          { header: 'Taxable', field: 'taxableIncome' },
+          { header: 'PAYE', field: 'paye' },
+        ],
+      });
+      salaryTemplate = await template({
+        name: 'Fixture salary layout',
+        purpose: 'salary_batch',
+        bank: 'Zambia National Commercial Bank',
+        columns: [
+          { header: 'Account', field: 'accountNumber' },
+          { header: 'Amount', field: 'netPay' },
+          { header: 'Reference', field: 'reference' },
+        ],
+      });
+    });
+
+    it('gives an Accountant tax numbers but no bank account number in every download', async () => {
+      await asRole('accountant', async () => {
+        const text = async (
+          label: string,
+          response: Awaited<ReturnType<typeof get>>,
+        ) => {
+          expect(response.statusCode, `${label}: ${response.body}`).toBe(200);
+          return response.headers['content-type'] === 'application/pdf'
+            ? pdfText(response.rawPayload)
+            : response.body;
+        };
+        const run = `/payroll-runs/${finalizedRun}`;
+        // Documents that print TPIN, NAPSA and NHIMA numbers.
+        for (const [label, path] of [
+          ['register PDF', `${run}/documents/register?format=pdf`],
+          ['payslips PDF', `${run}/documents/payslips`],
+        ]) {
+          const body = await text(label!, await get(path!));
+          for (const number of [...tpins, ...napsa, ...nhima])
+            expect(body, `${label} lacks ${number}`).toContain(number);
+          noBankNumbers(label!, body);
+        }
+        for (const [label, path, numbers] of [
+          ['PAYE schedule', `${run}/documents/paye`, tpins],
+          ['NAPSA schedule', `${run}/documents/napsa`, napsa],
+          ['NHIMA schedule', `${run}/documents/nhima`, nhima],
+          ['annual working paper', '/annual-tax?year=2026', tpins],
+          [
+            'PAYE template export',
+            `${run}/template-export/${payeTemplate}`,
+            tpins,
+          ],
+        ] as const) {
+          const body = await text(label, await get(path));
+          for (const number of numbers)
+            expect(body, `${label} lacks ${number}`).toContain(number);
+          noBankNumbers(label, body);
+        }
+        // Everything else an Accountant can read about the run.
+        for (const [label, path] of [
+          ['register CSV', `${run}/documents/register`],
+          ['run detail', run],
+          ['payroll overview', '/payroll-overview'],
+          ['bank instructions', `${run}/banking/instructions`],
+          ['filing register', `${run}/filings`],
+        ])
+          noBankNumbers(label!, await text(label!, await get(path!)));
+        const reconciliation = await call(
+          'POST',
+          `${run}/banking/reconcile?format=csv`,
+          {
+            bank: 'Zambia National Commercial Bank',
+            from: '2026-01-01',
+            to: '2026-01-31',
+            csv: 'transactionId,bookingDate,reference,amount,currency\r\nT-1,2026-01-31,UNMATCHED,-1.00,ZMW\r\n',
+          },
+        );
+        expect(reconciliation.statusCode, reconciliation.body).toBe(200);
+        noBankNumbers('reconciliation', reconciliation.body);
+      });
+    });
+
+    it('refuses an Accountant every payment file', async () => {
+      await asRole('accountant', async () => {
+        const run = `/payroll-runs/${finalizedRun}`;
+        for (const path of [
+          `${run}/documents/payments`,
+          `${run}/documents/payment-schedule`,
+          `${run}/documents/payment-schedule?format=xlsx`,
+          `${run}/template-export/${salaryTemplate}`,
+        ]) {
+          const response = await get(path);
+          expect(response.statusCode, path).toBe(403);
+          noBankNumbers(path, response.body);
+        }
+        const preview = await call('POST', '/operations/export-preview', {
+          templateId: salaryTemplate,
+          rows: [
+            { accountNumber: '6200000999', netPay: '1.00', reference: 'X-1' },
+          ],
+        });
+        expect(preview.statusCode).toBe(403);
+        const fnb = await call('POST', '/operations/fnb-zambia-preview', {});
+        expect(fnb.statusCode).toBe(403);
+        // Operator templates without bank fields stay available.
+        expect(
+          (
+            await call('POST', '/operations/export-preview', {
+              templateId: payeTemplate,
+              rows: [
+                {
+                  employeeTpin: '2000000001',
+                  taxableIncome: '1.00',
+                  paye: '0.00',
+                },
+              ],
+            })
+          ).statusCode,
+        ).toBe(200);
+      });
+    });
+
+    it('gives a Payroll Manager the payment files, audited', async () => {
+      await asRole('payroll-manager', async () => {
+        const run = `/payroll-runs/${finalizedRun}`;
+        const mapped = await get(`${run}/template-export/${payeTemplate}`);
+        expect(mapped.statusCode).toBe(200);
+        // The payments CSV still refuses incomplete bank details (R-003).
+        const payments = await get(`${run}/documents/payments`);
+        expect(payments.statusCode).toBe(400);
+        expect(payments.json<{ message: string }>().message).toContain(
+          'payment schedule',
+        );
+        noBankNumbers('payments refusal', payments.body);
+      });
+      expect(await downloads('template-export')).toContainEqual({
+        kind: 'template-export',
+        format: 'csv',
+        employees: 3,
+        bank_details: false,
+      });
     });
   });
 });

@@ -6,7 +6,11 @@ import type { CompanyProps } from './Workspace';
 import { currency, date, type Run, type RunDetail } from './payroll-types';
 import { monthName } from './readiness';
 
-export function Reports({ base }: CompanyProps) {
+export function Reports({ base, permissions }: CompanyProps) {
+  // Payment files carry bank account numbers (P12); the API refuses them
+  // without payments.export, so the buttons are hidden too.
+  const canExportPayments =
+    !permissions || permissions.includes('payments.export');
   const { data, error } = useRemote<{ items: Run[] }>(
     `${base}/payroll-runs?limit=100`,
   );
@@ -36,7 +40,12 @@ export function Reports({ base }: CompanyProps) {
         {!data && <Loading error={error} />}
       </section>
       {selected ? (
-        <ReportDetail key={selected} base={base} runId={selected} />
+        <ReportDetail
+          key={selected}
+          base={base}
+          runId={selected}
+          canExportPayments={canExportPayments}
+        />
       ) : (
         data && (
           <p className="empty">
@@ -72,7 +81,15 @@ export function Reports({ base }: CompanyProps) {
     </>
   );
 }
-function ReportDetail({ base, runId }: { base: string; runId: string }) {
+function ReportDetail({
+  base,
+  runId,
+  canExportPayments,
+}: {
+  base: string;
+  runId: string;
+  canExportPayments: boolean;
+}) {
   const { data, error } = useRemote<RunDetail>(`${base}/payroll-runs/${runId}`);
   if (!data) return <Loading error={error} />;
   return (
@@ -135,7 +152,44 @@ function ReportDetail({ base, runId }: { base: string; runId: string }) {
                 PDF
               </ActionButton>,
             ],
-            ...(['paye', 'napsa', 'nhima', 'payments'] as const).map((kind) => [
+            ...(canExportPayments
+              ? [
+                  [
+                    'Payment schedule',
+                    'Who to pay, how much and where, for any bank; not a bank upload file',
+                    <div className="inline-actions">
+                      <ActionButton
+                        action={() =>
+                          download(
+                            `${base}/payroll-runs/${runId}/documents/payment-schedule`,
+                            'payment-schedule.csv',
+                          )
+                        }
+                      >
+                        CSV
+                      </ActionButton>
+                      <ActionButton
+                        action={() =>
+                          download(
+                            `${base}/payroll-runs/${runId}/documents/payment-schedule?format=xlsx`,
+                            'payment-schedule.xlsx',
+                          )
+                        }
+                      >
+                        Excel
+                      </ActionButton>
+                    </div>,
+                  ],
+                ]
+              : []),
+            ...(
+              [
+                'paye',
+                'napsa',
+                'nhima',
+                ...(canExportPayments ? (['payments'] as const) : []),
+              ] as const
+            ).map((kind) => [
               kind === 'payments'
                 ? 'Payment instructions'
                 : `${kind.toUpperCase()} schedule`,

@@ -113,3 +113,93 @@ and their sum.
 - The older payments CSV (`documents/payments`) keeps its behaviour (refuse
   if any employee lacks bank details) and now points to the schedule in its
   refusal message.
+
+## 3. Report access (P12)
+
+Owner decision: Accountants see TPIN, NAPSA and NHIMA numbers in report
+downloads but never bank account numbers; only Payroll Managers and above
+export payment files. Recorded as ADR 0019.
+
+### How it is enforced
+
+- **Payment files need `payments.export`,** declared on the route so the
+  route guard refuses before anything is parsed: the payment schedule, the
+  payments CSV (`documents/payments`, now its own route; static paths win
+  over `documents/:kind`) and the FNB review file (was `payroll.view`).
+- **Operator templates** decide by their columns: a layout mapping
+  `accountNumber`, `bankCode` or `branchCode` is a payment file and needs
+  `payments.export` as well as the route's permission (checked in the
+  handler, 403, before any snapshot is read); PAYE layouts stay with
+  `reports.view`. The same rule applies to the template preview with
+  operator-typed rows, for consistency. Template exports are now audited
+  (`kind=template-export`, `bank_details=true|false`); they were not before.
+- **Everything else gets no bank details at all.** `finalizedEntries()` now
+  blanks bank name, account name, account number, branch and bank code
+  unless a caller asks for them, and only payment-file routes ask. No current
+  document other than payment files printed them, so nothing visible
+  changes; the default protects the next document someone adds.
+- **Run detail JSON.** `GET /payroll-runs/:runId` and the payroll overview
+  returned each employee's whole identity snapshot, including NRC, TPIN and
+  bank details, to anyone with `payroll.view`, unaudited. The web app only
+  uses name and number. It now returns name, number and position only. This
+  is outside the brief's file list (`routes/payroll-runs.ts`) but it is the
+  one place an Accountant could still read account numbers.
+- **Screens.** Reports shows the payment schedule and payment instructions
+  only with `payments.export`. Minimal one-condition changes, outside the
+  brief's file list, so Accountants don't meet buttons that always fail:
+  the Payment instructions button on the payroll run (`Payroll.tsx`) and the
+  bank page (`Banking.tsx`), and the salary-layout export form and FNB form
+  (`exports.tsx`). No new CSS or components.
+
+### Who can download what
+
+"Tax numbers" means employee TPIN, NAPSA and NHIMA numbers. Every route is
+under `/api/companies/:companyId`. Roles: O Owner, A Administrator, PM
+Payroll Manager, Acc Accountant.
+
+| Download                                    | Route                                                  | Permission                                                             | Roles         | Tax numbers        | Bank numbers             |
+| ------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------- | ------------- | ------------------ | ------------------------ |
+| Payroll register CSV                        | `GET payroll-runs/:id/documents/register`              | `reports.view`                                                         | O, A, PM, Acc | No                 | No                       |
+| Payroll register PDF                        | `GET …/documents/register?format=pdf`                  | `reports.view`                                                         | O, A, PM, Acc | Yes                | No                       |
+| Payslips PDF (all, or one `employeeId`)     | `GET …/documents/payslips`                             | `reports.view`                                                         | O, A, PM, Acc | Yes                | No                       |
+| PAYE / NAPSA / NHIMA schedules (CSV)        | `GET …/documents/paye`, `napsa`, `nhima`               | `reports.view`                                                         | O, A, PM, Acc | The authority's    | No                       |
+| Employer-cost report (CSV, PDF)             | `GET …/documents/employer-cost`                        | `reports.view`                                                         | O, A, PM, Acc | No                 | No                       |
+| Annual tax working paper (CSV)              | `GET annual-tax?year=`                                 | `reports.view`                                                         | O, A, PM, Acc | TPIN               | No                       |
+| Operator template export, PAYE layout       | `GET …/template-export/:templateId`                    | `reports.view`                                                         | O, A, PM, Acc | If mapped          | No                       |
+| Operator template export, bank layout       | same                                                   | `reports.view` + `payments.export`                                     | O, A, PM      | If mapped          | Yes                      |
+| Template preview (rows typed by operator)   | `POST operations/export-preview`                       | `payroll.view` (+ `payments.export` for bank layout)                   | as above      | Only what is typed | Only what is typed       |
+| Filing schedule (Generate)                  | `POST …/filings/:authority`                            | `payroll.finalize`                                                     | O, A, PM      | The authority's    | No                       |
+| Payment instructions CSV                    | `GET …/documents/payments`                             | `payments.export`                                                      | O, A, PM      | No                 | Yes                      |
+| Payment schedule (CSV, `.xlsx`)             | `GET …/documents/payment-schedule`                     | `payments.export`                                                      | O, A, PM      | No                 | Yes                      |
+| FNB review file                             | `POST operations/fnb-zambia-preview`                   | `payments.export`                                                      | O, A, PM      | No                 | Yes (typed by operator)  |
+| Expected payments (JSON)                    | `GET …/banking/instructions`                           | `reports.view`                                                         | O, A, PM, Acc | No                 | No (references, amounts) |
+| Statement reconciliation (JSON, CSV)        | `POST …/banking/reconcile`                             | `reports.view`                                                         | O, A, PM, Acc | No                 | No                       |
+| Bank request brief, statement template      | `GET banking/request-brief`, `statement-template`      | `reports.view`                                                         | O, A, PM, Acc | No                 | No                       |
+| Run detail, payroll overview (JSON)         | `GET payroll-runs/:id`, `payroll-overview`             | `payroll.view`                                                         | O, A, PM, Acc | No (was: yes)      | No (was: yes)            |
+| Own payslip PDF                             | `GET me/payslips/:id/pdf`                              | `self.payslips.view`                                                   | any linked    | Own                | No                       |
+| Employee import report / template           | `GET employee-imports/:id/report`, `employee-import/…` | `employee.view`                                                        | O, A, HR, PM  | No                 | No                       |
+| Employee payroll details (JSON, not a file) | `GET employees/:id/payroll-details`                    | `compensation.view`, masked without `employee.sensitive.view`, audited | O, A, HR, PM  | Yes                | Yes                      |
+
+### Tests
+
+`test/payroll-reports.integration.test.ts`, through HTTP as the runtime
+role, roles swapped with `reassignRole`:
+
+- An Accountant downloads every document above that `reports.view` gives:
+  the PDFs (read back with a small test-only PDF text reader,
+  `test/helpers/pdf-text.ts`, because PDFKit stores glyph ids, not text) and
+  the PAYE, NAPSA, NHIMA, annual and PAYE-template files contain every
+  fixture TPIN, NAPSA and NHIMA number; none of them, nor the register CSV,
+  run detail, overview, expected payments, filing register or
+  reconciliation, contains either fixture account number or the bank name.
+- An Accountant gets 403 for the payments CSV, the schedule (CSV and
+  `.xlsx`), a bank-layout template export and preview, and the FNB file;
+  a PAYE-layout preview still works.
+- A Payroll Manager gets the schedule with account numbers (section 2
+  tests) and can export PAYE templates (audited).
+- Mutation check: with the run-detail change reverted, the Accountant test
+  fails on `run detail prints 6200000101`.
+- `route-access-matrix.integration.test.ts` covers the two new routes
+  automatically and passes.
+- `Reports.test.tsx`: payment buttons hidden without `payments.export`,
+  shown with it.
