@@ -167,7 +167,7 @@ describe('My Work payslips', () => {
     );
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole('button', { name: '← Back to payslips' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to payslips' }));
     expect(
       await screen.findByRole('heading', { name: 'Payslips' }),
     ).toBeInTheDocument();

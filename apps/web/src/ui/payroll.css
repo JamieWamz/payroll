@@ -277,11 +277,6 @@
 }
 
 @media (min-width: 768px) {
-  .payroll-intro {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
   .run-totals {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

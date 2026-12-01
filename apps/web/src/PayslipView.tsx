@@ -11,6 +11,9 @@ import {
 } from './payslip-types';
 import { longDate, monthName } from './readiness';
 import { useRemote } from './useRemote';
+import { BackButton } from './ui/BackButton';
+import { Button } from './ui/Button';
+import { ErrorState, LoadingState, Notice } from './ui/Feedback';
 import './ui/explain.css';
 import './ui/my-work.css';
 
@@ -57,39 +60,28 @@ export function PayslipView({
     if (data) heading.current?.focus();
   }, [data]);
 
-  const back = (
-    <button className="text-button my-work-back" onClick={onBack}>
-      ← Back to payslips
-    </button>
-  );
+  const back = <BackButton onClick={onBack}>Back to payslips</BackButton>;
   if (error)
     return (
-      <section className="card">
+      <section className="payslip-view">
         {back}
-        <p className="notice error" role="alert">
-          {error}
-        </p>
-        <button
-          className="secondary"
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          Try again
-        </button>
+        <ErrorState
+          message={error}
+          onRetry={() => setRevision((value) => value + 1)}
+        />
       </section>
     );
   if (!data)
     return (
-      <section className="card">
+      <section className="payslip-view">
         {back}
-        <p className="empty" role="status">
-          Loading your payslip…
-        </p>
+        <LoadingState label="Loading your payslip…" />
       </section>
     );
 
   const month = monthName(data.periodStartsOn);
   return (
-    <section className="card payslip-view" aria-labelledby="payslip-heading">
+    <section className="payslip-view" aria-labelledby="payslip-heading">
       {back}
       <h2 id="payslip-heading" ref={heading} tabIndex={-1}>
         {month} payslip
@@ -149,9 +141,9 @@ export function PayslipView({
       </div>
 
       <div className="my-work-actions">
-        <button
-          className="primary"
-          disabled={downloading}
+        <Button
+          busy={downloading}
+          busyLabel="Preparing PDF…"
           onClick={() => {
             setDownloading(true);
             setDownloadError('');
@@ -169,13 +161,13 @@ export function PayslipView({
               .finally(() => setDownloading(false));
           }}
         >
-          {downloading ? 'Preparing PDF…' : 'Download PDF'}
-        </button>
+          Download PDF
+        </Button>
       </div>
       {downloadError && (
-        <p className="notice error" role="alert">
+        <Notice tone="danger" role="alert">
           {downloadError}
-        </p>
+        </Notice>
       )}
       <p className="explain-source">
         Taxable income this month: {zmw(data.taxableIncome)}. Worked out with
