@@ -6,4 +6,4 @@ Validation:
 - Migration, recovery or deployment considerations:
 - Official sources and effective dates, if statutory behavior changes:
 
-Target `develop` for features. Promote reviewed `develop` changes to `main` for production.
+Target `development` for features (`feature/*`). Promote `development` to `staging`, then `staging` to `main` for production; `hotfix/*` branches start from `main`.
