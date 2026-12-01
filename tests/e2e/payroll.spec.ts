@@ -414,7 +414,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       .getByLabel('Account number', { exact: true })
       .fill('0012345678');
     await banking.getByRole('button', { name: 'Save details' }).click();
-    await page.getByRole('button', { name: '← Employee directory' }).click();
+    await page.getByRole('button', { name: 'All people' }).click();
     await page.getByLabel('Search employees').fill('Chipo Jane');
     await expect(
       page.getByRole('button', { name: /Chipo Jane Banda/ }),
