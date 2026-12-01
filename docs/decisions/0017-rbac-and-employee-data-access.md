@@ -59,23 +59,27 @@ Permissions:
 | Employees                     | `employee.view`, `employee.edit`, `employee.sensitive.view`, `employee.invite`                                    |
 | Pay                           | `compensation.view`, `compensation.edit`                                                                          |
 | Payroll                       | `payroll.view`, `payroll.create`, `payroll.approve`, `payroll.finalize`                                           |
-| Reports and rules             | `reports.view`, `statutory.view`, `statutory.verify`                                                              |
+| Reports and rules             | `reports.view`, `payments.export` (ADR 0019), `statutory.view`, `statutory.verify`                                |
 | Leave and documents (Phase 2) | `leave.view`, `leave.approve`, `documents.upload`, `documents.view`                                               |
 | Self-service                  | `self.profile.view`, `self.payslips.view`, `self.leave.request`, `self.documents.view`, `self.notifications.view` |
 
 Roles:
 
-| Role            | Permissions                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------- |
-| Owner           | All                                                                                                     |
-| Administrator   | All except `billing.manage` and `users.manage-admins`                                                   |
-| HR Manager      | `company.view`, `employee.*`, `compensation.view`, `leave.*`, `documents.*`, `self.*`                   |
-| Payroll Manager | `company.view`, `employee.*`, `compensation.*`, `payroll.*`, `reports.view`, `statutory.view`, `self.*` |
-| Manager         | `leave.view`, `leave.approve`, `self.*`                                                                 |
-| Accountant      | `company.view`, `payroll.view`, `reports.view`, `statutory.view`, `self.*`                              |
-| Employee        | `self.*`                                                                                                |
+| Role            | Permissions                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Owner           | All                                                                                                                        |
+| Administrator   | All except `billing.manage` and `users.manage-admins`                                                                      |
+| HR Manager      | `company.view`, `employee.*`, `compensation.view`, `leave.*`, `documents.*`, `self.*`                                      |
+| Payroll Manager | `company.view`, `employee.*`, `compensation.*`, `payroll.*`, `reports.view`, `payments.export`, `statutory.view`, `self.*` |
+| Manager         | `leave.view`, `leave.approve`, `self.*`                                                                                    |
+| Accountant      | `company.view`, `payroll.view`, `reports.view`, `statutory.view`, `self.*`                                                 |
+| Employee        | `self.*`                                                                                                                   |
 
 Notes on the matrix:
+
+- `payments.export` was added on 1 December 2026 (ADR 0019, owner decision on
+  P12): only Owner, Administrator and Payroll Manager download files with
+  bank account numbers. Accountants keep tax numbers in reports.
 
 - The Payroll Manager prepares, approves and finalizes payroll; the owner chose
   this. The two-person split stays possible through role assignment, and a
