@@ -5,6 +5,7 @@ import type { PreparedInput } from './preparation.js';
 import { money } from './preparation.js';
 import type { PayrollCalculationOutcome } from '../calculation/types.js';
 import { formatMoney } from '../../../shared/domain/money.js';
+import { neutraliseFormula } from './spreadsheet.js';
 
 export interface DocumentEntry {
   input: PreparedInput;
@@ -12,6 +13,32 @@ export interface DocumentEntry {
 }
 export type DocumentKind =
   'register' | 'paye' | 'napsa' | 'nhima' | 'payments' | 'payslips';
+
+/** Snapshot fields that identify where money is paid (P12). */
+export const bankDetailFields = [
+  'bankName',
+  'accountName',
+  'accountNumber',
+  'branchCode',
+  'bankCode',
+] as const;
+
+/**
+ * The entry with every bank field blanked. Documents built for anyone
+ * without `payments.export` go through this, so no generator can print an
+ * account number by accident. Tax numbers (TPIN, NAPSA, NHIMA) stay.
+ */
+export function withoutBankDetails(entry: DocumentEntry): DocumentEntry {
+  const details = { ...entry.input.identity.details };
+  for (const field of bankDetailFields) details[field] = '';
+  return {
+    input: {
+      ...entry.input,
+      identity: { ...entry.input.identity, details },
+    },
+    outcome: entry.outcome,
+  };
+}
 export function csv(rows: (string | { amount: string })[][]): string {
   return (
     rows
@@ -19,8 +46,7 @@ export function csv(rows: (string | { amount: string })[][]): string {
         row
           .map((value) => {
             const numeric = typeof value !== 'string';
-            let text = numeric ? value.amount : value;
-            if (!numeric && /^[\s]*[=+@-]/u.test(text)) text = `'${text}`;
+            const text = numeric ? value.amount : neutraliseFormula(value);
             return `"${text.replaceAll('"', '""')}"`;
           })
           .join(','),

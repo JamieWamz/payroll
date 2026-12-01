@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
+import { permissions } from '../src/modules/identity-access/domain/rbac.js';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const testDatabaseMigrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -120,7 +121,10 @@ describe.runIf(
            ON company.id = role.company_id
          WHERE company.code = '${fixtureCompanyCode}') AS "permissionCount"
     `);
-    expect(stored.rows).toEqual([{ auditCount: '2', permissionCount: '28' }]);
+    // The Owner holds every catalogue permission.
+    expect(stored.rows).toEqual([
+      { auditCount: '2', permissionCount: String(permissions.length) },
+    ]);
 
     const profile = await requireApp().inject({
       headers: {
