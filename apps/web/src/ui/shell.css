@@ -504,18 +504,27 @@
 /* Wide screens: the left rail */
 @media (min-width: 1024px) {
   .app-shell {
+    position: relative;
     display: grid;
     grid-template-columns: 256px minmax(0, 1fr);
   }
+  /* The rail's surface runs the full page height behind the sticky rail. */
+  .app-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 256px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
   .app-rail {
     position: sticky;
+    z-index: 1;
     top: 0;
     display: flex;
     flex-direction: column;
     height: 100vh;
     overflow-y: auto;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
   }
   .app-bar {
     position: static;

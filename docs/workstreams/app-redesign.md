@@ -49,12 +49,15 @@ contents` on small screens, so its header, navigation and foot become the
 - **Status words are capitalised in the markup** ("Active", "Pending",
   "Revoked", "Draft", "Verified") instead of by CSS, so what is announced
   matches what is shown.
-- **Web tests wait up to 5 seconds for async queries**
-  (`src/test/setup.ts`). The cause of the MyWork.test (and App.test)
-  failures under load was Testing Library's 1-second default: screens load
-  their code with `React.lazy` and their data through mocked fetches, and on
-  a busy machine that took just over a second (the failing runs timed out
-  at 1013 and 1102 ms). The tests themselves were correct.
+- **MyWork.test.tsx waits on the real fetches, not on time.** The cause of
+  its failures under load was Testing Library's 1-second default for
+  `findBy*`: My Work fetches `/me`, renders, then fetches `/me/payslips`, and
+  on a busy machine that chain took just over a second. The test server now
+  records every response, and `settle()` waits until each one has been
+  answered and rendered (looping, because a render can start the next
+  request); assertions after it are plain `getBy*` queries. The global
+  `asyncUtilTimeout` change in `src/test/setup.ts` belongs to the
+  dependency-upgrades branch (lead's instruction), so it is not made here.
 - **`ProrationSetting.tsx` is left to the payroll-reports workstream**,
   which adds the "rules under review" note there tonight; it picks up the
   new form style through `EntryForm` without edits here.

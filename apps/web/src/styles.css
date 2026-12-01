@@ -108,34 +108,11 @@ p {
   letter-spacing: -0.03em;
   color: var(--text);
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  border-radius: 9px;
-  font-size: 1.3rem;
-}
+
 .workspace {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
   min-height: 100vh;
-}
-
-.company-switch {
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-  margin: 42px 0 26px;
-}
-.company-switch select {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
-  font-size: 0.8rem;
-  letter-spacing: normal;
 }
 
 .badge {
@@ -319,17 +296,7 @@ td input {
 .bank-grid small {
   font-size: 0.7rem;
 }
-.skip-link {
-  position: absolute;
-  left: -9999px;
-}
-.skip-link:focus {
-  left: 20px;
-  top: 10px;
-  z-index: 5;
-  background: white;
-  padding: 10px;
-}
+
 .boot {
   display: grid;
   place-items: center;
@@ -347,10 +314,6 @@ td input {
 @media (max-width: 750px) {
   .workspace {
     grid-template-columns: 1fr;
-  }
-
-  .company-switch {
-    margin: 20px 0;
   }
 
   .fields,
@@ -381,10 +344,6 @@ textarea {
 }
 button {
   min-height: 40px;
-}
-
-.company-switch {
-  margin: 30px 0 24px;
 }
 
 .card {
@@ -574,10 +533,6 @@ button {
   }
 }
 @media (max-width: 750px) {
-  .company-switch {
-    margin: 18px 0;
-  }
-
   .section-heading {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -606,11 +561,5 @@ button {
   }
   .workspace {
     display: block;
-  }
-}
-
-@media (max-width: 750px) {
-  .directory table {
-    min-width: 580px;
   }
 }

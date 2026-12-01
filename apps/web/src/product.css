@@ -63,18 +63,6 @@ h2 {
   font-size: 1.32rem;
   gap: 11px;
 }
-.brand-mark {
-  background: var(--ink);
-  border-radius: 7px;
-  font-size: 1.2rem;
-  width: 33px;
-  height: 35px;
-}
-.product-brand {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-}
 
 .eyebrow {
   color: var(--text-muted);
@@ -175,40 +163,6 @@ p {
 }
 .workspace {
   grid-template-columns: 232px minmax(0, 1fr);
-}
-
-.company-switch {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 12px;
-  font-size: 0.63rem;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-}
-.company-switch select {
-  border: 0;
-  background: transparent;
-  padding: 4px 0;
-  min-height: 28px;
-  margin-top: 4px;
-  font-size: 0.85rem;
-  letter-spacing: 0;
-  font-weight: 650;
-  color: var(--text);
-}
-
-.user-avatar {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  background: var(--warning-bg);
-  color: var(--warning-text);
-  border-radius: 50%;
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 .metrics {
@@ -790,11 +744,6 @@ progress {
     display: block;
   }
 
-  .company-switch {
-    max-width: none;
-    margin-bottom: 10px;
-  }
-
   .card {
     padding: 20px;
   }
@@ -877,7 +826,6 @@ progress {
 
 :root[data-theme='dark'] .card,
 :root[data-theme='dark'] .setup-heading,
-:root[data-theme='dark'] .company-switch,
 :root[data-theme='dark'] input,
 :root[data-theme='dark'] select,
 :root[data-theme='dark'] textarea,
@@ -885,10 +833,6 @@ progress {
 :root[data-theme='dark'] .secondary {
   background: var(--surface-sunken);
   border-color: var(--border);
-  color: var(--text);
-}
-
-:root[data-theme='dark'] .company-switch select {
   color: var(--text);
 }
 
@@ -916,12 +860,8 @@ progress {
 :root[data-theme='dark'] .column-editor {
   border-color: var(--border);
 }
-:root[data-theme='dark'] .user-avatar {
-  background: var(--surface-sunken);
-  color: var(--text);
-}
-:root[data-theme='dark'] .badge,
-:root[data-theme='dark'] .company-switch {
+
+:root[data-theme='dark'] .badge {
   background: var(--surface-sunken);
   color: var(--text);
 }
