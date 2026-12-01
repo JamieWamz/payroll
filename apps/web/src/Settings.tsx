@@ -3,6 +3,14 @@ import { request } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
 import type { CompanyProps, Configuration } from './Workspace';
+import { Button } from './ui/Button';
+import { StatusBadge } from './ui/Feedback';
+import { PageActions, Section } from './ui/Layout';
+
+const ruleTone: Readonly<Record<string, 'success' | 'info' | 'neutral'>> = {
+  verified: 'success',
+  draft: 'info',
+};
 
 export function Settings({ base, csrf }: CompanyProps) {
   const [revision, setRevision] = useState(0);
@@ -15,14 +23,17 @@ export function Settings({ base, csrf }: CompanyProps) {
     version: number;
   }>(`${base}/payroll-settings`, revision);
   return (
-    <>
-      <p className="page-description">
+    <div className="settings-stack">
+      <p className="page-lede">
         Business identity and statutory registrations appear on payroll
         documents. Save these before calculating payroll.
       </p>
       {company.data ? (
         <EntryForm
           key={`company:${revision}`}
+          variant="plain"
+          submitVariant="secondary"
+          description={`Workspace code: ${company.data.code}`}
           title="Business details"
           submit="Save business name"
           fields={[
@@ -41,16 +52,17 @@ export function Settings({ base, csrf }: CompanyProps) {
             setRevision((v) => v + 1);
             return 'Business name saved.';
           }}
-        >
-          <p className="muted">Workspace code: {company.data.code}</p>
-        </EntryForm>
+        />
       ) : (
         <Loading error={company.error} />
       )}
       {settings.data ? (
         <EntryForm
           key={`settings:${revision}`}
-          title="Statutory registrations & contact"
+          variant="plain"
+          columns
+          description="Printed on payslips and statutory schedules."
+          title="Statutory registrations and contact"
           submit="Save payroll settings"
           fields={[
             ['tpin', 'Employer TPIN'],
@@ -87,7 +99,7 @@ export function Settings({ base, csrf }: CompanyProps) {
       ) : (
         <Loading error={settings.error} />
       )}
-    </>
+    </div>
   );
 }
 interface Rule extends Configuration {
@@ -133,24 +145,29 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
   );
   return (
     <>
-      <div className="page-intro">
-        <p>
-          Versioned PAYE, NAPSA and NHIMA rules, with source evidence and
-          recorded reviewer verification.
-        </p>
-        <button onClick={() => setCreating(creating ? null : 'manual')}>
+      <PageActions>
+        <Button
+          variant={creating ? 'secondary' : 'primary'}
+          onClick={() => setCreating(creating ? null : 'manual')}
+        >
           {creating ? 'Close rule form' : 'Add statutory rules'}
-        </button>
-      </div>
+        </Button>
+      </PageActions>
+      <p className="page-lede">
+        Versioned PAYE, NAPSA and NHIMA rules, with source evidence and recorded
+        reviewer verification.
+      </p>
       {reference.data && (
-        <section className="card statutory-reference">
-          <div className="page-intro">
-            <div>
-              <p className="eyebrow">January–December 2026</p>
-              <h2>Monthly statutory rates</h2>
-            </div>
-            <button onClick={() => setCreating('2026')}>Use 2026 rates</button>
-          </div>
+        <Section
+          title="Monthly statutory rates"
+          description="January–December 2026"
+          className="statutory-reference"
+          actions={
+            <Button variant="secondary" onClick={() => setCreating('2026')}>
+              Use 2026 rates
+            </Button>
+          }
+        >
           <DataTable
             columns={[
               'Authority',
@@ -174,7 +191,7 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
             Creates a reviewable draft for your company. Existing payroll and
             verified versions retain their original rules.
           </p>
-        </section>
+        </Section>
       )}
       {reference.error && <Loading error={reference.error} />}
       <p className="notice">
@@ -196,8 +213,7 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
           }}
         />
       )}
-      <section className="card">
-        <h2>Statutory configuration register</h2>
+      <Section title="Statutory configuration register" variant="plain">
         {data ? (
           <DataTable
             columns={[
@@ -211,7 +227,9 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
               r.version,
               r.effectiveFrom,
               r.effectiveTo ?? 'Open-ended',
-              <span className={`badge ${r.status}`}>{r.status}</span>,
+              <StatusBadge tone={ruleTone[r.status] ?? 'neutral'}>
+                {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+              </StatusBadge>,
               <button
                 className="text-button"
                 onClick={() => setSelected(selected === r.id ? '' : r.id)}
@@ -224,7 +242,7 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
         ) : (
           <Loading error={error} />
         )}
-      </section>
+      </Section>
       {selected && (
         <RuleDetail
           key={`${selected}:${revision}`}

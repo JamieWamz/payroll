@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { request } from './api';
-import { ActionButton, EntryForm, Loading } from './components';
+import { ActionButton, Loading } from './components';
+import { Button } from './ui/Button';
+import { Notice, StatusBadge } from './ui/Feedback';
+import { PasswordField } from './ui/Field';
+import { Form } from './ui/Form';
+import { Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import type { MfaStatus } from './api';
@@ -24,71 +29,97 @@ const when = new Intl.DateTimeFormat('en-ZM', {
 export function AccountSecurity({ csrf }: CompanyProps) {
   const [revision, setRevision] = useState(0);
   const [signedOut, setSignedOut] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [visible, setVisible] = useState(false);
   const sessions = useRemote<{ sessions: SessionRow[] }>(
     '/auth/sessions',
     revision,
   );
   const others = sessions.data?.sessions.filter((s) => !s.current).length ?? 0;
+  const mismatch =
+    confirm !== '' && newPassword !== confirm
+      ? 'Passwords do not match.'
+      : undefined;
   return (
-    <>
+    <div className="settings-stack">
       <TwoStepSection csrf={csrf} />
-      <EntryForm
+      <Section
         title="Change your password"
-        submit="Change password"
-        fields={[
-          {
-            name: 'currentPassword',
-            label: 'Current password',
-            type: 'password',
-            maxLength: 256,
-          },
-          {
-            name: 'newPassword',
-            label: 'New password',
-            type: 'password',
-            maxLength: 256,
-          },
-          {
-            name: 'confirm',
-            label: 'Confirm new password',
-            type: 'password',
-            maxLength: 256,
-          },
-        ]}
-        action={async (values) => {
-          if (values['newPassword'] !== values['confirm'])
-            throw new Error('New passwords do not match.');
-          const result = await request<{ otherSessionsSignedOut: number }>(
-            '/auth/password',
-            {
-              csrf,
-              body: {
-                currentPassword: values['currentPassword'],
-                newPassword: values['newPassword'],
-              },
-            },
-          );
-          setRevision((value) => value + 1);
-          return result.otherSessionsSignedOut
-            ? `Password changed. ${result.otherSessionsSignedOut} other ${result.otherSessionsSignedOut === 1 ? 'device was' : 'devices were'} signed out.`
-            : 'Password changed.';
-        }}
+        variant="plain"
+        description="Use a unique passphrase of at least 15 characters. Changing it signs you out on your other devices."
       >
-        <p className="muted">
-          Use a unique passphrase of at least 15 characters. Changing it signs
-          you out on your other devices.
-        </p>
-      </EntryForm>
-      <section className="card">
-        <h2>Where you’re signed in</h2>
+        <Form
+          className="narrow-form"
+          submitLabel="Change password"
+          busyLabel="Changing…"
+          action={async (values) => {
+            if (values['newPassword'] !== values['confirm'])
+              throw new Error('New passwords do not match.');
+            const result = await request<{ otherSessionsSignedOut: number }>(
+              '/auth/password',
+              {
+                csrf,
+                body: {
+                  currentPassword: values['currentPassword'],
+                  newPassword: values['newPassword'],
+                },
+              },
+            );
+            setRevision((value) => value + 1);
+            return result.otherSessionsSignedOut
+              ? `Password changed. ${result.otherSessionsSignedOut} other ${result.otherSessionsSignedOut === 1 ? 'device was' : 'devices were'} signed out.`
+              : 'Password changed.';
+          }}
+        >
+          <PasswordField
+            label="Current password"
+            name="currentPassword"
+            autoComplete="current-password"
+            required
+            maxLength={256}
+          />
+          <PasswordField
+            label="New password"
+            name="newPassword"
+            autoComplete="new-password"
+            hint="At least 15 characters."
+            required
+            minLength={15}
+            maxLength={256}
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            visible={visible}
+            onVisibleChange={setVisible}
+          />
+          <PasswordField
+            label="Confirm new password"
+            name="confirm"
+            autoComplete="new-password"
+            required
+            maxLength={256}
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+            visible={visible}
+            toggle={false}
+            {...(mismatch ? { error: mismatch } : {})}
+          />
+        </Form>
+      </Section>
+      <Section title="Where you’re signed in" variant="plain">
         {sessions.data ? (
           <>
             <ul className="session-list">
               {sessions.data.sessions.map((session) => (
                 <li key={session.id}>
-                  <strong>
-                    {session.current ? 'This device' : 'Another device'}
-                  </strong>
+                  <span className="session-name">
+                    <strong>
+                      {session.current ? 'This device' : 'Another device'}
+                    </strong>
+                    {session.current && (
+                      <StatusBadge tone="success">You are here</StatusBadge>
+                    )}
+                  </span>
                   <small className="muted">
                     Signed in {when.format(new Date(session.createdAt))} · last
                     active {when.format(new Date(session.lastSeenAt))}
@@ -97,9 +128,9 @@ export function AccountSecurity({ csrf }: CompanyProps) {
               ))}
             </ul>
             {signedOut && (
-              <p className="notice success" role="status">
+              <Notice tone="success" role="status">
                 {signedOut}
-              </p>
+              </Notice>
             )}
             {others > 0 && (
               <ActionButton
@@ -123,8 +154,8 @@ export function AccountSecurity({ csrf }: CompanyProps) {
         ) : (
           <Loading error={sessions.error} />
         )}
-      </section>
-    </>
+      </Section>
+    </div>
   );
 }
 
@@ -134,18 +165,22 @@ function TwoStepSection({ csrf }: { csrf: string }) {
   const [codes, setCodes] = useState<string[]>();
   const status = useRemote<MfaStatus>('/auth/mfa', revision);
   const reload = () => setRevision((value) => value + 1);
-  if (!status.data)
-    return (
-      <section className="card">
-        <h2>Two-step sign-in</h2>
-        <Loading error={status.error} />
-      </section>
-    );
   const mfa = status.data;
   return (
-    <section className="card">
-      <h2>Two-step sign-in</h2>
-      {codes ? (
+    <Section
+      title="Two-step sign-in"
+      variant="plain"
+      actions={
+        mfa && (
+          <StatusBadge tone={mfa.enrolled ? 'success' : 'warning'}>
+            {mfa.enrolled ? 'On' : 'Off'}
+          </StatusBadge>
+        )
+      }
+    >
+      {!mfa ? (
+        <Loading error={status.error} />
+      ) : codes ? (
         <RecoveryCodes
           codes={codes}
           done={() => {
@@ -154,10 +189,10 @@ function TwoStepSection({ csrf }: { csrf: string }) {
           }}
         />
       ) : mfa.enrolled ? (
-        <>
+        <div className="section-body">
           <p>
-            On. Each sign-in asks for a code from your authenticator app. You
-            have {mfa.recoveryCodesLeft} recovery{' '}
+            Each sign-in asks for a code from your authenticator app. You have{' '}
+            {mfa.recoveryCodesLeft} recovery{' '}
             {mfa.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.
           </p>
           <ActionButton
@@ -171,7 +206,7 @@ function TwoStepSection({ csrf }: { csrf: string }) {
           >
             Make new recovery codes
           </ActionButton>
-        </>
+        </div>
       ) : settingUp ? (
         <TwoStepSetup
           csrf={csrf}
@@ -181,15 +216,13 @@ function TwoStepSection({ csrf }: { csrf: string }) {
           }}
         />
       ) : (
-        <>
-          <p>
-            Off. Turn it on so a stolen password alone can’t open your account.
-          </p>
-          <button type="button" onClick={() => setSettingUp(true)}>
+        <div className="section-body">
+          <p>Turn it on so a stolen password alone can’t open your account.</p>
+          <Button onClick={() => setSettingUp(true)}>
             Turn on two-step sign-in
-          </button>
-        </>
+          </Button>
+        </div>
       )}
-    </section>
+    </Section>
   );
 }

@@ -10,6 +10,8 @@ export interface DataColumn<Row> {
   numeric?: boolean;
   /** Row actions: no label on phones, full width under the details. */
   action?: boolean;
+  /** Left out of the stacked phone rows (still in the table). */
+  phoneHidden?: boolean;
 }
 
 /**
@@ -68,6 +70,7 @@ export function DataList<Row>({
                       column.primary ? 'is-primary' : '',
                       column.numeric ? 'is-numeric' : '',
                       column.action ? 'is-action' : '',
+                      column.phoneHidden ? 'is-phone-hidden' : '',
                     ]
                       .filter(Boolean)
                       .join(' ') || undefined

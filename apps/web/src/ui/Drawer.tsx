@@ -11,8 +11,11 @@ export function Drawer({
   open,
   onClose,
   children,
+  placement = 'end',
 }: {
   title: string;
+  /** Which edge the side sheet opens from on wide screens. */
+  placement?: 'start' | 'end';
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -45,7 +48,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
-      className="drawer"
+      className={`drawer drawer--${placement}`}
       aria-labelledby={titleId}
       onClick={(event) => {
         // A tap on the backdrop (outside the sheet) closes it.
