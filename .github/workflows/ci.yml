@@ -4,20 +4,15 @@ on:
   push:
     branches:
       - main
-      - develop
       - development
       - staging
       - 'feature/**'
-      - 'feat/**'
       - 'hotfix/**'
-      - 'integration/**'
   pull_request:
     branches:
       - main
-      - develop
       - development
       - staging
-      - 'integration/**'
   workflow_call:
   workflow_dispatch:
 
