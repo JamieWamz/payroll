@@ -1,5 +1,41 @@
 # Overnight log
 
+## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
+
+_The final summary for run 2 goes here when the run ends. Run 1's summary
+follows; its correction is noted in run 2's timeline._
+
+### Run 2 timeline
+
+- 04:03 Start. Git identity: Wamz Wamu (GitHub noreply address), remote
+  `git@github.com:JamieWamz/payroll.git`. Base: `feature/workforce-platform`
+  `1491c46`. Today's work integrates on `feature/workforce-platform-next`
+  (cut from it, pushed); `feature/workforce-platform` stays as it is for its
+  pending pull request, and this branch becomes a stacked one. No new work
+  starts after 13:00.
+- Task 1, employee payslips: everything in the approved plan is on the
+  branch. That covers the three `/companies/:companyId/me/payslips` routes
+  (list, detail and PDF, with one 404 for anything not the caller's own),
+  My Work (latest net pay, list by year, detail, PDF download), the employee
+  number required on accepting an invitation (5 attempts, generic error),
+  per-email and per-IP sign-in limits, invitation creation limits, the 48 h
+  invitation expiry and the leaver decision (read-only access until HR
+  disables the login, audited).
+  - Rerun now: the six API suites (36 tests), `employee-payslip` and
+    `workforce-access` e2e all passed.
+  - `MyWork.test.tsx` failed once under load, then passed on five reruns.
+    It is logged as flaky, and the My Work redesign makes it robust.
+  - Correction to run 1's summary: Phase 0 and the payslip work were
+    verified by the lead, not independently reviewed. The "Branches"
+    table now says so.
+- Launched two agents:
+  - `feature/payroll-reports`: review the draft patch, employer-cost report,
+    universal payment schedule, the P12 access rule and the proration note.
+  - `feature/app-redesign`: audit, then every signed-in screen.
+  - The lead does the dependency upgrade and the Phase 2 plan.
+  - Owner decisions P12, P13, S13/S14 and the dependency rule are in the
+    decisions log.
+
 ## Final summary (1 December 2026, 02:40)
 
 Everything from the overnight run is integrated, reviewed and green on
@@ -12,14 +48,14 @@ All work sits on `feature/workforce-platform` (head after this summary). It
 contains Phase 0, employee payslips and the four workstreams. Each
 workstream is a `--no-ff` merge commit, so it can be reviewed on its own:
 
-| Order | Workstream                    | Last commit | Merge commit | Review                              |
-| ----- | ----------------------------- | ----------- | ------------ | ----------------------------------- |
-| —     | Phase 0 foundation            | `a0fddc2`   | (base)       | Done before the run                 |
-| —     | Employee payslips             | `ff683fa`   | (base)       | Done before the run                 |
-| 1     | B: payroll engine (proration) | `294f357`   | `569dc7a`    | Changes required twice, then passed |
-| 2     | D: platform and security      | `1310c36`   | `17af5f8`    | Approved with 7 fixes, all done     |
-| 3     | A: import fixtures and scale  | `cd93a12`   | `825ccb5`    | Approved with 5 fixes, all done     |
-| 4     | C: UI, account screens        | `7248309`   | `833a406`    | Approved with 7 minor items, 5 done |
+| Order | Workstream                    | Last commit | Merge commit | Review                                                     |
+| ----- | ----------------------------- | ----------- | ------------ | ---------------------------------------------------------- |
+| —     | Phase 0 foundation            | `a0fddc2`   | (base)       | Verified by the lead before the run; no independent review |
+| —     | Employee payslips             | `ff683fa`   | (base)       | Verified by the lead before the run; no independent review |
+| 1     | B: payroll engine (proration) | `294f357`   | `569dc7a`    | Changes required twice, then passed                        |
+| 2     | D: platform and security      | `1310c36`   | `17af5f8`    | Approved with 7 fixes, all done                            |
+| 3     | A: import fixtures and scale  | `cd93a12`   | `825ccb5`    | Approved with 5 fixes, all done                            |
+| 4     | C: UI, account screens        | `7248309`   | `833a406`    | Approved with 7 minor items, 5 done                        |
 
 Lead commits after the merges:
 
