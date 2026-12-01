@@ -9,7 +9,55 @@ changes, no permission changes, same data. Continues
 - **Audit capture** extends the opt-in `tests/e2e/ui-audit.spec.ts` with a
   second test for the signed-in app (`UI_AUDIT_ONLY=app`). The "before"
   capture records screens that scroll sideways instead of failing; the
-  "after" capture (`UI_AUDIT_PREFIX=after`) fails on them.
+  "after" capture (`UI_AUDIT_PREFIX=after`) fails on them. The fictional
+  school it seeds lives in `tests/e2e/helpers/seed-school.ts`, shared with
+  the new `app-visual.spec.ts`.
+- **Phone navigation: bottom tabs, not a drawer.** The five areas are where
+  people go many times a day; a bottom bar keeps them one tap away, shows
+  where you are without opening anything, and sits under the thumb. A
+  drawer hides all of that behind a menu button. The bar holds at most five
+  targets: when a person can reach six areas (an Owner who is also an
+  employee), it shows four and "More", which opens a sheet with the rest.
+  Company areas come first and My Work last for such people.
+- **One DOM for both layouts.** The rail (`.app-rail`) is `display:
+contents` on small screens, so its header, navigation and foot become the
+  top bar, the bottom bar and the two top-right buttons; from 1024px it is a
+  sticky left column. No control is rendered twice, so tests and assistive
+  technology see one "Main navigation", one notifications button and one
+  "Account and settings" button at every width.
+- **One account sheet at every width.** The account menu is a `Drawer`
+  (native `<dialog>`): focus moves in and is trapped, Escape and the
+  backdrop close it, focus returns to the trigger. On wide screens it opens
+  from the left, next to its trigger at the foot of the rail. It holds the
+  person's name and email, Edit profile (inline form), Password and
+  sign-in, Notifications (with the unread count), the theme switch, About,
+  then Sign out under a rule. The "More" sheet uses the same component.
+- **The page's primary action sits beside the page title.** Screens render
+  `<PageActions>` (ui/Layout.tsx), which portals into the shell's page
+  header; outside the shell (unit tests) it renders in place.
+- **Section tabs wrap on phones** as pill buttons instead of scrolling off
+  the edge; from 768px they are the underlined row.
+- **Legacy helpers redrawn, not rewritten.** `EntryForm`, `DataTable`,
+  `Loading` and `ActionButton` in `components.tsx` keep their props but now
+  render `Section`, `Field` markup, `Button`, `DataList`, `LoadingState` and
+  `ErrorState`. Every screen that still uses them (Gratuity, Industry
+  checks, Pay schedule, Reports) gets the same tables, forms and states.
+  `DataTable` right-aligns any column whose cells are all amounts in the
+  `K 1,234.00` format, or the columns named in `numeric`. `EntryForm` gained
+  `variant` (card or plain), `submitVariant` (so a screen keeps one
+  primary) and `columns` (short fields side by side from 768px).
+- **Status words are capitalised in the markup** ("Active", "Pending",
+  "Revoked", "Draft", "Verified") instead of by CSS, so what is announced
+  matches what is shown.
+- **Web tests wait up to 5 seconds for async queries**
+  (`src/test/setup.ts`). The cause of the MyWork.test (and App.test)
+  failures under load was Testing Library's 1-second default: screens load
+  their code with `React.lazy` and their data through mocked fetches, and on
+  a busy machine that took just over a second (the failing runs timed out
+  at 1013 and 1102 ms). The tests themselves were correct.
+- **`ProrationSetting.tsx` is left to the payroll-reports workstream**,
+  which adds the "rules under review" note there tonight; it picks up the
+  new form style through `EntryForm` without edits here.
 
 ## Before and after
 

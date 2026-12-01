@@ -4,6 +4,9 @@ import { PayslipView } from './PayslipView';
 import { byYear, deduction, zmw, type PayslipSummary } from './payslip-types';
 import { longDate, monthName } from './readiness';
 import { useRemote } from './useRemote';
+import { Button } from './ui/Button';
+import { EmptyState, ErrorState, LoadingState } from './ui/Feedback';
+import { Section } from './ui/Layout';
 import './ui/my-work.css';
 
 /**
@@ -33,42 +36,32 @@ export function MyPayslips({ base }: { base: string }) {
     );
   if (error)
     return (
-      <section className="card" aria-labelledby="payslips-heading">
-        <h2 id="payslips-heading">Payslips</h2>
-        <p className="notice error" role="alert">
-          {error}
-        </p>
-        <button
-          className="secondary"
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          Try again
-        </button>
-      </section>
+      <Section title="Payslips" variant="plain">
+        <ErrorState
+          message={error}
+          onRetry={() => setRevision((value) => value + 1)}
+        />
+      </Section>
     );
   if (!data)
     return (
-      <section className="card" aria-labelledby="payslips-heading">
-        <h2 id="payslips-heading">Payslips</h2>
-        <p className="empty" role="status">
-          Loading your payslips…
-        </p>
-      </section>
+      <Section title="Payslips" variant="plain">
+        <LoadingState label="Loading your payslips…" />
+      </Section>
     );
   const latest = data.items[0];
   if (!latest)
     return (
-      <section className="card" aria-labelledby="payslips-heading">
-        <h2 id="payslips-heading">No payslips yet</h2>
-        <p className="muted">
+      <EmptyState title="No payslips yet">
+        <p>
           Your payslip appears here once your payroll team finalizes the month.
         </p>
-      </section>
+      </EmptyState>
     );
 
   return (
     <>
-      <section className="card latest-pay" aria-labelledby="latest-pay-heading">
+      <section className="latest-pay" aria-labelledby="latest-pay-heading">
         <h2 id="latest-pay-heading">
           Your pay for {monthName(latest.periodStartsOn)}
         </h2>
@@ -87,13 +80,10 @@ export function MyPayslips({ base }: { base: string }) {
             <dd>{deduction(latest.totalDeductions)}</dd>
           </div>
         </dl>
-        <button className="secondary" onClick={() => setOpen(latest.id)}>
-          View payslip
-        </button>
+        <Button onClick={() => setOpen(latest.id)}>View payslip</Button>
       </section>
 
-      <section className="card" aria-labelledby="payslips-heading">
-        <h2 id="payslips-heading">Payslips</h2>
+      <Section title="Payslips" variant="plain">
         {byYear(data.items).map((group) => (
           <div key={group.year} className="payslip-year">
             <h3>{group.year}</h3>
@@ -121,7 +111,7 @@ export function MyPayslips({ base }: { base: string }) {
             </ul>
           </div>
         ))}
-      </section>
+      </Section>
     </>
   );
 }

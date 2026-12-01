@@ -248,7 +248,7 @@ test('an invited employee signs in on their phone, reads their payslip and downl
     const file = await readFile((await pdf.path())!);
     expect(file.subarray(0, 5).toString()).toBe('%PDF-');
 
-    await phone.getByRole('button', { name: '← Back to payslips' }).click();
+    await phone.getByRole('button', { name: 'Back to payslips' }).click();
     await expect(months.first()).toBeFocused();
     expect(errors).toEqual([]);
   } finally {

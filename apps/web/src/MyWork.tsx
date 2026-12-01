@@ -1,6 +1,7 @@
 import { brand } from './brand';
 import { Loading } from './components';
 import { MyPayslips } from './MyPayslips';
+import { EmptyState, Notice } from './ui/Feedback';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import type { Me } from './me';
@@ -15,31 +16,30 @@ export function MyWork({ base }: CompanyProps) {
   const employee = data.employee;
   if (!employee)
     return (
-      <section className="card">
-        <h2>Your login isn’t linked to an employee record</h2>
+      <EmptyState title="Your login isn’t linked to an employee record">
         <p>
           Ask your HR or payroll team to send you an employee invitation from
           your profile in {brand.productName}.
         </p>
-      </section>
+      </EmptyState>
     );
   return (
-    <>
-      <section className="card my-work-identity">
+    <div className="my-work">
+      <div className="my-work-greeting">
         <h2>
           Hello, {employee.givenName} {employee.familyName}
         </h2>
-        <p className="muted">Employee number {employee.employeeNumber}</p>
-        {employee.status !== 'active' && (
-          <p className="notice">
-            Your employment here has ended. You can still see and download your
-            past payslips until your employer closes this login.
-          </p>
-        )}
-      </section>
+        <p>Employee number {employee.employeeNumber}</p>
+      </div>
+      {employee.status !== 'active' && (
+        <Notice tone="info">
+          Your employment here has ended. You can still see and download your
+          past payslips until your employer closes this login.
+        </Notice>
+      )}
       {data.permissions.includes('self.payslips.view') && (
         <MyPayslips base={base} />
       )}
-    </>
+    </div>
   );
 }
