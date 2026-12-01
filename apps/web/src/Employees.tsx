@@ -1,8 +1,15 @@
 import { brand } from './brand';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { TextField } from './ui/Field';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { EmployeeImportWizard } from './EmployeeImportWizard';
+import './ui/people.css';
+import { BackButton } from './ui/BackButton';
+import { Button } from './ui/Button';
+import { DataList } from './ui/DataList';
+import { EmptyState, Notice, StatusBadge } from './ui/Feedback';
+import { PageActions, Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import {
@@ -24,6 +31,7 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(0);
+  const ids = useId();
   const { data, error } = useRemote<{ items: Employee[] }>(
     `${base}/employees?limit=25&offset=${offset}&search=${encodeURIComponent(search)}&sort=${sort}${status ? `&status=${status}` : ''}`,
     revision,
@@ -44,35 +52,35 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
     );
   return (
     <>
-      <div className="page-intro">
-        <p>
-          Employee records, employment history and payroll details in one place.
-        </p>
-        <div className="import-actions">
-          <button
-            className="secondary"
-            onClick={() => {
-              setImporting(!importing);
-              setAdding(false);
-            }}
-          >
-            {importing ? 'Close import' : 'Import employees'}
-          </button>
-          <button
-            onClick={() => {
-              setAdding(!adding);
-              setImporting(false);
-            }}
-          >
-            {adding ? 'Close employee form' : 'Add employee'}
-          </button>
-        </div>
-      </div>
+      <PageActions>
+        <Button
+          variant="secondary"
+          aria-expanded={importing}
+          onClick={() => {
+            setImporting(!importing);
+            setAdding(false);
+          }}
+        >
+          {importing ? 'Close import' : 'Import employees'}
+        </Button>
+        <Button
+          aria-expanded={adding}
+          onClick={() => {
+            setAdding(!adding);
+            setImporting(false);
+          }}
+        >
+          {adding ? 'Close employee form' : 'Add employee'}
+        </Button>
+      </PageActions>
+      <p className="page-lede">
+        Employee records, employment history and payroll details in one place.
+      </p>
       {imported > 0 && (
-        <p className="notice success" role="status">
+        <Notice tone="success" role="status">
           {imported} employees and their monthly salaries imported. Open each
           profile to review tax and banking details.
-        </p>
+        </Notice>
       )}
       {importing && (
         <EmployeeImportWizard
@@ -89,11 +97,12 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
         <EntryForm
           title="Add an employee"
           submit="Save employee"
+          columns
           fields={[
             { name: 'employeeNumber', label: 'Employee number' },
+            { name: 'positionTitle', label: 'Job title' },
             { name: 'givenName', label: 'First name' },
             { name: 'familyName', label: 'Last name' },
-            { name: 'positionTitle', label: 'Job title' },
             { name: 'startsOn', label: 'Employment start', type: 'date' },
             {
               name: 'endsOn',
@@ -122,11 +131,12 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
           }}
         />
       )}
-      <section className="card directory">
+      <section className="directory" aria-label="Employee directory">
         <div className="toolbar">
-          <label className="search-field">
-            Search employees
+          <div className="field toolbar-search">
+            <label htmlFor={`${ids}-search`}>Search employees</label>
             <input
+              id={`${ids}-search`}
               type="search"
               placeholder="Name or employee number"
               value={search}
@@ -135,10 +145,11 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
                 setOffset(0);
               }}
             />
-          </label>
-          <label>
-            Status
+          </div>
+          <div className="field">
+            <label htmlFor={`${ids}-status`}>Status</label>
             <select
+              id={`${ids}-status`}
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value);
@@ -149,10 +160,11 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
               <option value="archived">Archived</option>
               <option value="">All employees</option>
             </select>
-          </label>
-          <label>
-            Sort by
+          </div>
+          <div className="field">
+            <label htmlFor={`${ids}-sort`}>Sort by</label>
             <select
+              id={`${ids}-sort`}
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
@@ -162,39 +174,67 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
               <option value="name">Name</option>
               <option value="number">Employee number</option>
             </select>
-          </label>
+          </div>
         </div>
         {data ? (
           <>
-            <DataTable
-              columns={['Employee', 'Employee number', 'Status', '']}
-              rows={data.items.map((e) => [
-                <button
-                  className="employee-link"
-                  onClick={() => setSelected(e.id)}
-                >
-                  <span className="avatar">
-                    {e.givenName[0]}
-                    {e.familyName[0]}
-                  </span>
-                  <strong>
-                    {e.givenName} {e.familyName}
-                  </strong>
-                </button>,
-                e.employeeNumber,
-                <span className={`badge ${e.status}`}>{e.status}</span>,
-                <button
-                  className="text-button"
-                  onClick={() => setSelected(e.id)}
-                >
-                  View profile →
-                </button>,
-              ])}
+            <DataList
+              caption="Employees"
+              rows={data.items}
+              rowKey={(e) => e.id}
               empty={
-                search
-                  ? 'No employees match this search. Change the name or filters.'
-                  : 'No employees in this view. Add an employee to prepare payroll.'
+                <EmptyState
+                  headingLevel={3}
+                  title={
+                    search || status !== 'active'
+                      ? 'Nobody matches'
+                      : 'No employees yet'
+                  }
+                >
+                  <p>
+                    {search
+                      ? 'No employees match this search. Change the name or filters.'
+                      : 'No employees in this view. Add an employee to prepare payroll.'}
+                  </p>
+                </EmptyState>
               }
+              columns={[
+                {
+                  key: 'person',
+                  header: 'Name',
+                  primary: true,
+                  cell: (e) => (
+                    <button
+                      type="button"
+                      className="employee-link"
+                      onClick={() => setSelected(e.id)}
+                    >
+                      <span className="avatar" aria-hidden="true">
+                        {e.givenName[0]}
+                        {e.familyName[0]}
+                      </span>
+                      <span className="person-cell">
+                        <strong>
+                          {e.givenName} {e.familyName}
+                        </strong>
+                        {e.employments?.[0]?.positionTitle && (
+                          <small>{e.employments[0].positionTitle}</small>
+                        )}
+                      </span>
+                    </button>
+                  ),
+                },
+                {
+                  key: 'number',
+                  header: 'Employee number',
+                  cell: (e) => e.employeeNumber,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  cell: (e) => <EmployeeStatus status={e.status} />,
+                },
+              ]}
             />
             <div className="pagination">
               <span>
@@ -203,20 +243,22 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
                   : '0'}{' '}
                 employees shown
               </span>
-              <button
-                className="secondary"
-                disabled={offset === 0}
-                onClick={() => setOffset((v) => Math.max(0, v - 25))}
-              >
-                Previous
-              </button>
-              <button
-                className="secondary"
-                disabled={data.items.length < 25}
-                onClick={() => setOffset((v) => v + 25)}
-              >
-                Next
-              </button>
+              <div className="pagination-buttons">
+                <Button
+                  variant="secondary"
+                  disabled={offset === 0}
+                  onClick={() => setOffset((v) => Math.max(0, v - 25))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={data.items.length < 25}
+                  onClick={() => setOffset((v) => v + 25)}
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           </>
         ) : (
@@ -226,6 +268,19 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
     </>
   );
 }
+
+function EmployeeStatus({ status }: { status: string }) {
+  return (
+    <StatusBadge tone={status === 'active' ? 'success' : 'neutral'}>
+      {status === 'active'
+        ? 'Active'
+        : status === 'archived'
+          ? 'Archived'
+          : status}
+    </StatusBadge>
+  );
+}
+
 function EmployeeProfile({
   base,
   csrf,
@@ -244,16 +299,14 @@ function EmployeeProfile({
   const e = employee.data;
   return (
     <>
-      <button className="text-button" onClick={back}>
-        ← Employee directory
-      </button>
-      <section className="profile-heading">
-        <span className="avatar large">
+      <BackButton onClick={back}>All people</BackButton>
+      <section className="profile-heading" aria-labelledby="profile-name">
+        <span className="avatar large" aria-hidden="true">
           {e.givenName[0]}
           {e.familyName[0]}
         </span>
-        <div>
-          <h2>
+        <div className="profile-heading-text">
+          <h2 id="profile-name">
             {e.givenName} {e.familyName}
           </h2>
           <p>
@@ -261,7 +314,7 @@ function EmployeeProfile({
             {e.employments[0]?.positionTitle ?? 'No employment recorded'}
           </p>
         </div>
-        <span className={`badge ${e.status}`}>{e.status}</span>
+        <EmployeeStatus status={e.status} />
       </section>
       {permissions.includes('employee.invite') && (
         <EmployeeLogin
@@ -294,6 +347,8 @@ function EmployeeProfile({
       {tab === 'Personal' && (
         <EntryForm
           key={revision}
+          variant="plain"
+          columns
           title="Personal information"
           submit="Save changes"
           fields={[
@@ -326,8 +381,7 @@ function EmployeeProfile({
       )}
       {tab === 'Employment' && (
         <>
-          <section className="card">
-            <h2>Employment history</h2>
+          <Section title="Employment history" variant="plain">
             <DataTable
               columns={['Position', 'Start', 'End']}
               rows={e.employments.map((j) => [
@@ -336,12 +390,14 @@ function EmployeeProfile({
                 j.endsOn ? date(j.endsOn) : 'Ongoing',
               ])}
             />
-          </section>
+          </Section>
           {e.employments
             .filter((j) => !j.endsOn)
             .map((j) => (
               <EntryForm
                 key={j.id}
+                variant="plain"
+                submitVariant="secondary"
                 title={`End employment · ${j.positionTitle}`}
                 submit="Record employment end"
                 fields={[
@@ -372,6 +428,9 @@ function EmployeeProfile({
             ))}
           {e.status === 'active' && (
             <EntryForm
+              variant="plain"
+              columns
+              submitVariant="secondary"
               title="Add employment"
               submit="Save employment"
               fields={[
@@ -421,7 +480,9 @@ function EmployeeProfile({
               <Compensation key={j.id} base={base} csrf={csrf} employment={j} />
             ))
           ) : (
-            <p className="empty">Add employment before setting a salary.</p>
+            <EmptyState title="No employment yet" headingLevel={3}>
+              <p>Add employment before setting a salary.</p>
+            </EmptyState>
           )}
         </>
       )}
@@ -463,12 +524,11 @@ function Compensation({
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <section className="card">
-        <h2>{employment.positionTitle} · Compensation</h2>
-        <p className="muted">
-          Effective dates preserve salary history. End an existing salary before
-          adding a replacement.
-        </p>
+      <Section
+        title={`${employment.positionTitle} · Compensation`}
+        variant="plain"
+        description="Effective dates preserve salary history. End an existing salary before adding a replacement."
+      >
         <DataTable
           columns={[
             'Component',
@@ -495,7 +555,7 @@ function Compensation({
           ])}
           empty="No salary set. Add basic pay below so this employee can be included in payroll."
         />
-      </section>
+      </Section>
       {ending && (
         <EntryForm
           key={ending.item.id}
@@ -553,6 +613,7 @@ function Compensation({
           }}
         />
         <EntryForm
+          submitVariant="secondary"
           title="Add allowance or deduction"
           submit="Save component"
           fields={[
@@ -604,13 +665,12 @@ function EmployeeDetails({
   if (!data) return <Loading error={error} />;
   if (data.sensitiveHidden)
     return (
-      <section className="card">
-        <h2>Tax and bank details are hidden</h2>
+      <EmptyState title="Tax and bank details are hidden">
         <p>
           Your role can’t see NRC, TPIN, NAPSA, NHIMA or bank details. Ask your
           company’s Owner if you need them.
         </p>
-      </section>
+      </EmptyState>
     );
   const groups = [
     {
@@ -647,13 +707,16 @@ function EmployeeDetails({
   ];
   return (
     <>
-      <p className="muted sensitive-note">
+      <Notice tone="info">
         NRC, tax and bank details are personal data. Each time someone opens
         this tab, your company’s activity log records who it was.
-      </p>
+      </Notice>
       {groups.map((group) => (
         <EntryForm
           key={`${group.title}:${revision}`}
+          variant="plain"
+          columns
+          submitVariant="secondary"
           title={group.title}
           submit="Save details"
           fields={group.fields.map(([name, label]) => ({
@@ -711,17 +774,26 @@ function EmployeeHistory({
     `${base}/payroll-runs?employeeId=${employeeId}&limit=100`,
   );
   return (
-    <section className="card">
-      <h2>Payroll history & payslips</h2>
+    <Section title="Payroll history and payslips" variant="plain">
       {data ? (
         <DataTable
           columns={['Period', 'Pay date', 'Status', 'Payslip']}
           rows={data.items.map((r) => [
             r.code,
             date(r.paymentDate),
-            <span className={`badge ${r.status}`}>
-              {r.cancelledAt ? 'cancelled' : r.status}
-            </span>,
+            <StatusBadge
+              tone={
+                r.cancelledAt
+                  ? 'neutral'
+                  : r.status === 'finalized'
+                    ? 'success'
+                    : 'info'
+              }
+            >
+              {r.cancelledAt
+                ? 'Cancelled'
+                : r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+            </StatusBadge>,
             <ActionButton
               disabled={r.status !== 'finalized'}
               action={() =>
@@ -739,7 +811,7 @@ function EmployeeHistory({
       ) : (
         <Loading error={error} />
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -776,7 +848,12 @@ function EmployeeLogin({
     `${base}/employees/${employeeId}/login`,
     revision,
   );
-  if (error) return <p className="notice error">{error}</p>;
+  if (error)
+    return (
+      <Notice tone="danger" role="alert">
+        {error}
+      </Notice>
+    );
   if (!data) return null;
   if (data.status === 'none')
     return employeeActive ? (
@@ -791,23 +868,29 @@ function EmployeeLogin({
     ) : null;
   if (data.status === 'invited')
     return (
-      <p className="notice self-service-invite">
-        {name} has an invitation waiting
-        {data.invitationExpiresAt
-          ? `, which expires ${new Date(data.invitationExpiresAt).toLocaleString()}`
-          : ''}
-        .
-      </p>
+      <div className="self-service-invite">
+        <StatusBadge tone="info">Invited</StatusBadge>
+        <span>
+          {name} has an invitation waiting
+          {data.invitationExpiresAt
+            ? `, which expires ${date(data.invitationExpiresAt)}`
+            : ''}
+          .
+        </span>
+      </div>
     );
   if (data.status === 'disabled')
     return (
-      <p className="notice self-service-invite">
-        {name}’s login is disabled. They can’t sign in to this company.
-      </p>
+      <div className="self-service-invite">
+        <StatusBadge tone="neutral">Login disabled</StatusBadge>
+        <span>{name} can’t sign in to this company.</span>
+      </div>
     );
   return (
-    <section className="card employee-login">
-      <h2>{name}’s login</h2>
+    <section className="employee-login" aria-labelledby="employee-login">
+      <h3 id="employee-login">
+        {name}’s login <StatusBadge tone="success">Can sign in</StatusBadge>
+      </h3>
       <p>
         {employeeActive
           ? `${name} can sign in and see their own payslips.`
@@ -819,9 +902,9 @@ function EmployeeLogin({
           it from Team.
         </p>
       ) : confirming ? (
-        <div className="import-actions">
+        <div className="form-actions">
           <ActionButton
-            className="primary"
+            className="danger"
             action={async () => {
               await request(`${base}/employees/${employeeId}/login/disable`, {
                 csrf,
@@ -833,14 +916,14 @@ function EmployeeLogin({
           >
             Disable {name}’s login
           </ActionButton>
-          <button className="text-button" onClick={() => setConfirming(false)}>
+          <Button variant="ghost" onClick={() => setConfirming(false)}>
             Keep the login
-          </button>
+          </Button>
         </div>
       ) : (
-        <button className="secondary" onClick={() => setConfirming(true)}>
+        <Button variant="secondary" onClick={() => setConfirming(true)}>
           Disable login
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -865,8 +948,7 @@ function SelfServiceInvite({
   const [link, setLink] = useState('');
   if (link)
     return (
-      <section className="card invitation-result">
-        <h2>Invitation link created</h2>
+      <Section title="Invitation link created" className="invitation-result">
         <p>
           We’ve emailed this link to {name}, and you can also send it yourself.
           It works once and expires in 48 hours. When {name} accepts, they see
@@ -877,44 +959,46 @@ function SelfServiceInvite({
           <strong>{employeeNumber}</strong>. Tell them separately, not in the
           same message as the link.
         </p>
-        <label>
-          Invitation link
-          <input
+        <div className="invitation-link">
+          <TextField
+            label="Invitation link"
             readOnly
             value={link}
             onFocus={(event) => event.currentTarget.select()}
           />
-        </label>
-        <div className="import-actions">
-          <ActionButton
-            action={async () => {
-              await navigator.clipboard.writeText(link);
-            }}
-          >
-            Copy invitation link
-          </ActionButton>
-          <button
-            className="text-button"
-            onClick={() => {
-              setLink('');
-              onInvited();
-            }}
-          >
-            Done
-          </button>
+          <div className="form-actions">
+            <ActionButton
+              action={async () => {
+                await navigator.clipboard.writeText(link);
+              }}
+            >
+              Copy invitation link
+            </ActionButton>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setLink('');
+                onInvited();
+              }}
+            >
+              Done
+            </Button>
+          </div>
         </div>
-      </section>
+      </Section>
     );
   if (!open)
     return (
       <div className="self-service-invite">
-        <button className="secondary" onClick={() => setOpen(true)}>
+        <StatusBadge tone="neutral">No login</StatusBadge>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           Invite to {brand.productName}
-        </button>
+        </Button>
       </div>
     );
   return (
     <EntryForm
+      variant="plain"
       title={`Invite ${name} to ${brand.productName}`}
       submit="Create invitation link"
       fields={[{ name: 'email', label: `${name}’s email`, type: 'email' }]}

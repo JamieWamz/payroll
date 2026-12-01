@@ -1,6 +1,11 @@
 import { useId, useMemo, useState } from 'react';
 import { download, request } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
+import { BackButton } from './ui/BackButton';
+import { Button } from './ui/Button';
+import { DataList } from './ui/DataList';
+import { EmptyState, Notice } from './ui/Feedback';
+import { PageActions } from './ui/Layout';
 import { ExplainNetPay } from './ExplainNetPay';
 import { ProrationSetting } from './ProrationSetting';
 import {
@@ -92,35 +97,58 @@ export function Payroll({
     );
   return (
     <div className="payroll">
-      <div className="payroll-intro">
-        <p>
-          Pay one month at a time: create a draft, calculate, review and
-          approve, then finalize.
-        </p>
-        {can('payroll.create') && (
-          <button type="button" onClick={() => setPreparing(true)}>
-            Run payroll
-          </button>
-        )}
-      </div>
+      {can('payroll.create') && (
+        <PageActions>
+          <Button onClick={() => setPreparing(true)}>Run payroll</Button>
+        </PageActions>
+      )}
+      <p className="page-lede">
+        Pay one month at a time: create a draft, calculate, review and approve,
+        then finalize.
+      </p>
       {data ? (
-        <DataTable
+        <DataList
           caption="Payroll runs"
-          columns={['Month', 'Pay date', 'Status', '']}
-          rows={data.items.map((r) => [
-            <strong>{monthName(r.startsOn)}</strong>,
-            date(r.paymentDate),
-            <RunStatus run={r} />,
-            <button
-              type="button"
-              className="text-button"
-              aria-label={`Open ${monthName(r.startsOn)} payroll`}
-              onClick={() => setSelected(r.id)}
-            >
-              Open
-            </button>,
-          ])}
-          empty="No payrolls yet. Choose Run payroll to start your first month."
+          rows={data.items}
+          rowKey={(r) => r.id}
+          empty={
+            <EmptyState title="No payrolls yet" headingLevel={2}>
+              <p>Choose Run payroll to start your first month.</p>
+            </EmptyState>
+          }
+          columns={[
+            {
+              key: 'month',
+              header: 'Month',
+              primary: true,
+              cell: (r) => (
+                <button
+                  type="button"
+                  className="row-link"
+                  aria-label={`Open ${monthName(r.startsOn)} payroll`}
+                  onClick={() => setSelected(r.id)}
+                >
+                  {monthName(r.startsOn)}
+                </button>
+              ),
+            },
+            {
+              key: 'paid',
+              header: 'Pay date',
+              cell: (r) => date(r.paymentDate),
+            },
+            {
+              key: 'rules',
+              header: 'Rules',
+              phoneHidden: true,
+              cell: (r) => r.configurationVersion,
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              cell: (r) => <RunStatus run={r} />,
+            },
+          ]}
         />
       ) : (
         <Loading error={error} />
@@ -145,23 +173,32 @@ const steps = [
 
 function Stepper({ current }: { current: number }) {
   return (
-    <ol className="run-steps" aria-label="Payroll steps">
-      {steps.map((label, index) => (
-        <li
-          key={label}
-          className={index < current ? 'done' : ''}
-          aria-current={index === current ? 'step' : undefined}
-        >
-          <span className="run-step-marker" aria-hidden="true">
-            {index < current ? <StatusIcon kind="success" /> : index + 1}
-          </span>
-          <span className="run-step-label">
-            {label}
-            {index < current && <span className="visually-hidden">, done</span>}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div className="run-stepper">
+      <p className="run-step-now" aria-hidden="true">
+        {current < steps.length
+          ? `Step ${current + 1} of ${steps.length}: ${steps[current]}`
+          : 'All steps done'}
+      </p>
+      <ol className="run-steps" aria-label="Payroll steps">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            className={index < current ? 'done' : ''}
+            aria-current={index === current ? 'step' : undefined}
+          >
+            <span className="run-step-marker" aria-hidden="true">
+              {index < current ? <StatusIcon kind="success" /> : index + 1}
+            </span>
+            <span className="run-step-label">
+              {label}
+              {index < current && (
+                <span className="visually-hidden">, done</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -233,9 +270,7 @@ function PreparePayroll({
 
   return (
     <section className="run" aria-labelledby={`${formId}-title`}>
-      <button type="button" className="text-button run-back" onClick={cancel}>
-        Back to payroll runs
-      </button>
+      <BackButton onClick={cancel}>Back to payroll runs</BackButton>
       <h2 id={`${formId}-title`} className="run-title">
         {period ? `${monthName(period.startsOn)} payroll` : 'Run payroll'}
       </h2>
@@ -508,9 +543,7 @@ function PayrollRun({
 
   return (
     <section className="run" aria-labelledby="run-title">
-      <button type="button" className="text-button run-back" onClick={back}>
-        Back to payroll runs
-      </button>
+      <BackButton onClick={back}>Back to payroll runs</BackButton>
       <div className="run-heading">
         <h2 id="run-title" className="run-title">
           {month} payroll
@@ -590,6 +623,7 @@ function PayrollRun({
           caption={`People in ${month} payroll`}
           // Phones: person, net pay, change and Explain; the rest is in Explain.
           phoneColumns={showChange ? [0, 6, 7, 8] : [0, 6, 7]}
+          numeric={[1, 2, 3, 4, 5, 6, ...(showChange ? [7] : [])]}
           columns={[
             'Person',
             'Gross pay',
@@ -716,13 +750,14 @@ function PayrollRun({
 
       {finalized && (
         <div className="run-next">
-          <p className="notice success">
-            Payroll finalized on {date(data.finalizedAt!)}. Paying people and
-            filing returns are separate steps.
-          </p>
+          <Notice tone="success" title="Payroll finalized">
+            Finalized on {date(data.finalizedAt!)}. Paying people and filing
+            returns are separate steps.
+          </Notice>
           <h3>Payslips and records</h3>
           <div className="run-documents">
             <ActionButton
+              className="primary"
               action={() =>
                 download(`${path}/documents/payslips`, 'payslips.pdf')
               }
@@ -753,21 +788,21 @@ function PayrollRun({
               <div className="run-documents">
                 <button
                   type="button"
-                  className="secondary"
+                  className="text-button"
                   onClick={() => navigate('ZRA returns')}
                 >
                   Record filings
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className="text-button"
                   onClick={() => navigate('Bank batches')}
                 >
                   Bank files and reconciliation
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className="text-button"
                   onClick={() => navigate('Reports')}
                 >
                   Statutory schedules

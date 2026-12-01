@@ -547,7 +547,9 @@ test('capture signed-in app screens for the UI audit', async ({ browser }) => {
     await page
       .getByRole('button', { name: 'Open February 2026 payroll' })
       .click();
-    await expect(page.getByText('Payroll finalized on')).toBeVisible();
+    await expect(
+      page.getByText('Payroll finalized', { exact: true }),
+    ).toBeVisible();
     await capture(page, 'app-run-finalized', strict);
     await page.goto('/#Overview');
     await page.goto('/#Payroll');
