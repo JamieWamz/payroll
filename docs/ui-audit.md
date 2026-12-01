@@ -309,3 +309,32 @@ removes everything. No screen scrolled sideways at 360 px.
   the newest month twice, a 920 px-wide payslip on desktop.
 - **Account menu** (`audit-app-account-menu-360`): a floating sheet with no
   heading; not a dialog, so focus can leave it.
+
+### After: signed-in app (1 December 2026)
+
+Captured with `UI_AUDIT=1 UI_AUDIT_ONLY=app UI_AUDIT_PREFIX=after` into
+`docs/screenshots/after-app-<screen>-<width>.jpg`; this capture fails if any
+screen scrolls sideways at 360 px (none does). Reports, Pay schedule,
+Overview and Statutory rules are included for completeness: Reports is not
+yet redesigned (it is last in the order and waits for the reports
+workstream), the other three pick up the shell, tokens and shared tables
+and forms. What changed, screen by screen, is in
+`docs/workstreams/app-redesign.md`.
+
+| Screen                 | Before                           | After                                  |
+| ---------------------- | -------------------------------- | -------------------------------------- |
+| Shell, account menu    | `audit-app-account-menu-360.jpg` | `after-app-account-menu-{360,1280}`    |
+| Overview               | `audit-app-overview-*`           | `after-app-overview-*`                 |
+| People                 | `audit-app-people-*`             | `after-app-people-*`                   |
+| Employee profile       | `audit-app-employee-profile-*`   | `after-app-employee-profile-*`         |
+| Payroll runs           | `audit-app-payroll-*`            | `after-app-payroll-*`                  |
+| Run waiting for review | `audit-app-run-review-*`         | `after-app-run-review-*`               |
+| Finalized run          | `audit-app-run-finalized-*`      | `after-app-run-finalized-*`            |
+| Pay schedule           | `audit-app-pay-schedule-*`       | `after-app-pay-schedule-*`             |
+| Company settings       | `audit-app-settings-*`           | `after-app-settings-*`                 |
+| Statutory rules        | `audit-app-statutory-rules-*`    | `after-app-statutory-rules-*`          |
+| Team                   | `audit-app-team-*`               | `after-app-team-*`                     |
+| Password and sign-in   | `audit-app-security-*`           | `after-app-security-*`                 |
+| Notifications          | `audit-app-notifications-*`      | `after-app-notifications-*`            |
+| My Work, payslip       | `audit-app-{my-work,payslip}-*`  | `after-app-{my-work,payslip}-*`        |
+| Reports                | `audit-app-reports-*`            | `after-app-reports-*` (not redesigned) |

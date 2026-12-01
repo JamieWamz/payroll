@@ -624,16 +624,6 @@
 }
 
 /* Pay schedule: one obvious next month, custom dates tucked away */
-.schedule-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-4) 0;
-}
-.schedule-next button {
-  min-height: var(--target);
-}
 .schedule-custom > summary {
   cursor: pointer;
   min-height: var(--target);
@@ -644,14 +634,6 @@
 }
 .schedule-custom[open] > summary {
   margin-bottom: var(--space-3);
-}
-
-/* Self-service invitation on an employee profile */
-.self-service-invite {
-  margin: var(--space-3) 0;
-}
-.self-service-invite button {
-  min-height: var(--target);
 }
 
 /* Notifications page */

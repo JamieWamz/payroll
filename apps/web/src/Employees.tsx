@@ -99,10 +99,10 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
           submit="Save employee"
           columns
           fields={[
-            { name: 'employeeNumber', label: 'Employee number' },
-            { name: 'positionTitle', label: 'Job title' },
             { name: 'givenName', label: 'First name' },
             { name: 'familyName', label: 'Last name' },
+            { name: 'employeeNumber', label: 'Employee number' },
+            { name: 'positionTitle', label: 'Job title' },
             { name: 'startsOn', label: 'Employment start', type: 'date' },
             {
               name: 'endsOn',
@@ -111,13 +111,20 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
               optional: true,
             },
           ]}
-          action={async ({ positionTitle, startsOn, endsOn, ...values }) => {
+          action={async ({
+            positionTitle,
+            startsOn,
+            endsOn,
+            employeeNumber,
+            ...names
+          }) => {
             const employee = await request<{ id: string }>(
               `${base}/employees`,
               {
                 csrf,
                 body: {
-                  ...values,
+                  employeeNumber,
+                  ...names,
                   employment: {
                     positionTitle,
                     startsOn,
@@ -353,11 +360,6 @@ function EmployeeProfile({
           submit="Save changes"
           fields={[
             {
-              name: 'employeeNumber',
-              label: 'Employee number',
-              defaultValue: e.employeeNumber,
-            },
-            {
               name: 'givenName',
               label: 'First name',
               defaultValue: e.givenName,
@@ -366,6 +368,11 @@ function EmployeeProfile({
               name: 'familyName',
               label: 'Last name',
               defaultValue: e.familyName,
+            },
+            {
+              name: 'employeeNumber',
+              label: 'Employee number',
+              defaultValue: e.employeeNumber,
             },
           ]}
           action={async (values) => {

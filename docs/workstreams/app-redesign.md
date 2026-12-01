@@ -62,14 +62,69 @@ contents` on small screens, so its header, navigation and foot become the
   which adds the "rules under review" note there tonight; it picks up the
   new form style through `EntryForm` without edits here.
 
+- **Account pages have their own area.** Password and sign-in and
+  Notifications are no longer tabs of My Work: they form an "Account" area
+  that is not in the main navigation, reached from the account sheet and the
+  notifications button, with its own two section tabs. My Work is now one
+  page with no tabs.
+
 ## Before and after
 
-| Screen | Before | After |
-| ------ | ------ | ----- |
+Screenshots: `docs/screenshots/audit-app-*` (before) and
+`docs/screenshots/after-app-*` (after), listed in `docs/ui-audit.md`.
+
+- **Shell** (`Workspace.tsx`, `ui/shell.css`): left rail from 1024px with
+  logo, company, areas, then Notifications and the account button at its
+  foot; on phones a top bar (logo mark, company, bell, account) and a
+  bottom bar of at most five tabs with "More". Skip link, focus moves to the
+  page heading after navigation, both sheets trap focus and close on
+  Escape. The page title and the screen's one primary action share a row.
+- **Team**: Invite team member in the header; the invitation form opens in
+  a sheet with role descriptions; Members and Invitations are plain ruled
+  tables (person and email together, compact role select, status badges in
+  words, Suspend and Revoke as quiet text actions); on phones each person is
+  a block with the name first.
+- **Password and sign-in**: two-step status as an On/Off badge beside the
+  heading; the change-password form is one column with Show/Hide shared by
+  the new and confirmation fields and "Passwords do not match" as you type;
+  sessions list marks "You are here".
+- **Notifications**: ruled list with an unread dot, Mark all as read in the
+  header, an empty state when there is nothing.
+- **Company settings and Statutory rules**: plain sections; one primary
+  save (registrations), business name saved with a secondary button;
+  "Add statutory rules" in the header; rule statuses as badges.
+- **People**: Import (secondary) and Add employee (primary) in the header;
+  search, status and sort as a plain toolbar; the name is the row's link,
+  with the job title under it; pagination on one line. Profile: "All
+  people" back link, avatar, name, number and job, status badge; the
+  employee-login panel as a ruled strip (No login / Invited / Can sign in /
+  Login disabled); underlined tabs that wrap on phones; forms as plain
+  sections with short fields side by side. Tax and bank details stay behind
+  the existing tab, which records the view in the activity log; the notice
+  says so.
+- **Payroll**: Run payroll in the header; month as the row link; the
+  stepper says "Step 3 of 5: Review and approve" on phones; totals with net
+  pay first in ink (not green); per-employee amounts right-aligned in
+  tabular figures and never split; on phones each person shows name, net
+  pay, change and Explain. One primary action per state (Calculate draft,
+  Approve payroll, Finalize payroll, then Download payslips).
+- **My Work**: greeting line instead of a card, one statement panel for the
+  latest pay with View payslip as the primary action, ruled payslip list,
+  the payslip as a narrow statement (40rem) with a back link.
+- **Pay schedule, Gratuity, Industry checks, Overview**: shell, tokens,
+  shared tables, notices and forms; "Add <month>" moves to the header.
 
 ## Spec label changes
 
-None yet.
+- `payroll.spec.ts`: statutory rule rows now read "Draft" and "Verified",
+  the revoked invitation cell "Revoked" (capitalised in the markup); the
+  profile back button is "All people" (was "← Employee directory").
+- `employee-payslip.spec.ts` and `MyWork.test.tsx`: "Back to payslips" (was
+  "← Back to payslips").
+- `App.test.tsx`: sign-out now opens the account sheet first ("Account and
+  settings", then "Sign out"), as the e2e specs already did on phones.
+- `ui-audit.spec.ts`: the finalized run is found by its "Payroll finalized"
+  notice title.
 
 ## Open questions
 

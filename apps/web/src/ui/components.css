@@ -323,6 +323,9 @@
 }
 .data-list .is-numeric {
   text-align: right;
+  /* An amount never breaks between the K and its digits. */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .data-list .is-action {
   text-align: right;
@@ -364,7 +367,7 @@
   /* Each cell: its label, then its value, on one line where they fit. */
   .data-list td {
     display: grid;
-    grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr);
+    grid-template-columns: minmax(7rem, 40%) minmax(0, 1fr);
     gap: var(--space-3);
     border: 0;
     padding: 0;
@@ -379,8 +382,9 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .data-list .is-numeric {
-    text-align: left;
+  /* Amounts line up on the right, in tabular figures, on phones too. */
+  .data-list .is-numeric .data-list-value {
+    text-align: right;
   }
 }
 /* Grid placement needs real boxes for primary and action cells. */

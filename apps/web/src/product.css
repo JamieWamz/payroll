@@ -110,9 +110,6 @@ td {
   padding-top: 16px;
   padding-bottom: 16px;
 }
-tbody tr:hover {
-  background: var(--surface);
-}
 .badge {
   background: var(--accent-subtle);
   color: var(--text-muted);
