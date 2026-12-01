@@ -87,6 +87,10 @@ export async function addPaidEmployee(
     familyName: string;
     salary: string;
     startsOn: string;
+    /** Fictional; defaults to 0000000000. */
+    accountNumber?: string;
+    /** false leaves bank, branch and account blank. */
+    bankDetails?: boolean;
   },
 ): Promise<{ employeeId: string }> {
   const created = (
@@ -147,10 +151,14 @@ export async function addPaidEmployee(
         tpin: `20000${employee.employeeNumber.replace(/\D/g, '').padStart(5, '0')}`,
         napsaNumber: `FIXTURE-NAPSA-${employee.employeeNumber}`,
         nhimaNumber: `FIXTURE-NHIMA-${employee.employeeNumber}`,
-        bankName: 'Fixture Bank',
-        accountName: `${employee.givenName} ${employee.familyName}`,
-        accountNumber: '0000000000',
-        branchCode: '001',
+        ...(employee.bankDetails === false
+          ? {}
+          : {
+              bankName: 'Fixture Bank',
+              accountName: `${employee.givenName} ${employee.familyName}`,
+              accountNumber: employee.accountNumber ?? '0000000000',
+              branchCode: '001',
+            }),
       },
     },
     200,

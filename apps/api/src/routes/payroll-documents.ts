@@ -4,7 +4,7 @@ import {
 } from '../modules/operations/contracts.js';
 import { randomUUID } from 'node:crypto';
 import { paymentReference } from '../modules/banking/payment-reference.js';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type {
   Database,
@@ -15,8 +15,18 @@ import {
   csv,
   payrollPdf,
   reportCsv,
+  withoutBankDetails,
   type DocumentEntry,
 } from '../modules/payroll/application/documents.js';
+import {
+  paymentSchedule,
+  paymentScheduleCsv,
+  paymentScheduleXlsx,
+} from '../modules/payroll/application/reports.js';
+import {
+  requirePermission,
+  type AuthorizationPrincipal,
+} from '../modules/identity-access/security/index.js';
 import {
   decode,
   money,
@@ -29,20 +39,59 @@ import { parse, runParams, loadRun } from './payroll-runs.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 
-export async function finalizedEntries(tx: TenantTransaction, runId: string) {
+/**
+ * The finalized run's snapshots. Bank details are blanked unless the caller
+ * asks for them, which only payment-export routes do (P12, ADR 0019).
+ */
+export async function finalizedEntries(
+  tx: TenantTransaction,
+  runId: string,
+  options: { bankDetails?: boolean } = {},
+) {
   const loaded = await loadRun(tx, runId);
   if (loaded.run.status !== 'finalized')
     throw new ApiError(
       409,
       'Finalize payroll before generating documents or filing records.',
     );
+  const entries: DocumentEntry[] = loaded.employees.map((e) => ({
+    input: decode<PreparedInput>(e.input),
+    outcome: decode<PayrollCalculationOutcome>(e.outcome),
+  }));
   return {
     code: loaded.record.code,
-    entries: loaded.employees.map((e) => ({
-      input: decode<PreparedInput>(e.input),
-      outcome: decode<PayrollCalculationOutcome>(e.outcome),
-    })),
+    entries: options.bankDetails
+      ? entries
+      : entries.map((entry) => withoutBankDetails(entry)),
   };
+}
+
+/** Export-template fields that print bank details (P12). */
+const bankTemplateFields: ReadonlySet<string> = new Set([
+  'accountNumber',
+  'bankCode',
+  'branchCode',
+]);
+
+export function templateHasBankFields(template: {
+  columns: readonly { field: string }[];
+}): boolean {
+  return template.columns.some((column) =>
+    bankTemplateFields.has(column.field),
+  );
+}
+
+export const paymentExportRefusal =
+  'This file contains bank account numbers. Ask an Owner, Administrator or Payroll Manager to download it.';
+
+export function requirePaymentExport(
+  principal: Readonly<AuthorizationPrincipal>,
+): void {
+  try {
+    requirePermission(principal, 'payments.export');
+  } catch {
+    throw new ApiError(403, paymentExportRefusal);
+  }
 }
 function readiness(entries: DocumentEntry[], authority: string) {
   const field =
@@ -58,6 +107,29 @@ function readiness(entries: DocumentEntry[], authority: string) {
     missing.push(`Employer ${field} missing from finalized payroll`);
   return missing;
 }
+const contentTypes = {
+  csv: 'text/csv; charset=utf-8',
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+} as const;
+
+/**
+ * Every payroll download: never cached, always an attachment. The name is
+ * built only from route constants and the validated run id.
+ */
+export function sendDownload(
+  reply: FastifyReply,
+  name: string,
+  format: keyof typeof contentTypes,
+  file: string | Buffer,
+) {
+  return reply
+    .header('cache-control', 'no-store')
+    .header('content-disposition', `attachment; filename="${name}.${format}"`)
+    .type(contentTypes[format])
+    .send(file);
+}
+
 export const payrollDocumentRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
@@ -78,8 +150,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           request,
           permission: 'reports.view',
         },
-        async (tx) => {
-          const data = await finalizedEntries(tx, runId);
+        async (tx, principal) => {
           const record = (
             await tx.query<{ settings: unknown }>(
               `SELECT settings FROM app.operations_settings WHERE company_id=app.current_company_id() AND id=$1 AND kind='export_template'`,
@@ -89,6 +160,10 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           if (!record)
             throw new ApiError(404, 'Export template was not found.');
           const template = exportTemplateSchema.parse(record.settings);
+          // A layout with account, bank or branch codes is a payment file.
+          const bankDetails = templateHasBankFields(template);
+          if (bankDetails) requirePaymentExport(principal);
+          const data = await finalizedEntries(tx, runId, { bankDetails });
           const rows = data.entries.map(({ input: i, outcome: o }) => ({
             employeeNumber: i.identity.employeeNumber,
             employeeName: i.identity.name,
@@ -108,14 +183,27 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
             nhima: formatMoney(o.nhima),
             netPay: formatMoney(o.netPay),
           }));
+          let file: string;
           try {
-            return renderExportPreview(template, rows);
+            file = renderExportPreview(template, rows);
           } catch (error) {
             throw new ApiError(
               400,
               `The selected template cannot export this payroll: ${error instanceof Error ? error.message : 'review required fields'}. Download the payroll register for reconciliation.`,
             );
           }
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: {
+              kind: 'template-export',
+              format: 'csv',
+              employees: rows.length,
+              bank_details: bankDetails,
+            },
+          });
+          return file;
         },
       );
       return reply
@@ -134,14 +222,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
     async (request, reply) => {
       const { companyId, runId, kind } = parse(
         runParams.extend({
-          kind: z.enum([
-            'register',
-            'paye',
-            'napsa',
-            'nhima',
-            'payments',
-            'payslips',
-          ]),
+          kind: z.enum(['register', 'paye', 'napsa', 'nhima', 'payslips']),
         }),
         request.params,
       );
@@ -154,6 +235,10 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           .strict(),
         request.query,
       );
+      const pdf = query.format === 'pdf' || kind === 'payslips';
+      // Checked before reading anything, so a refused format is never audited.
+      if (pdf && kind !== 'register' && kind !== 'payslips')
+        throw new ApiError(400, 'Choose CSV for statutory schedules.');
       const data = await withAuthorizedCompanyTransaction(
         options.database,
         {
@@ -163,6 +248,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           permission: 'reports.view',
         },
         async (tx, principal) => {
+          // No bank details: none of these documents is a payment file.
           const data = await finalizedEntries(tx, runId);
           if (query.employeeId)
             data.entries = data.entries.filter(
@@ -173,8 +259,54 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
               404,
               'Employee payslip was not found in this run.',
             );
+          // Payroll documents carry names, pay and TPIN, NAPSA and NHIMA.
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: {
+              kind,
+              format: pdf ? 'pdf' : 'csv',
+              employees: data.entries.length,
+            },
+          });
+          return data;
+        },
+      );
+      const file = pdf
+        ? await payrollPdf(
+            kind === 'payslips' ? 'payslips' : 'register',
+            data.entries,
+            data.code,
+          )
+        : reportCsv(kind, data.entries);
+      return sendDownload(reply, `${kind}-${runId}`, pdf ? 'pdf' : 'csv', file);
+    },
+  );
+  // Payment files: their purpose is bank account numbers, so they need
+  // payments.export (P12). Static paths win over documents/:kind above.
+  app.get(
+    '/companies/:companyId/payroll-runs/:runId/documents/payments',
+    { config: { permission: 'payments.export' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      parse(
+        z.object({ format: z.literal('csv').default('csv') }).strict(),
+        request.query,
+      );
+      const file = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payments.export',
+        },
+        async (tx, principal) => {
+          const data = await finalizedEntries(tx, runId, {
+            bankDetails: true,
+          });
           if (
-            kind === 'payments' &&
             data.entries.some(
               (e) =>
                 !e.input.identity.details.accountNumber ||
@@ -184,44 +316,63 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           )
             throw new ApiError(
               400,
-              'Bank details are missing from finalized payroll. Download the register and reconcile payment instructions separately.',
+              'Bank details are missing from finalized payroll. Download the payment schedule, which lists them separately.',
             );
-          // Payroll documents carry NRC, TPIN, pay and bank details.
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
             eventType: 'payroll.document-downloaded',
             targetType: 'payroll-run',
             targetId: runId,
             metadata: {
-              kind,
-              format:
-                query.format === 'pdf' || kind === 'payslips' ? 'pdf' : 'csv',
+              kind: 'payments',
+              format: 'csv',
               employees: data.entries.length,
             },
           });
-          return data;
+          return reportCsv('payments', data.entries);
         },
       );
-      const pdf = query.format === 'pdf' || kind === 'payslips';
-      if (pdf && kind !== 'register' && kind !== 'payslips')
-        throw new ApiError(
-          400,
-          'Choose CSV for statutory and payment schedules.',
-        );
-      const file = pdf
-        ? await payrollPdf(
-            kind === 'payslips' ? 'payslips' : 'register',
-            data.entries,
-            data.code,
-          )
-        : reportCsv(kind, data.entries);
-      return reply
-        .header('cache-control', 'no-store')
-        .header(
-          'content-disposition',
-          `attachment; filename="${kind}-${runId}.${pdf ? 'pdf' : 'csv'}"`,
-        )
-        .type(pdf ? 'application/pdf' : 'text/csv; charset=utf-8')
-        .send(file);
+      return sendDownload(reply, `payments-${runId}`, 'csv', file);
+    },
+  );
+  app.get(
+    '/companies/:companyId/payroll-runs/:runId/documents/payment-schedule',
+    { config: { permission: 'payments.export' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const { format } = parse(
+        z.object({ format: z.enum(['csv', 'xlsx']).default('csv') }).strict(),
+        request.query,
+      );
+      const file = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payments.export',
+        },
+        async (tx, principal) => {
+          const data = await finalizedEntries(tx, runId, {
+            bankDetails: true,
+          });
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: {
+              kind: 'payment-schedule',
+              format,
+              employees: data.entries.length,
+              missing_bank_details: paymentSchedule(data.entries).missing
+                .length,
+            },
+          });
+          return format === 'xlsx'
+            ? paymentScheduleXlsx(data.entries)
+            : paymentScheduleCsv(data.entries);
+        },
+      );
+      return sendDownload(reply, `payment-schedule-${runId}`, format, file);
     },
   );
   app.get(

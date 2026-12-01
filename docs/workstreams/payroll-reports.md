@@ -70,3 +70,46 @@ attachment` with a filename built only from the route's enum and the
   employees now get distinct fictional account numbers.
 - **Reports buttons.** Payment-export buttons are shown only with
   `payments.export`.
+
+## 2. Universal payment schedule and `payments.export`
+
+`GET /payroll-runs/:runId/documents/payment-schedule?format=csv|xlsx`, code in
+`modules/payroll/application/reports.ts` and `spreadsheet.ts`. Permission
+`payments.export`, added by migration
+`20261220000000_payments_export_permission.sql` and granted to Owner,
+Administrator and Payroll Manager; `rbac.ts` mirrors it.
+
+Columns, in order: employee number, employee name, bank, branch code,
+account number, amount (ZMW, net pay as a two-place decimal string),
+reference. Then a **Total** row (bold in `.xlsx`) with the number of payments
+and their sum.
+
+### Decisions
+
+- **Reference:** the existing `paymentReference()`: `ZP` plus the first 18
+  hex characters, upper case, of SHA-256 over
+  `companyId:periodId:employeeId` (20 characters). Deterministic for a
+  company, pay period and employee, and the same value the payments CSV, the
+  operator templates and statement reconciliation already use, so a
+  statement can be reconciled against any of these files. The brief's
+  example (period code plus employee number) was not used: it would be a
+  second reference for the same payment, reconciliation would not recognise
+  it, and period codes and employee numbers are free text that banks may
+  reject or truncate.
+- **Missing bank details: a separate section, not a refusal.** Bank details
+  are read from the finalized snapshot, which can never change. Refusing
+  would therefore block the schedule for that run permanently, including
+  everyone who can be paid. Employees without a bank name, branch code or
+  account number are listed after the total under a heading that says they
+  are not included and must be paid separately once their details are
+  confirmed. Whatever details they do have are shown; nothing is filled in.
+  When anyone is missing, a **Total missing details** row and a **Run net
+  pay** row follow, so payable + missing = the run's net pay. The audit
+  event records how many were missing (`missing_bank_details`).
+- **Amounts as text in `.xlsx`.** See the review above: exact decimal
+  strings, never binary numbers.
+- **Bank-neutral.** No bank-specific layout, header or encoding. The FNB
+  review file is unchanged apart from its permission.
+- The older payments CSV (`documents/payments`) keeps its behaviour (refuse
+  if any employee lacks bank details) and now points to the schedule in its
+  refusal message.

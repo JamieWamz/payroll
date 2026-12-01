@@ -23,6 +23,10 @@ import {
 } from '../shared/domain/money.js';
 import { ApiError } from './api-error.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
+import {
+  requirePaymentExport,
+  templateHasBankFields,
+} from './payroll-documents.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 
 const paramsSchema = z.object({ companyId: z.string().uuid() }).strict();
@@ -87,7 +91,8 @@ export const operationsRoutes: FastifyPluginAsync<{
   );
   app.post(
     '/companies/:companyId/operations/fnb-zambia-preview',
-    { config: { permission: 'payroll.view' } },
+    // A bank payment file: bank account numbers are its purpose (P12).
+    { config: { permission: 'payments.export' } },
     async (request, reply) => {
       const { companyId } = parse(paramsSchema, request.params);
       const parsed = fnbBatchSchema.safeParse(request.body);
@@ -103,7 +108,7 @@ export const operationsRoutes: FastifyPluginAsync<{
         {
           companyId,
           environment: options.environment,
-          permission: 'payroll.view',
+          permission: 'payments.export',
           requireCsrf: true,
           request,
         },
@@ -204,12 +209,13 @@ export const operationsRoutes: FastifyPluginAsync<{
           );
           if (!stored.rows[0])
             throw new ApiError(404, 'Export template was not found');
+          const template = exportTemplateSchema.parse(stored.rows[0].settings);
+          // Same rule as exporting finalized payroll: a layout with bank
+          // fields is a payment file and needs payments.export (P12).
+          if (templateHasBankFields(template)) requirePaymentExport(principal);
           let csv: string;
           try {
-            csv = renderExportPreview(
-              exportTemplateSchema.parse(stored.rows[0].settings),
-              body.rows,
-            );
+            csv = renderExportPreview(template, body.rows);
           } catch (error) {
             throw new ApiError(
               400,
