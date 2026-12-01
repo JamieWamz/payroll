@@ -1,4 +1,16 @@
-import { useId, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { PageActionSlot } from './page-slot';
+
+/**
+ * The screen's one primary action, shown in the shell's page header beside
+ * the title. Without a shell (unit tests) it renders in place.
+ */
+export function PageActions({ children }: { children: ReactNode }) {
+  const slot = useContext(PageActionSlot);
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 /**
  * A page or panel heading with one line of context and at most one primary

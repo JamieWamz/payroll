@@ -13,6 +13,12 @@ import { Attribution, Brand } from './Brand';
 import { brand } from './brand';
 import { DataTable, EntryForm, Loading, type Field } from './components';
 import { Icon } from './Icon';
+import { Button } from './ui/Button';
+import { Drawer } from './ui/Drawer';
+import { EmptyState, Notice } from './ui/Feedback';
+import { TextField } from './ui/Field';
+import { Form } from './ui/Form';
+import { PageActionSlot } from './ui/page-slot';
 import type { Theme } from './ThemeToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { useRemote } from './useRemote';
@@ -202,43 +208,18 @@ export function Workspace({
 }) {
   const [companyId, setCompanyId] = useState(session.companies[0]?.id ?? '');
   const [page, setPage] = useState<Page>(() => readPage());
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [sheet, setSheet] = useState<'account' | 'more' | ''>('');
   const [announcement, setAnnouncement] = useState('');
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
-  const accountPanel = useRef<HTMLElement>(null);
-  const accountTrigger = useRef<HTMLButtonElement>(null);
-  // Phone account menu: focus moves in, Escape or a tap outside closes it,
-  // and focus returns to the button that opened it.
-  useEffect(() => {
-    if (!accountOpen) return;
-    const panel = accountPanel.current;
-    panel?.querySelector<HTMLElement>('button, input, select')?.focus();
-    const close = (restore: boolean) => {
-      setAccountOpen(false);
-      if (restore) accountTrigger.current?.focus();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close(true);
-    };
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!panel?.contains(target) && !accountTrigger.current?.contains(target))
-        close(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-    };
-  }, [accountOpen]);
   const me = useRemote<Me>(`/companies/${companyId}/me`);
   const [notificationRevision, setNotificationRevision] = useState(0);
+  const canSeeNotifications = Boolean(
+    me.data?.permissions.includes('self.notifications.view'),
+  );
   const inbox = useRemote<NotificationList>(
-    me.data?.permissions.includes('self.notifications.view')
-      ? `/companies/${companyId}/notifications`
-      : '',
+    canSeeNotifications ? `/companies/${companyId}/notifications` : '',
     notificationRevision,
   );
   const unread = inbox.data?.unread ?? 0;
@@ -268,210 +249,165 @@ export function Workspace({
   const navigate = (next: Page) => {
     window.history.pushState(null, '', `#${encodeURIComponent(next)}`);
     moved.current = true;
-    setAccountOpen(false);
+    setSheet('');
     setPage(next);
     setNotificationRevision((value) => value + 1);
   };
   const [error, setError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
-  const [editingProfile, setEditingProfile] = useState(false);
-  const [profileName, setProfileName] = useState(session.user.displayName);
-  const [profileError, setProfileError] = useState('');
-  const [savingProfile, setSavingProfile] = useState(false);
   const company = session.companies.find((item) => item.id === companyId);
   const current: Page = selfOnly && !allowed(page) ? 'My Work' : page;
   const area = areaOf(current);
   const sections = area.pages.filter(allowed);
   const initial = session.user.displayName.slice(0, 1).toUpperCase();
+  // Company areas first; My Work last for people who also run payroll.
+  const visibleAreas = areas
+    .filter(
+      (item) =>
+        item.pages.some(allowed) && (!selfOnly || item.key === 'My Work'),
+    )
+    .sort((a, b) => Number(a.key === 'My Work') - Number(b.key === 'My Work'));
+  // Phones show at most five tabs: four areas and More when there are six.
+  const overflow = visibleAreas.length > 5 ? visibleAreas.slice(4) : [];
+  const areaButton = (item: (typeof areas)[number], extra = '') => (
+    <button
+      key={item.key}
+      type="button"
+      className={`app-nav-item${extra}`}
+      aria-current={area.key === item.key ? 'page' : undefined}
+      onClick={() => navigate(item.pages.find(allowed) ?? item.pages[0]!)}
+    >
+      <Icon name={item.key} />
+      <span>{item.key}</span>
+    </button>
+  );
+  const signOut = () => {
+    setLoggingOut(true);
+    void request('/auth/logout', {
+      method: 'POST',
+      csrf: session.csrfToken,
+    })
+      .then(onLogout)
+      .catch((failure: unknown) => {
+        setSheet('');
+        setError(message(failure));
+      })
+      .finally(() => setLoggingOut(false));
+  };
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="app-topbar">
-        <a
-          className="brand-home"
-          href="#Overview"
-          onClick={(event) => {
-            event.preventDefault();
-            navigate('Overview');
-          }}
-        >
-          <Brand />
-        </a>
-        <label className="company-switch">
-          <span className="company-switch-label">Company</span>
-          <select
-            value={companyId}
-            onChange={(event) => {
-              const next = session.companies.find(
-                (item) => item.id === event.target.value,
-              );
-              setCompanyId(event.target.value);
-              if (next) setAnnouncement(`Now working in ${next.name}`);
+      <div className="app-rail">
+        <header className="app-bar">
+          <a
+            className="brand-home"
+            href="#Overview"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate(selfOnly ? 'My Work' : 'Overview');
             }}
           >
-            {session.companies.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {me.data?.permissions.includes('self.notifications.view') && (
+            <Brand />
+          </a>
+          {session.companies.length > 1 ? (
+            <label className="company-switch">
+              <span className="company-switch-label">Company</span>
+              <select
+                value={companyId}
+                onChange={(event) => {
+                  const next = session.companies.find(
+                    (item) => item.id === event.target.value,
+                  );
+                  setCompanyId(event.target.value);
+                  if (next) setAnnouncement(`Now working in ${next.name}`);
+                }}
+              >
+                {session.companies.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="company-switch company-switch--single">
+              <span className="company-switch-label">Company</span>
+              <span className="company-switch-name">{company?.name}</span>
+            </p>
+          )}
+        </header>
+
+        <nav className="app-nav" aria-label="Main navigation">
+          {visibleAreas.map((item) =>
+            areaButton(
+              item,
+              overflow.includes(item) ? ' app-nav-item--overflow' : '',
+            ),
+          )}
+          {overflow.length > 0 && (
+            <button
+              type="button"
+              className="app-nav-item app-nav-more"
+              aria-haspopup="dialog"
+              aria-current={
+                overflow.some((item) => item.key === area.key)
+                  ? 'page'
+                  : undefined
+              }
+              onClick={() => setSheet('more')}
+            >
+              <Icon name="More" />
+              <span>More</span>
+            </button>
+          )}
+        </nav>
+
+        <div className="app-rail-foot">
+          {canSeeNotifications && (
+            <button
+              type="button"
+              className="rail-button notification-bell"
+              aria-current={current === 'Notifications' ? 'page' : undefined}
+              onClick={() => navigate('Notifications')}
+            >
+              <Icon name="Notifications" />
+              <span className="rail-label">Notifications</span>
+              {unread > 0 && (
+                <>
+                  <span className="notification-count" aria-hidden="true">
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                  <span className="visually-hidden">, {unread} unread</span>
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
-            className="notification-bell"
-            aria-current={current === 'Notifications' ? 'page' : undefined}
-            onClick={() => navigate('Notifications')}
+            className="rail-button account-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setSheet('account')}
           >
-            <Icon name="Notifications" />
-            {unread > 0 && (
-              <span className="notification-count" aria-hidden="true">
-                {unread > 9 ? '9+' : unread}
-              </span>
-            )}
-            <span className="visually-hidden">
-              {unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+            <span className="user-avatar" aria-hidden="true">
+              {initial}
+            </span>
+            <span className="visually-hidden">Account and settings, </span>
+            <span className="rail-label account-trigger-text">
+              <strong>{session.user.displayName}</strong>{' '}
+              <small>{session.user.email}</small>
             </span>
           </button>
-        )}
-        <button
-          ref={accountTrigger}
-          type="button"
-          className="account-trigger"
-          aria-expanded={accountOpen}
-          aria-controls="account-panel"
-          onClick={() => setAccountOpen((open) => !open)}
-        >
-          <span className="user-avatar" aria-hidden="true">
-            {initial}
-          </span>
-          <span className="visually-hidden">Account and settings</span>
-        </button>
-      </header>
-
-      <nav className="app-nav" aria-label="Main navigation">
-        {areas
-          .filter(
-            (item) =>
-              item.pages.some(allowed) && (!selfOnly || item.key === 'My Work'),
-          )
-          .map((item) => {
-            const target = item.pages.find(allowed) ?? item.pages[0]!;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={area.key === item.key ? 'page' : undefined}
-                onClick={() => navigate(target)}
-              >
-                <Icon name={item.key} />
-                <span>{item.key}</span>
-              </button>
-            );
-          })}
-      </nav>
-
-      <section
-        ref={accountPanel}
-        id="account-panel"
-        className="account-panel"
-        data-open={accountOpen}
-        aria-label="Account"
-      >
-        <div className="account-identity">
-          <span className="user-avatar" aria-hidden="true">
-            {initial}
-          </span>
-          <div>
-            <strong>{session.user.displayName}</strong>
-            <small>{session.user.email}</small>
-          </div>
         </div>
-        <ThemeToggle theme={theme} toggle={toggleTheme} />
-        <button
-          type="button"
-          className="text-button account-profile-trigger"
-          onClick={() => {
-            setEditingProfile((current) => !current);
-            setProfileName(session.user.displayName);
-            setProfileError('');
-          }}
-        >
-          {editingProfile ? 'Close profile' : 'Edit profile'}
-        </button>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => navigate('Security')}
-        >
-          Password and sign-in
-        </button>
-        {editingProfile && (
-          <form
-            className="account-profile-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (savingProfile) return;
-              setSavingProfile(true);
-              setProfileError('');
-              void request<Session>('/auth/profile', {
-                body: { displayName: profileName },
-                csrf: session.csrfToken,
-                method: 'PATCH',
-              })
-                .then((updated) => {
-                  onSessionUpdated(updated);
-                  setEditingProfile(false);
-                })
-                .catch((failure: unknown) => setProfileError(message(failure)))
-                .finally(() => setSavingProfile(false));
-            }}
-          >
-            <label htmlFor="account-display-name">Your name</label>
-            <input
-              id="account-display-name"
-              autoComplete="name"
-              value={profileName}
-              onChange={(event) => setProfileName(event.target.value)}
-              required
-              maxLength={120}
-            />
-            {profileError && (
-              <p className="notice error" role="alert">
-                {profileError}
-              </p>
-            )}
-            <button type="submit" disabled={savingProfile}>
-              {savingProfile ? 'Saving…' : 'Save profile'}
-            </button>
-          </form>
-        )}
-        <button
-          type="button"
-          className="secondary"
-          disabled={loggingOut}
-          onClick={() => {
-            setLoggingOut(true);
-            void request('/auth/logout', {
-              method: 'POST',
-              csrf: session.csrfToken,
-            })
-              .then(onLogout)
-              .catch((failure: unknown) => setError(message(failure)))
-              .finally(() => setLoggingOut(false));
-          }}
-        >
-          Sign out
-        </button>
-      </section>
+      </div>
 
       <main id="main" className="app-main">
         <header className="page-header">
           <h1 ref={heading} tabIndex={-1}>
             {pageTitle[current]}
           </h1>
+          <div className="page-header-actions" ref={setActionSlot} />
         </header>
         {sections.length > 1 && (
           <nav className="section-tabs" aria-label={`${area.key} sections`}>
@@ -488,42 +424,47 @@ export function Workspace({
           </nav>
         )}
         {error && (
-          <p role="alert" className="notice error">
+          <Notice tone="danger" role="alert">
             {error}
-          </p>
+          </Notice>
         )}
-        {company && !permissions ? (
-          <Loading error={me.error} />
-        ) : company && !allowed(current) ? (
-          <section className="card">
-            <h2>Access is limited for your role</h2>
-            <p>
-              This page needs company permissions you don't have. Ask your
-              company owner if you need access.
-            </p>
-            <button type="button" onClick={() => navigate('Overview')}>
-              Return to overview
-            </button>
-          </section>
-        ) : company ? (
-          <Suspense fallback={<Loading error="" />}>
-            <CompanyPage
-              key={`${company.id}:${current}`}
-              page={current}
-              base={`/companies/${company.id}`}
-              csrf={session.csrfToken}
-              navigate={navigate}
-              onNotificationsChanged={() =>
-                setNotificationRevision((value) => value + 1)
+        <PageActionSlot.Provider value={actionSlot}>
+          {company && !permissions ? (
+            <Loading error={me.error} />
+          ) : company && !allowed(current) ? (
+            <EmptyState
+              title="Access is limited for your role"
+              action={
+                <Button onClick={() => navigate('Overview')}>
+                  Return to overview
+                </Button>
               }
-              {...(permissions ? { permissions } : {})}
-            />
-          </Suspense>
-        ) : (
-          <p className="empty">
-            Your account has no active company membership.
-          </p>
-        )}
+            >
+              <p>
+                This page needs company permissions you don't have. Ask your
+                company owner if you need access.
+              </p>
+            </EmptyState>
+          ) : company ? (
+            <Suspense fallback={<Loading error="" />}>
+              <CompanyPage
+                key={`${company.id}:${current}`}
+                page={current}
+                base={`/companies/${company.id}`}
+                csrf={session.csrfToken}
+                navigate={navigate}
+                onNotificationsChanged={() =>
+                  setNotificationRevision((value) => value + 1)
+                }
+                {...(permissions ? { permissions } : {})}
+              />
+            </Suspense>
+          ) : (
+            <EmptyState title="No company yet">
+              <p>Your account has no active company membership.</p>
+            </EmptyState>
+          )}
+        </PageActionSlot.Provider>
         <footer className="app-footer">
           <Attribution />
           <button
@@ -535,10 +476,152 @@ export function Workspace({
           </button>
         </footer>
       </main>
+
+      <Drawer title="More" open={sheet === 'more'} onClose={() => setSheet('')}>
+        <nav className="sheet-nav" aria-label="More areas">
+          {overflow.map((item) => areaButton(item, ' sheet-nav-item'))}
+        </nav>
+      </Drawer>
+
+      <Drawer
+        title="Your account"
+        placement="start"
+        open={sheet === 'account'}
+        onClose={() => setSheet('')}
+      >
+        <AccountMenu
+          session={session}
+          initial={initial}
+          theme={theme}
+          toggleTheme={toggleTheme}
+          unread={canSeeNotifications ? unread : undefined}
+          loggingOut={loggingOut}
+          navigate={navigate}
+          signOut={signOut}
+          onSessionUpdated={onSessionUpdated}
+        />
+      </Drawer>
       {/* Announces company switches without adding another status region. */}
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>
+    </div>
+  );
+}
+
+/**
+ * The signed-in person: who they are, their name, password and sign-in,
+ * notifications, the theme and signing out. The same sheet at every width.
+ */
+function AccountMenu({
+  session,
+  initial,
+  theme,
+  toggleTheme,
+  unread,
+  loggingOut,
+  navigate,
+  signOut,
+  onSessionUpdated,
+}: {
+  session: Session;
+  initial: string;
+  theme: Theme;
+  toggleTheme: () => void;
+  unread: number | undefined;
+  loggingOut: boolean;
+  navigate: (page: Page) => void;
+  signOut: () => void;
+  onSessionUpdated: (session: Session) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="account-menu">
+      <div className="account-identity">
+        <span className="user-avatar user-avatar--large" aria-hidden="true">
+          {initial}
+        </span>
+        <div>
+          <strong>{session.user.displayName}</strong>
+          <small>{session.user.email}</small>
+        </div>
+      </div>
+      {editing ? (
+        <Form
+          aria-label="Your name"
+          submitLabel="Save profile"
+          busyLabel="Saving…"
+          secondary={
+            <Button variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          }
+          action={async (values) => {
+            const updated = await request<Session>('/auth/profile', {
+              body: { displayName: values['displayName'] ?? '' },
+              csrf: session.csrfToken,
+              method: 'PATCH',
+            });
+            onSessionUpdated(updated);
+            setEditing(false);
+          }}
+        >
+          <TextField
+            label="Your name"
+            name="displayName"
+            autoComplete="name"
+            defaultValue={session.user.displayName}
+            required
+            maxLength={120}
+          />
+        </Form>
+      ) : (
+        <ul className="account-links">
+          <li>
+            <button type="button" onClick={() => setEditing(true)}>
+              Edit profile
+            </button>
+          </li>
+          <li>
+            <button type="button" onClick={() => navigate('Security')}>
+              Password and sign-in
+            </button>
+          </li>
+          {unread !== undefined && (
+            <li>
+              <button type="button" onClick={() => navigate('Notifications')}>
+                Notifications
+                {unread > 0 && (
+                  <span className="account-links-count">{unread} unread</span>
+                )}
+              </button>
+            </li>
+          )}
+          <li>
+            <ThemeToggle
+              theme={theme}
+              toggle={toggleTheme}
+              className="theme-toggle"
+            />
+          </li>
+          <li>
+            <button type="button" onClick={() => navigate('About')}>
+              About {brand.productName}
+            </button>
+          </li>
+        </ul>
+      )}
+      <div className="account-signout">
+        <Button
+          variant="secondary"
+          block
+          busy={loggingOut}
+          busyLabel="Signing out…"
+          onClick={signOut}
+        >
+          Sign out
+        </Button>
+      </div>
     </div>
   );
 }

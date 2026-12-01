@@ -306,7 +306,10 @@ describe('authenticated payroll workspace', () => {
         }),
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Account and settings/ }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(
       await screen.findByRole('heading', { name: 'Welcome back.' }),
     ).toBeInTheDocument();

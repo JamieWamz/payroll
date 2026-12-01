@@ -1,5 +1,17 @@
 import { useId, useState, type ReactNode } from 'react';
 import { message } from './api';
+import { Button } from './ui/Button';
+import { DataList, type DataColumn } from './ui/DataList';
+import { ErrorState, LoadingState, Notice } from './ui/Feedback';
+import { Section } from './ui/Layout';
+
+/*
+ * Older screen helpers, now drawn with the design system (ui/): EntryForm is
+ * a titled Section with Field markup, DataTable is a DataList, Loading is
+ * LoadingState or ErrorState. Their props are unchanged so every screen
+ * picks up the same look.
+ */
+
 export interface Field {
   name: string;
   label: string;
@@ -17,21 +29,37 @@ export function EntryForm({
   submit,
   action,
   children,
+  variant = 'card',
+  submitVariant = 'primary',
+  description,
+  columns = false,
 }: {
   title: string;
   fields: Field[];
   submit: string;
   action: (values: Record<string, string>) => Promise<string>;
   children?: ReactNode;
+  /** "plain" for settings pages: space and a rule instead of a card. */
+  variant?: 'card' | 'plain';
+  /** One primary action per screen: other forms use "secondary". */
+  submitVariant?: 'primary' | 'secondary';
+  description?: ReactNode;
+  /** Short fields side by side from 768px. */
+  columns?: boolean;
 }) {
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
   return (
-    <section className="card">
-      <h2>{title}</h2>
+    <Section
+      title={title}
+      variant={variant}
+      description={description}
+      className="entry-form"
+    >
       <form
+        className="form"
         onChange={() => {
           setResult('');
           setError('');
@@ -53,139 +81,140 @@ export function EntryForm({
             .finally(() => setBusy(false));
         }}
       >
-        <fieldset disabled={busy} className="fields">
-          {fields.map((field) => (
-            <div key={field.name} className="form-field">
-              <label htmlFor={`${formId}-${field.name}`}>{field.label}</label>
-              {field.options ? (
-                <select
-                  id={`${formId}-${field.name}`}
-                  name={field.name}
-                  required={!field.optional}
-                  defaultValue={field.defaultValue ?? ''}
-                >
-                  <option value="">Select…</option>
-                  {field.options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              ) : field.rows ? (
-                <textarea
-                  id={`${formId}-${field.name}`}
-                  name={field.name}
-                  rows={field.rows}
-                  required={!field.optional}
-                  defaultValue={field.defaultValue}
-                  maxLength={field.maxLength ?? 65536}
-                  aria-describedby={
-                    field.hint ? `${formId}-${field.name}-hint` : undefined
-                  }
-                />
-              ) : (
-                <input
-                  id={`${formId}-${field.name}`}
-                  name={field.name}
-                  type={field.type ?? 'text'}
-                  defaultValue={field.defaultValue}
-                  aria-describedby={
-                    field.hint ? `${formId}-${field.name}-hint` : undefined
-                  }
-                  required={!field.optional}
-                  maxLength={field.maxLength ?? 240}
-                />
-              )}
-              {field.hint && (
-                <small id={`${formId}-${field.name}-hint`}>{field.hint}</small>
-              )}
-            </div>
-          ))}
+        <fieldset
+          disabled={busy}
+          className={`form-fields${columns ? ' form-fields--columns' : ''}`}
+        >
+          {fields.map((field) => {
+            const id = `${formId}-${field.name}`;
+            const hint = field.hint ? `${id}-hint` : undefined;
+            return (
+              <div key={field.name} className="field">
+                <label htmlFor={id}>{field.label}</label>
+                {field.hint && (
+                  <p id={hint} className="field-hint">
+                    {field.hint}
+                  </p>
+                )}
+                {field.options ? (
+                  <select
+                    id={id}
+                    name={field.name}
+                    required={!field.optional}
+                    defaultValue={field.defaultValue ?? ''}
+                    aria-describedby={hint}
+                  >
+                    <option value="">Select…</option>
+                    {field.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : field.rows ? (
+                  <textarea
+                    id={id}
+                    name={field.name}
+                    rows={field.rows}
+                    required={!field.optional}
+                    defaultValue={field.defaultValue}
+                    maxLength={field.maxLength ?? 65536}
+                    aria-describedby={hint}
+                  />
+                ) : (
+                  <input
+                    id={id}
+                    name={field.name}
+                    type={field.type ?? 'text'}
+                    defaultValue={field.defaultValue}
+                    aria-describedby={hint}
+                    required={!field.optional}
+                    maxLength={field.maxLength ?? 240}
+                  />
+                )}
+              </div>
+            );
+          })}
           {children}
-          <div className="form-actions">
-            <button type="submit">{busy ? 'Working…' : submit}</button>
-          </div>
         </fieldset>
         {error && (
-          <p className="notice error" role="alert">
+          <Notice tone="danger" role="alert">
             {error}
-          </p>
+          </Notice>
         )}
         {result && (
-          <p className="notice success" role="status">
+          <Notice tone="success" role="status">
             {result}
-          </p>
+          </Notice>
         )}
+        <div className="form-actions">
+          <Button type="submit" variant={submitVariant} busy={busy}>
+            {submit}
+          </Button>
+        </div>
       </form>
-    </section>
+    </Section>
   );
 }
+
+/** Amounts as the API formats them ("K 1,234.00", "−K 12.00 (refund)"). */
+const moneyText = /^[−-]?\s?K\s?[\d,]+\.\d{2}/;
+
+/**
+ * A table from 768px that stacks into labelled rows on phones (DataList).
+ * The first column names the row; an empty heading marks the actions
+ * column; columns whose every cell is an amount are right-aligned.
+ */
 export function DataTable({
   columns,
   rows,
   empty = 'No records yet.',
   caption,
   phoneColumns,
+  numeric,
 }: {
   columns: string[];
   rows: ReactNode[][];
   empty?: string;
   caption?: string;
-  /** Column indexes kept on phone cards; the rest stay in the table view. */
+  /** Column indexes kept on phones; the rest stay in the table view. */
   phoneColumns?: number[];
+  /** Column indexes holding numbers (amounts are detected). */
+  numeric?: number[];
 }) {
-  const phoneOnly = (index: number) =>
-    phoneColumns && !phoneColumns.includes(index) ? 'hide-on-phone' : undefined;
-  return rows.length === 0 ? (
-    <p className="empty">{empty}</p>
-  ) : (
-    <div
-      className="table-wrap cards"
-      tabIndex={0}
-      role="region"
-      aria-label={caption ?? 'Data table'}
-    >
-      <table>
-        {caption && <caption className="visually-hidden">{caption}</caption>}
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index}>
-              {row.map((cell, cellIndex) => (
-                // On phones each row becomes a card labelled by its columns.
-                <td
-                  key={cellIndex}
-                  data-label={columns[cellIndex] ?? ''}
-                  className={phoneOnly(cellIndex)}
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+  const isNumeric = (index: number) =>
+    numeric?.includes(index) ||
+    (rows.length > 0 &&
+      rows.every((row) => {
+        const cell = row[index];
+        return typeof cell === 'string' && moneyText.test(cell);
+      }));
+  const definitions: DataColumn<{ key: number; cells: ReactNode[] }>[] =
+    columns.map((header, index) => ({
+      key: String(index),
+      header: header || 'Actions',
+      cell: (row) => row.cells[index],
+      ...(index === 0 ? { primary: true } : {}),
+      ...(header === '' ? { action: true } : {}),
+      ...(isNumeric(index) ? { numeric: true } : {}),
+      ...(phoneColumns && !phoneColumns.includes(index)
+        ? { phoneHidden: true }
+        : {}),
+    }));
+  return (
+    <DataList
+      caption={caption ?? 'Data table'}
+      columns={definitions}
+      rows={rows.map((cells, key) => ({ key, cells }))}
+      rowKey={(row) => String(row.key)}
+      empty={empty}
+    />
   );
 }
+
+/** Waiting for a screen's records, or why they didn't arrive. */
 export function Loading({ error }: { error: string }) {
-  return error ? (
-    <p className="notice error" role="alert">
-      {error}
-    </p>
-  ) : (
-    <p className="empty" role="status">
-      Loading company records…
-    </p>
-  );
+  return error ? <ErrorState message={error} /> : <LoadingState />;
 }
 
 export function ActionButton({
@@ -204,8 +233,10 @@ export function ActionButton({
   return (
     <span className="action-control">
       <button
+        type="button"
         className={className}
         disabled={busy || disabled}
+        aria-busy={busy || undefined}
         onClick={() => {
           setBusy(true);
           setError('');

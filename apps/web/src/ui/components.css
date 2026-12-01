@@ -403,3 +403,72 @@
     margin-top: var(--space-2);
   }
 }
+@media (max-width: 767px) {
+  .data-list td.is-phone-hidden {
+    display: none;
+  }
+}
+
+/* A person in a row: name, then a quieter second line */
+.person-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.person-cell small {
+  overflow-wrap: anywhere;
+}
+/* A compact select inside a table row */
+.inline-select {
+  min-height: var(--target);
+  padding: 6px 32px 6px 10px;
+  font-size: var(--text-small);
+  max-width: 14rem;
+}
+.data-list .action-control .text-button {
+  padding-inline: var(--space-2);
+}
+@media (max-width: 767px) {
+  .data-list td.is-action .text-button {
+    margin-left: calc(-1 * var(--space-2));
+  }
+}
+/* Role descriptions under the role choice */
+.role-descriptions {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-small);
+}
+.role-descriptions dt {
+  font-weight: var(--weight-strong);
+}
+.role-descriptions dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+/* A link to copy: the field and its actions */
+.invitation-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--reading-max);
+}
+.invitation-link input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--text-small);
+}
+
+/* Older EntryForm screens on the design system */
+.section--plain.entry-form .form-fields:not(.form-fields--columns) {
+  max-width: 32rem;
+}
+@media (min-width: 768px) {
+  .form-fields--columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 48rem;
+  }
+}
