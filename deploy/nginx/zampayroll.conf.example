@@ -23,9 +23,15 @@ server {
   ssl_certificate_key /etc/letsencrypt/live/REPLACE_WITH_DOMAIN/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
 
+  # Matches the API's 1 MB body limit (a 5,000-employee payroll run request
+  # is about 0.2 MB).
   client_max_body_size 1m;
 
   location / {
+    # Keep at least the bundled web Nginx's API timeout, so a large payroll
+    # step is not cut off here first (docs/performance.md).
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
     proxy_pass http://127.0.0.1:8080;
     proxy_http_version 1.1;
     proxy_set_header Host $host;

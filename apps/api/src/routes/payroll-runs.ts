@@ -17,6 +17,7 @@ import {
   approvePayrollRun,
   finalizePayrollRun,
   type PayrollRun,
+  type PayrollRunCalculationEntry,
 } from '../modules/payroll/domain/payroll-run.js';
 import { zambianMonthlyPayrollCalculator } from '../modules/payroll/calculation/zambian-monthly-calculator.js';
 import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
@@ -29,6 +30,7 @@ import {
   type PreparedInput,
   money,
   payableEmployment,
+  inChunks,
 } from '../modules/payroll/application/preparation.js';
 import { maximumEmployeesPerPayrollRun } from '../modules/payroll/application/run-limits.js';
 import { DomainError } from '../shared/domain/domain-error.js';
@@ -80,6 +82,14 @@ interface RunRow {
   paymentDate: string;
   kind: string;
 }
+interface EmploymentChoice {
+  employeeId: string;
+  id: string;
+  name: string;
+  employeeNumber: string;
+  status: string;
+  endsOn: string | null;
+}
 export interface RunEmployeeRow {
   id: string;
   employeeId: string;
@@ -102,6 +112,7 @@ export async function loadRun(tx: TenantTransaction, id: string) {
     tx,
     record.statutoryConfigurationId,
   );
+  let entries: PayrollRunCalculationEntry[] | undefined;
   // Retired configurations remain valid evidence for previously pinned runs.
   const run = createDraftPayrollRun({
     id: record.id,
@@ -126,10 +137,16 @@ export async function loadRun(tx: TenantTransaction, id: string) {
               record.calculatedBy,
               'CompanyMembership',
             ),
-            entries: employees.map((e) => ({
-              input: decode<PreparedInput>(e.input),
-              outcome: decode<PayrollCalculationOutcome>(e.outcome),
-            })),
+            // Decoded on first use: most steps only need to know a
+            // calculation exists, and decoding every snapshot of a large run
+            // is a large share of a step's time (docs/performance.md).
+            get entries() {
+              entries ??= employees.map((e) => ({
+                input: decode<PreparedInput>(e.input),
+                outcome: decode<PayrollCalculationOutcome>(e.outcome),
+              }));
+              return entries;
+            },
           }
         : undefined,
     approval:
@@ -207,16 +224,24 @@ export function totals(outcomes: PayrollCalculationOutcome[]) {
 }
 export async function runView(tx: TenantTransaction, id: string) {
   const { record, employees, run } = await loadRun(tx, id);
+  const outcomes: PayrollCalculationOutcome[] = [];
   const items = employees.map((e) => {
-    const input = decode<PreparedInput>(e.input);
+    // Only the parts shown are decoded, each once: the rest of the input
+    // snapshot (the pinned statutory configuration) is the bulk of it.
+    const input = e.input as Partial<Record<'identity' | 'proration', unknown>>;
     const outcome = e.outcome
       ? decode<PayrollCalculationOutcome>(e.outcome)
       : null;
+    if (outcome) outcomes.push(outcome);
     return {
       id: e.employeeId,
-      identity: input.identity ?? null,
+      identity: input.identity
+        ? decode<PreparedInput['identity']>(input.identity)
+        : null,
       outcome: outcome ? serializeOutcome(outcome) : null,
-      proration: input.proration ? serializeOutcome(input.proration) : null,
+      proration: input.proration
+        ? serializeOutcome(decode<object>(input.proration))
+        : null,
     };
   });
   return {
@@ -224,11 +249,7 @@ export async function runView(tx: TenantTransaction, id: string) {
     version: Number(record.version),
     configurationVersion: run.statutoryConfigurationVersion,
     employees: items,
-    totals: totals(
-      employees
-        .filter((e) => e.outcome)
-        .map((e) => decode<PayrollCalculationOutcome>(e.outcome)),
-    ),
+    totals: totals(outcomes),
   };
 }
 export const payrollRunRoutes: FastifyPluginAsync<{
@@ -332,6 +353,47 @@ export const payrollRunRoutes: FastifyPluginAsync<{
       return reply.header('cache-control', 'no-store').send(result);
     },
   );
+  // Everyone who can be selected for a new run, in one response: the run
+  // form preselects all active employees, which a 100-row employee page
+  // cannot do for a large company. Reads one more than the run limit so the
+  // form can say when a company is over it.
+  app.get(
+    '/companies/:companyId/payroll-run-candidates',
+    { config: { permission: 'payroll.create' } },
+    async (request, reply) => {
+      const { companyId } = parse(
+        z.object({ companyId: z.uuid() }),
+        request.params,
+      );
+      parse(z.object({}).strict(), request.query);
+      const items = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.create',
+        },
+        async (tx) =>
+          (
+            await tx.query<{
+              id: string;
+              employeeNumber: string;
+              givenName: string;
+              familyName: string;
+            }>(
+              `SELECT id, employee_number AS "employeeNumber", given_name AS "givenName", family_name AS "familyName" FROM app.employees WHERE company_id = app.current_company_id() AND status = 'active' ORDER BY employee_number, id LIMIT $1`,
+              [maximumEmployeesPerPayrollRun + 1],
+            )
+          ).rows,
+      );
+      return reply.header('cache-control', 'no-store').send({
+        items: items.slice(0, maximumEmployeesPerPayrollRun),
+        limit: maximumEmployeesPerPayrollRun,
+        overLimit: items.length > maximumEmployeesPerPayrollRun,
+      });
+    },
+  );
   app.post(
     '/companies/:companyId/payroll-runs',
     { config: { permission: 'payroll.create' } },
@@ -407,49 +469,56 @@ export const payrollRunRoutes: FastifyPluginAsync<{
                 principal.membershipId,
               ],
             );
-            for (const employeeId of run.employeeIds) {
-              // Any employment overlapping the month qualifies; starters and
-              // leavers are prorated when the run is calculated (ADR 0018).
-              const employments = (
-                await tx.query<{
-                  id: string;
-                  name: string;
-                  employeeNumber: string;
-                  status: string;
-                  endsOn: string | null;
-                }>(
-                  `SELECT j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber", e.status, j.ends_on::text AS "endsOn" FROM app.employments j JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.company_id = app.current_company_id() AND j.employee_id = $1 AND j.starts_on <= $3::date AND (j.ends_on IS NULL OR j.ends_on >= $2::date) ORDER BY j.starts_on`,
-                  [employeeId, p.startsOn, p.endsOn],
+            // Any employment overlapping the month qualifies; starters and
+            // leavers are prorated when the run is calculated (ADR 0018).
+            // One read (from the selected ids outward, see preparation.ts)
+            // and one multi-row insert per chunk of employees.
+            for (const chunk of inChunks(run.employeeIds)) {
+              const found = new Map<string, EmploymentChoice[]>();
+              for (const row of (
+                await tx.query<EmploymentChoice>(
+                  `SELECT j.employee_id AS "employeeId", j.id, e.given_name || ' ' || e.family_name AS name, e.employee_number AS "employeeNumber", e.status, j.ends_on::text AS "endsOn" FROM unnest($1::uuid[]) AS selected(employee_id) JOIN app.employments j ON j.company_id = app.current_company_id() AND j.employee_id = selected.employee_id JOIN app.employees e ON e.company_id = j.company_id AND e.id = j.employee_id WHERE j.starts_on <= $3::date AND (j.ends_on IS NULL OR j.ends_on >= $2::date) ORDER BY j.employee_id, j.starts_on`,
+                  [chunk, p.startsOn, p.endsOn],
                 )
-              ).rows;
-              const employment = employments[0];
-              if (
-                employments.length !== 1 ||
-                !employment ||
-                !payableEmployment(
-                  employment.status,
-                  employment.endsOn,
-                  p.endsOn,
+              ).rows)
+                found.set(row.employeeId, [
+                  ...(found.get(row.employeeId) ?? []),
+                  row,
+                ]);
+              const selected = chunk.map((employeeId) => {
+                const employments = found.get(employeeId) ?? [];
+                const employment = employments[0];
+                if (
+                  employments.length !== 1 ||
+                  !employment ||
+                  !payableEmployment(
+                    employment.status,
+                    employment.endsOn,
+                    p.endsOn,
+                  )
                 )
-              )
-                throw new ApiError(
-                  400,
-                  `${employment?.employeeNumber ?? employeeId}: select an employee with one active employment during the month.`,
-                );
+                  throw new ApiError(
+                    400,
+                    `${employment?.employeeNumber ?? employeeId}: select an employee with one active employment during the month.`,
+                  );
+                return employment;
+              });
               await tx.query(
-                `INSERT INTO app.payroll_run_employees(id,company_id,payroll_run_id,employee_id,employment_id,input_snapshot) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+                `INSERT INTO app.payroll_run_employees(id,company_id,payroll_run_id,employee_id,employment_id,input_snapshot) SELECT selected.id, $1, $2, selected.employee_id, selected.employment_id, selected.input_snapshot::jsonb FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::text[]) AS selected(id, employee_id, employment_id, input_snapshot)`,
                 [
-                  randomUUID(),
                   companyId,
                   id,
-                  employeeId,
-                  employment.id,
-                  encode({
-                    identity: {
-                      name: employment.name,
-                      employeeNumber: employment.employeeNumber,
-                    },
-                  }),
+                  selected.map(() => randomUUID()),
+                  selected.map((e) => e.employeeId),
+                  selected.map((e) => e.id),
+                  selected.map((e) =>
+                    encode({
+                      identity: {
+                        name: e.name,
+                        employeeNumber: e.employeeNumber,
+                      },
+                    }),
+                  ),
                 ],
               );
             }
@@ -704,40 +773,13 @@ export const payrollRunRoutes: FastifyPluginAsync<{
                   );
                 throw error;
               }
-              for (const entry of calculated.calculation!.entries) {
-                const employee = employees.find(
-                  (e) => e.employeeId === entry.input.employee.employeeId,
-                )!;
-                if (
-                  employee.employmentId !== entry.input.employment.employmentId
-                )
-                  throw new ApiError(
-                    409,
-                    'The selected employment changed. Review the payroll period and employment history.',
-                  );
-                await tx.query(
-                  `UPDATE app.payroll_run_employees SET status='calculated',input_snapshot=$2::jsonb,result_snapshot=$3::jsonb,row_version=row_version+1,updated_at=statement_timestamp() WHERE company_id=app.current_company_id() AND id=$1`,
-                  [employee.id, encode(entry.input), encode(entry.outcome)],
-                );
-                // Retain obsolete non-finalized component identities at zero; current snapshots are authoritative.
-                await tx.query(
-                  'UPDATE app.payroll_run_components SET amount_minor_units=0 WHERE company_id=app.current_company_id() AND payroll_run_employee_id=$1',
-                  [employee.id],
-                );
-                for (const line of entry.outcome.breakdown)
-                  await tx.query(
-                    `INSERT INTO app.payroll_run_components(id,company_id,payroll_run_employee_id,payroll_run_id,code,kind,amount_minor_units,currency,currency_scale) VALUES($1,$2,$3,$4,$5,$6,$7,'ZMW',2) ON CONFLICT(company_id,payroll_run_employee_id,kind,code) DO UPDATE SET amount_minor_units=EXCLUDED.amount_minor_units,row_version=app.payroll_run_components.row_version+1,updated_at=statement_timestamp()`,
-                    [
-                      randomUUID(),
-                      companyId,
-                      employee.id,
-                      runId,
-                      line.code,
-                      line.kind,
-                      line.amount.minorUnits.toString(),
-                    ],
-                  );
-              }
+              await storeCalculation(
+                tx,
+                companyId,
+                runId,
+                employees,
+                calculated.calculation!.entries,
+              );
               await tx.query(
                 `UPDATE app.payroll_runs SET status='calculated',calculation_version='ZAMBIA-MONTHLY-1',rounding_policy='ZMW-2DP-HALF-UP',calculated_by_membership_id=$2,calculated_at=statement_timestamp(),row_version=row_version+1,updated_at=statement_timestamp() WHERE company_id=app.current_company_id() AND id=$1`,
                 [runId, principal.membershipId],
@@ -762,6 +804,78 @@ export const payrollRunRoutes: FastifyPluginAsync<{
     );
   }
 };
+
+/**
+ * Writes a calculation: per chunk of employees, one statement for the
+ * employee snapshots, one to zero any earlier component lines and one
+ * multi-row upsert of the new lines. The rows and values are exactly those
+ * the per-employee statements wrote before; the row triggers still check
+ * every row, and the run's status update afterwards still requires every
+ * selected employee to be calculated (ADR 0006).
+ */
+async function storeCalculation(
+  tx: TenantTransaction,
+  companyId: string,
+  runId: string,
+  employees: readonly RunEmployeeRow[],
+  entries: readonly Readonly<PayrollRunCalculationEntry>[],
+): Promise<void> {
+  const byEmployee = new Map(employees.map((e) => [e.employeeId, e]));
+  const rows = entries.map((entry) => {
+    const employee = byEmployee.get(entry.input.employee.employeeId);
+    if (!employee) throw new Error('Calculated employee is not in the run');
+    if (employee.employmentId !== entry.input.employment.employmentId)
+      throw new ApiError(
+        409,
+        'The selected employment changed. Review the payroll period and employment history.',
+      );
+    const lines = new Set<string>();
+    for (const line of entry.outcome.breakdown) {
+      // One line per kind and code (the upsert key). Never collapse two.
+      const key = `${line.kind}:${line.code}`;
+      if (lines.has(key))
+        throw new Error('Calculation produced a duplicate component line');
+      lines.add(key);
+    }
+    return { employee, entry };
+  });
+  for (const chunk of inChunks(rows)) {
+    const ids = chunk.map((r) => r.employee.id);
+    const updated = await tx.query(
+      `UPDATE app.payroll_run_employees AS re SET status='calculated',input_snapshot=calculated.input_snapshot::jsonb,result_snapshot=calculated.result_snapshot::jsonb,row_version=re.row_version+1,updated_at=statement_timestamp() FROM unnest($1::uuid[], $2::text[], $3::text[]) AS calculated(id, input_snapshot, result_snapshot) WHERE re.company_id=app.current_company_id() AND re.id=calculated.id`,
+      [
+        ids,
+        chunk.map((r) => encode(r.entry.input)),
+        chunk.map((r) => encode(r.entry.outcome)),
+      ],
+    );
+    if (updated.rowCount !== chunk.length)
+      throw new Error('Payroll employee snapshots changed during calculation');
+    // Retain obsolete non-finalized component identities at zero; current snapshots are authoritative.
+    await tx.query(
+      'UPDATE app.payroll_run_components SET amount_minor_units=0 WHERE company_id=app.current_company_id() AND payroll_run_employee_id = ANY($1::uuid[])',
+      [ids],
+    );
+    const lines = chunk.flatMap((r) =>
+      r.entry.outcome.breakdown.map((line) => ({
+        employeeRowId: r.employee.id,
+        line,
+      })),
+    );
+    await tx.query(
+      `INSERT INTO app.payroll_run_components(id,company_id,payroll_run_employee_id,payroll_run_id,code,kind,amount_minor_units,currency,currency_scale) SELECT line.id, $1, line.payroll_run_employee_id, $2, line.code, line.kind, line.amount_minor_units, 'ZMW', 2 FROM unnest($3::uuid[], $4::uuid[], $5::text[], $6::text[], $7::bigint[]) AS line(id, payroll_run_employee_id, code, kind, amount_minor_units) ON CONFLICT(company_id,payroll_run_employee_id,kind,code) DO UPDATE SET amount_minor_units=EXCLUDED.amount_minor_units,row_version=app.payroll_run_components.row_version+1,updated_at=statement_timestamp()`,
+      [
+        companyId,
+        runId,
+        lines.map(() => randomUUID()),
+        lines.map((l) => l.employeeRowId),
+        lines.map((l) => l.line.code),
+        lines.map((l) => l.line.kind),
+        lines.map((l) => l.line.amount.minorUnits.toString()),
+      ],
+    );
+  }
+}
 
 /** Tells the rest of the payroll team that a run moved forward. */
 async function notifyPayrollTeam(

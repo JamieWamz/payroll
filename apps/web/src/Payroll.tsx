@@ -185,9 +185,17 @@ function PreparePayroll({
   const configurations = useRemote<{ items: Configuration[] }>(
     `${base}/statutory-configurations?status=verified&limit=100`,
   );
+  // Every active employee in one list (up to the run limit), so the default
+  // selection is everyone, not just the first page shown.
   const [employeePage, setEmployeePage] = useState(0);
-  const staff = useRemote<{ items: Employee[] }>(
-    `${base}/employees?status=active&limit=100&offset=${employeePage * 100}`,
+  const staff = useRemote<{
+    items: Employee[];
+    limit: number;
+    overLimit: boolean;
+  }>(`${base}/payroll-run-candidates`);
+  const shown = (staff.data?.items ?? []).slice(
+    employeePage * 100,
+    employeePage * 100 + 100,
   );
   const taken = useMemo(
     () =>
@@ -348,6 +356,15 @@ function PreparePayroll({
             <legend>
               People to pay: {chosen.size} of {staff.data!.items.length} active
             </legend>
+            {staff.data!.overLimit && (
+              <p className="notice">
+                More than {staff.data!.limit.toLocaleString('en-GB')} people are
+                active. A payroll run can pay at most{' '}
+                {staff.data!.limit.toLocaleString('en-GB')}; the first{' '}
+                {staff.data!.limit.toLocaleString('en-GB')} by employee number
+                are listed.
+              </p>
+            )}
             <details>
               <summary>Choose who to include</summary>
               <div className="run-people-actions">
@@ -357,10 +374,7 @@ function PreparePayroll({
                   onClick={() =>
                     setChosen(
                       (current) =>
-                        new Set([
-                          ...current,
-                          ...staff.data!.items.map((e) => e.id),
-                        ]),
+                        new Set([...current, ...shown.map((e) => e.id)]),
                     )
                   }
                 >
@@ -368,7 +382,7 @@ function PreparePayroll({
                 </button>
               </div>
               <div className="selection-list">
-                {staff.data!.items.map((e) => (
+                {shown.map((e) => (
                   <label className="selection-row" key={e.id}>
                     <input
                       type="checkbox"
@@ -391,7 +405,7 @@ function PreparePayroll({
                   </label>
                 ))}
               </div>
-              {(employeePage > 0 || staff.data!.items.length === 100) && (
+              {staff.data!.items.length > 100 && (
                 <div className="pagination">
                   <button
                     type="button"
@@ -404,7 +418,9 @@ function PreparePayroll({
                   <button
                     type="button"
                     className="secondary"
-                    disabled={staff.data!.items.length < 100}
+                    disabled={
+                      (employeePage + 1) * 100 >= staff.data!.items.length
+                    }
                     onClick={() => setEmployeePage((v) => v + 1)}
                   >
                     Next 100

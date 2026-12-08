@@ -2,7 +2,7 @@
 //
 //   set -a; . ./.env; set +a
 //   node --import tsx scripts/perf/payroll-run-scale.mjs --yes-seed-this-database \
-//     [--sizes 300,2000,5000] [--profile] [--check]
+//     [--sizes 300,2000,5000] [--profile] [--check] [--stop-after calculate]
 //
 // For each size, seeds a fictional company through the import wizard (250
 // employees per workbook), then runs one January 2026 payroll for everyone:
@@ -49,6 +49,8 @@ const option = (name, fallback) => {
 const sizes = option('--sizes', '300,2000,5000').split(',').map(Number);
 const profile = args.includes('--profile');
 const check = args.includes('--check');
+// Leave the run at this step (create, calculate or approve), for diagnosis.
+const stopAfter = option('--stop-after', null);
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -205,6 +207,7 @@ async function measureRun(call, rulesId, employeeIds) {
       status: response.statusCode,
       ...(response.rawPayload ? { bytes: response.rawPayload.length } : {}),
     };
+    console.error(`${name}: ${JSON.stringify(out.steps[name])}`);
     if (response.statusCode >= 300)
       throw new Error(
         `${name}: ${response.statusCode}: ${response.body.slice(0, 300)}`,
@@ -219,6 +222,8 @@ async function measureRun(call, rulesId, employeeIds) {
   );
   record('create', create.measured, create.value);
   const runId = create.value.json().id;
+  out.runId = runId;
+  if (stopAfter === 'create') return out;
   for (const [name, version] of [
     ['calculate', 1],
     ['approve', 2],
@@ -231,22 +236,44 @@ async function measureRun(call, rulesId, employeeIds) {
       }),
     );
     record(name, result.measured, result.value);
+    if (stopAfter === name) return out;
   }
+  // The chunked writes must store exactly the calculated lines: compare the
+  // normalized component rows with every result snapshot's breakdown.
+  const differences = (
+    await operatorPool.query(
+      `WITH stored AS (
+         SELECT payroll_run_employee_id AS id, kind, code, amount_minor_units AS amount
+         FROM app.payroll_run_components WHERE payroll_run_id = $1),
+       calculated AS (
+         SELECT re.id, line->>'kind' AS kind, line->>'code' AS code, (line->'amount'->>'minorUnits')::bigint AS amount
+         FROM app.payroll_run_employees re, jsonb_array_elements(re.result_snapshot->'breakdown') AS line
+         WHERE re.payroll_run_id = $1)
+       SELECT (SELECT count(*) FROM (SELECT * FROM stored EXCEPT ALL SELECT * FROM calculated) a)
+            + (SELECT count(*) FROM (SELECT * FROM calculated EXCEPT ALL SELECT * FROM stored) b) AS n,
+              (SELECT count(*) FROM stored) AS lines`,
+      [runId],
+    )
+  ).rows[0];
+  if (Number(differences.n) !== 0)
+    throw new Error(`${differences.n} component lines differ from snapshots`);
+  out.componentLines = Number(differences.lines);
   if (profile) {
     // The review fingerprint over every input snapshot, which approve and
     // finalize compute twice (fresh inputs and stored snapshots).
-    const rows = (
+    const raw = (
       await operatorPool.query(
         'SELECT input_snapshot FROM app.payroll_run_employees WHERE payroll_run_id = $1',
         [runId],
       )
-    ).rows.map((r) => decode(r.input_snapshot));
+    ).rows.map((r) => r.input_snapshot);
+    out.inputSnapshotBytes = Math.round(
+      raw.reduce((s, r) => s + JSON.stringify(r).length, 0) / raw.length,
+    );
+    const rows = raw.map((r) => decode(r));
     const started = performance.now();
     fingerprint(rows);
     out.fingerprintMs = round(performance.now() - started);
-    out.inputSnapshotBytes = Math.round(
-      rows.reduce((s, r) => s + JSON.stringify(r).length, 0) / rows.length,
-    );
   }
   const documents = [
     ['runView', ''],

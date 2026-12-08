@@ -210,12 +210,107 @@ interface CompensationRow {
   endsOn: string | null;
 }
 interface HistoryRow {
-  input: unknown;
+  employeeId: string;
   outcome: unknown;
   paymentDate: string;
   startsOn: string;
   endsOn: string;
   runId: string;
+}
+interface CompensationSourceRow extends CompensationRow {
+  employmentId: string;
+}
+
+/**
+ * Employees per set-based read or multi-row write in a payroll step. At the
+ * run limit a step is 10 chunks; each statement stays far below the 5 s
+ * statement timeout and a chunk's tax history stays small in memory
+ * (docs/performance.md).
+ */
+export const payrollBatchSize = 500;
+
+export function inChunks<T>(
+  items: readonly T[],
+  size: number = payrollBatchSize,
+): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size)
+    chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+function groupBy<Row>(rows: readonly Row[], key: (row: Row) => string) {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const group = groups.get(key(row));
+    if (group) group.push(row);
+    else groups.set(key(row), [row]);
+  }
+  return groups;
+}
+
+/**
+ * Everything preparation reads for a chunk of employees, one statement per
+ * kind (`= ANY($1)`), grouped in memory. Each query keeps the per-employee
+ * ordering the checks rely on. Employments are read from the selected ids
+ * outward (`unnest`), so the plan stays one index probe per employee even
+ * when statistics are stale right after a bulk import.
+ */
+async function loadPreparationSources(
+  tx: TenantTransaction,
+  employeeIds: readonly string[],
+  period: { startsOn: string; endsOn: string },
+  year: string,
+) {
+  const employments = groupBy(
+    (
+      await tx.query<EmploymentRow>(
+        `SELECT j.id, e.id AS "employeeId", e.employee_number AS "employeeNumber", e.given_name || ' ' || e.family_name AS name, e.status, j.position_title AS "positionTitle", j.starts_on::text AS "startsOn", j.ends_on::text AS "endsOn" FROM unnest($1::uuid[]) AS selected(employee_id) JOIN app.employees e ON e.company_id = app.current_company_id() AND e.id = selected.employee_id JOIN app.employments j ON j.company_id = e.company_id AND j.employee_id = e.id WHERE j.starts_on <= $3::date AND (j.ends_on IS NULL OR j.ends_on >= $2::date) ORDER BY e.id, j.starts_on`,
+        [employeeIds, period.startsOn, period.endsOn],
+      )
+    ).rows,
+    (row) => row.employeeId,
+  );
+  const employmentIds = [...employments.values()].flatMap((rows) =>
+    rows.map((row) => row.id),
+  );
+  const salaries = groupBy(
+    (
+      await tx.query<CompensationSourceRow>(
+        `SELECT id, employment_id AS "employmentId", 'BASE_SALARY' AS code, 'earning' AS kind, amount_minor_units::text AS amount, starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM app.salaries WHERE company_id = app.current_company_id() AND employment_id = ANY($1::uuid[]) AND starts_on <= $3::date AND (ends_on IS NULL OR ends_on >= $2::date) ORDER BY employment_id, starts_on`,
+        [employmentIds, period.startsOn, period.endsOn],
+      )
+    ).rows,
+    (row) => row.employmentId,
+  );
+  const components = groupBy(
+    (
+      await tx.query<CompensationSourceRow>(
+        `SELECT id, employment_id AS "employmentId", code, CASE WHEN kind = 'allowance' THEN 'earning' ELSE 'deduction' END AS kind, amount_minor_units::text AS amount, starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM app.compensation_components WHERE company_id = app.current_company_id() AND employment_id = ANY($1::uuid[]) AND starts_on <= $3::date AND (ends_on IS NULL OR ends_on >= $2::date) ORDER BY employment_id, code, starts_on`,
+        [employmentIds, period.startsOn, period.endsOn],
+      )
+    ).rows,
+    (row) => row.employmentId,
+  );
+  const details = new Map(
+    (
+      await tx.query<{ employeeId: string; details: unknown }>(
+        'SELECT employee_id AS "employeeId", details FROM app.employee_payroll_details WHERE company_id = app.current_company_id() AND employee_id = ANY($1::uuid[])',
+        [employeeIds],
+      )
+    ).rows.map((row) => [row.employeeId, row.details]),
+  );
+  // Only the result snapshot is needed from earlier finalized runs.
+  const history = groupBy(
+    (
+      await tx.query<HistoryRow>(
+        `SELECT re.employee_id AS "employeeId", re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId" FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = ANY($1::uuid[]) AND r.status = 'finalized' AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY re.employee_id, p.payment_date, r.id`,
+        [employeeIds, `${year}-01-01`, `${Number(year) + 1}-01-01`],
+      )
+    ).rows,
+    (row) => row.employeeId,
+  );
+  return { employments, salaries, components, details, history };
 }
 
 export function assertMonthlyPeriod(run: Pick<PayrollRun, 'payrollPeriod'>) {
@@ -250,13 +345,20 @@ export async function prepareInputs(
   ).rows[0]!;
   const method = await loadProrationMethod(tx);
   const inputs: PreparedInput[] = [];
-  for (const employeeId of run.employeeIds) {
-    const employments = (
-      await tx.query<EmploymentRow>(
-        `SELECT j.id, e.id AS "employeeId", e.employee_number AS "employeeNumber", e.given_name || ' ' || e.family_name AS name, e.status, j.position_title AS "positionTitle", j.starts_on::text AS "startsOn", j.ends_on::text AS "endsOn" FROM app.employees e JOIN app.employments j ON j.company_id = e.company_id AND j.employee_id = e.id WHERE e.company_id = app.current_company_id() AND e.id = $1 AND j.starts_on <= $3::date AND (j.ends_on IS NULL OR j.ends_on >= $2::date) ORDER BY j.starts_on`,
-        [employeeId, p.period.startsOn, p.period.endsOn],
-      )
-    ).rows;
+  for (const chunk of inChunks(run.employeeIds)) {
+    const sources = await loadPreparationSources(tx, chunk, p.period, year);
+    for (const employeeId of chunk)
+      inputs.push(prepareInput(employeeId, sources));
+  }
+  return inputs;
+
+  // The checks run per employee in selection order, exactly as when each
+  // employee was read on its own, so the first problem reported is the same.
+  function prepareInput(
+    employeeId: (typeof run.employeeIds)[number],
+    sources: Awaited<ReturnType<typeof loadPreparationSources>>,
+  ): PreparedInput {
+    const employments = sources.employments.get(employeeId) ?? [];
     const e = employments[0];
     const label = e?.employeeNumber ?? employeeId;
     if (!e || !payableEmployment(e.status, e.endsOn, p.period.endsOn))
@@ -273,12 +375,7 @@ export async function prepareInputs(
       e.startsOn > p.period.startsOn ? e.startsOn : p.period.startsOn;
     const coveredTo =
       e.endsOn && e.endsOn < p.period.endsOn ? e.endsOn : p.period.endsOn;
-    const salaries = (
-      await tx.query<CompensationRow>(
-        `SELECT id, 'BASE_SALARY' AS code, 'earning' AS kind, amount_minor_units::text AS amount, starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM app.salaries WHERE company_id = app.current_company_id() AND employment_id = $1 AND starts_on <= $3::date AND (ends_on IS NULL OR ends_on >= $2::date) ORDER BY starts_on`,
-        [e.id, p.period.startsOn, p.period.endsOn],
-      )
-    ).rows;
+    const salaries: CompensationRow[] = sources.salaries.get(e.id) ?? [];
     const gaps = uncoveredRanges(
       { from: coveredFrom, to: coveredTo },
       salaries,
@@ -288,12 +385,7 @@ export async function prepareInputs(
         400,
         `${label}: no salary is recorded from ${gaps.map((g) => (g.from === g.to ? g.from : `${g.from} to ${g.to}`)).join(', ')}. Every employed day in the month needs a monthly salary.`,
       );
-    const components = (
-      await tx.query<CompensationRow>(
-        `SELECT id, code, CASE WHEN kind = 'allowance' THEN 'earning' ELSE 'deduction' END AS kind, amount_minor_units::text AS amount, starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM app.compensation_components WHERE company_id = app.current_company_id() AND employment_id = $1 AND starts_on <= $3::date AND (ends_on IS NULL OR ends_on >= $2::date) ORDER BY code, starts_on`,
-        [e.id, p.period.startsOn, p.period.endsOn],
-      )
-    ).rows;
+    const components: CompensationRow[] = sources.components.get(e.id) ?? [];
     const all = [...salaries, ...components];
     if (
       components.some((c) =>
@@ -339,19 +431,10 @@ export async function prepareInputs(
         400,
         `${label}: the employment covers no ${method === 'working-days' ? 'working days (Monday to Friday)' : 'days'} in this month, so there is nothing to pay. Remove them from this payroll.`,
       );
-    const stored = (
-      await tx.query<{ details: unknown }>(
-        'SELECT details FROM app.employee_payroll_details WHERE company_id = app.current_company_id() AND employee_id = $1',
-        [employeeId],
-      )
-    ).rows[0];
-    const details = employeePayrollDetailsSchema.parse(stored?.details ?? {});
-    const history = (
-      await tx.query<HistoryRow>(
-        `SELECT re.input_snapshot AS input, re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId" FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = $1 AND r.status = 'finalized' AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY p.payment_date, r.id`,
-        [employeeId, `${year}-01-01`, `${Number(year) + 1}-01-01`],
-      )
-    ).rows;
+    const details = employeePayrollDetailsSchema.parse(
+      sources.details.get(employeeId) ?? {},
+    );
+    const history = sources.history.get(employeeId) ?? [];
     if (history.some((h) => h.paymentDate >= p.paymentDate))
       throw new ApiError(
         409,
@@ -464,7 +547,7 @@ export async function prepareInputs(
         400,
         `${label}: cumulative PAYE is negative; review imported tax balances.`,
       );
-    inputs.push({
+    return {
       calculationVersion: 'ZAMBIA-MONTHLY-1' as CalculationVersion,
       roundingPolicy: 'ZMW-2DP-HALF-UP' as RoundingPolicyIdentifier,
       employee: { companyId: run.companyId, employeeId },
@@ -518,7 +601,6 @@ export async function prepareInputs(
         companyName: company.name,
         employerDetails: company.details ?? {},
       },
-    });
+    };
   }
-  return inputs;
 }

@@ -264,6 +264,10 @@ function assertCalculationInputs(
   }
 
   const employeeIds = new Set<EmployeeId>();
+  const selected = new Set(run.employeeIds);
+  // The run side of each snapshot comparison, serialized once per batch.
+  const runParameters = jsonSnapshot(run.statutoryConfiguration.parameters);
+  const runSources = jsonSnapshot(run.statutoryConfiguration.sources);
   for (const input of inputs) {
     if (
       input.employee.companyId !== run.companyId ||
@@ -287,17 +291,14 @@ function assertCalculationInputs(
         run.statutoryConfiguration.effectivePeriod.endsOn ||
       !sameJsonSnapshot(
         input.statutoryConfiguration.parameters,
-        run.statutoryConfiguration.parameters,
+        runParameters,
       ) ||
-      !sameJsonSnapshot(
-        input.statutoryConfiguration.sources,
-        run.statutoryConfiguration.sources,
-      )
+      !sameJsonSnapshot(input.statutoryConfiguration.sources, runSources)
     ) {
       throw calculationMismatch('statutory_snapshot');
     }
     if (
-      !run.employeeIds.includes(input.employee.employeeId) ||
+      !selected.has(input.employee.employeeId) ||
       employeeIds.has(input.employee.employeeId)
     ) {
       throw calculationMismatch('employee_selection');
@@ -411,12 +412,29 @@ function sumMinorUnits(values: readonly DeepReadonly<Money>[]): bigint {
   return values.reduce((total, money) => total + money.minorUnits, 0n);
 }
 
-function sameJsonSnapshot(left: unknown, right: unknown): boolean {
+const unserializable = Symbol('unserializable');
+
+/** JSON text of a snapshot (undefined for undefined), or a marker. */
+function jsonSnapshot(
+  value: unknown,
+): string | undefined | typeof unserializable {
   try {
-    return JSON.stringify(left) === JSON.stringify(right);
+    return JSON.stringify(value);
   } catch {
-    return false;
+    return unserializable;
   }
+}
+
+function sameJsonSnapshot(
+  left: unknown,
+  right: ReturnType<typeof jsonSnapshot>,
+): boolean {
+  const serialized = jsonSnapshot(left);
+  return (
+    serialized !== unserializable &&
+    right !== unserializable &&
+    serialized === right
+  );
 }
 
 function snapshot<Value>(value: Value): DeepReadonly<Value> {
