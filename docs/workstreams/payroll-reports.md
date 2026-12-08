@@ -236,3 +236,14 @@ tax numbers, no bank details.
 - **PDF** is A4 landscape with the employer's name, the run code, fixed
   widths for number and name and equal widths for the amount columns, rows
   sized to their wrapped height, new pages as needed.
+
+## 5. Proration note (S13, S14)
+
+Owner decision: keep the current behaviour and say so. `ProrationSetting.tsx`
+shows a plain-language note, in both the editable and read-only views, that
+the partial-month rules are under review with an accountant and that, until
+then, NAPSA ceilings (full monthly ceiling for part-month pay) and new-starter
+PAYE (cumulative from January with the opening balances recorded) follow the
+current method, naming open questions S13 and S14. It uses the existing
+`notice` class, with `role="note"`. No calculation changed. Test:
+`ProrationSetting.test.tsx` checks the note for editors and read-only viewers.

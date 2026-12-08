@@ -12,6 +12,20 @@ const explanation =
   'Monthly amounts are multiplied by the days covered and divided by the days in the month. Public holidays are not taken into account. Payroll already calculated must be recalculated before approval.';
 
 /**
+ * Owner decision on S13 and S14: keep the current method, and say plainly
+ * that it is under review. Changes no calculation.
+ */
+const reviewNote = (
+  <p className="notice" role="note">
+    Partial-month rules are under review with an accountant. Until the review is
+    finished, NAPSA ceilings and PAYE for new starters follow the current
+    method: the full monthly NAPSA ceiling applies to part-month pay, and a new
+    starter&apos;s PAYE is worked out from January using the opening balances
+    you record. Open questions S13 and S14.
+  </p>
+);
+
+/**
  * The company's partial-month pay method (ADR 0018). Editable with
  * compensation.edit; read-only otherwise. Not shown without company.view.
  */
@@ -42,6 +56,7 @@ export function ProrationSetting({
           <strong>{labels[policy.data.prorationMethod]}</strong>.
         </p>
         <p className="muted">{explanation}</p>
+        {reviewNote}
       </section>
     );
   return (
@@ -74,6 +89,7 @@ export function ProrationSetting({
       }}
     >
       <p className="muted">{explanation}</p>
+      {reviewNote}
     </EntryForm>
   );
 }
