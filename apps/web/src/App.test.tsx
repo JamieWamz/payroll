@@ -50,6 +50,7 @@ const ownerMe = {
     'payroll.create',
     'payroll.approve',
     'payroll.finalize',
+    'payments.export',
     'reports.view',
     'statutory.view',
     'statutory.verify',

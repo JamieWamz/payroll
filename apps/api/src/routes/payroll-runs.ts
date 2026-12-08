@@ -213,7 +213,16 @@ export async function runView(tx: TenantTransaction, id: string) {
       : null;
     return {
       id: e.employeeId,
-      identity: input.identity ?? null,
+      // Name, number and position only. The snapshot also holds NRC, tax
+      // and bank details, which payroll.view alone must not reveal (P12);
+      // documents and the employee profile give them to those allowed.
+      identity: input.identity
+        ? {
+            name: input.identity.name,
+            employeeNumber: input.identity.employeeNumber,
+            positionTitle: input.identity.positionTitle,
+          }
+        : null,
       outcome: outcome ? serializeOutcome(outcome) : null,
       proration: input.proration ? serializeOutcome(input.proration) : null,
     };
