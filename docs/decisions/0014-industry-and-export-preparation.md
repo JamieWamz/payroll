@@ -7,6 +7,11 @@ and a dedicated review-file generator implemented. See the
 [integration source register](../integration-source-register.md) for exact
 scope, source fingerprint and the remaining bank/TaxOnline dependencies.
 
+Update, 1 December 2026: [ADR 0019](0019-report-access-and-payment-files.md)
+limits files with bank account numbers (payment instructions, the payment
+schedule, the FNB review file and templates mapping account, bank or branch
+codes, including their previews) to the new `payments.export` permission.
+
 ## Honest integration boundary
 
 The user confirmed that “ZRA SmartSearch CSV” means the **TaxOnline PAYE
