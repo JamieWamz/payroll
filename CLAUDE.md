@@ -120,9 +120,9 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - Roles (ADR 0017): Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee, from global catalogue tables the runtime can only read. Only an Owner grants Owner or Administrator; a company keeps one active Owner. In tests, take a permission away by changing the member's role (`test/helpers/roles.ts`), not by editing `role_permissions` (unused history).
 - Two-step sign-in is RFC 6238 TOTP (`identity-access/security/totp.ts`) with an encrypted secret, single-use steps and recovery-code digests. Password reset tokens are single-use, expire in 30 minutes and revoke every session.
 
-**Employee import wizard** (ADR 0015, `modules/workforce/import/`, `routes/employee-imports.ts`):
+**Employee import wizard** (ADR 0015 and 0022, `modules/workforce/import/`, `routes/employee-imports.ts`):
 
-- `.xlsx` is parsed server-side in a resource-limited worker (`read-upload.ts` → `xlsx-worker.ts` → `xlsx-reader.ts`, which uses fflate and saxes). Limits live in `limits.ts`. Never add a parser that evaluates formulas or expands DTDs.
+- `.xlsx`, `.docx` and `.pdf` are parsed server-side in a resource-limited worker (`read-upload.ts` → `import-worker.ts` → `xlsx-reader.ts` / `docx-reader.ts`, sharing the ZIP and XML handling in `ooxml-package.ts` (fflate and saxes), or `pdf-reader.ts` with pinned PDF.js). Limits live in `limits.ts`. Never add a parser that evaluates formulas, runs scripts or expands DTDs. PDF tables are rebuilt from text positions, so PDF imports must be checked row by row.
 - Cleaning (`cleaning.ts`) must list every automatic change and must never round or guess money.
 - `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
 - `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.

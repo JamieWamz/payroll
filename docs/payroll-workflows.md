@@ -182,14 +182,24 @@ checks open employment and salary records, and the rules step checks coverage of
 a saved regular period. Calculation still validates exact dates, selected employees,
 statutory identifiers and cumulative balances.
 
-**People → Import employees** opens the Excel import wizard
-([ADR 0015](decisions/0015-employee-import-wizard.md)). It accepts an `.xlsx`
-workbook or a CSV file of up to 5 MB and 300 employees (350 sheet rows,
+**People → Import employees** opens the import wizard
+([ADR 0015](decisions/0015-employee-import-wizard.md),
+[ADR 0022](decisions/0022-word-and-pdf-employee-imports.md)). It accepts an
+`.xlsx` workbook, a CSV file, a Word document (`.docx`) with the staff list
+in a table, or a PDF with text, of up to 5 MB and 300 employees (350 sheet rows,
 leaving room for title, heading and totals rows). A larger sheet is blocked
 with a message to split it into files of up to 300 employees and import them
 one after another. Legacy `.xls` files,
 `.xlsm` files and password-protected workbooks are refused, with instructions
-to save as `.xlsx`.
+to save as `.xlsx`; likewise `.doc` and `.docm` (save as `.docx`) and
+password-protected PDFs.
+
+- **Word:** each table in the document is offered like a sheet ("Table 1",
+  "Table 2"), and merged headings work as in Excel.
+- **PDF:** the table is rebuilt from where the text sits on each page, so
+  the review says to check every row against the PDF. A scanned PDF has no
+  text and is refused; export a text PDF or an Excel copy instead. Up to 30
+  pages.
 
 The wizard has six steps:
 
