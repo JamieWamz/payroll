@@ -38,10 +38,15 @@ Managers and above export payment files.
    NHIMA numbers for everyone with `reports.view`.
 4. **Run JSON is not a document.** `GET /payroll-runs/:runId` and the
    payroll overview return each employee's name, number and position only.
-5. **Every payroll download is audited** as `payroll.document-downloaded`
+5. **Every download of stored payroll data is audited** as
+   `payroll.document-downloaded`
    with flat metadata (`kind`, `format`, `employees`, and for the schedule
    `missing_bank_details`). Operator template exports were not audited
-   before; they are now (`kind=template-export`, `bank_details`).
+   before; they are now (`kind=template-export`, `bank_details`). The annual tax
+   working paper is audited too (`kind=annual-tax`, `year`). The statement
+   reconciliation is not: it returns the operator's own uploaded statement
+   matched against payment references and amounts, with no stored personal
+   identifiers.
 6. The screens hide payment-file buttons without `payments.export`. That is
    convenience; the API is the control.
 

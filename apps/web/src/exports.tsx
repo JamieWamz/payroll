@@ -313,36 +313,47 @@ export function ExportWorkspace({
           </button>
         </div>
       </EntryForm>
-      <section className="card">
-        <h2>Prepare a CSV preview</h2>
-        <p>
-          Enter review data against a saved template. Rows are not saved; they
-          are sent to the API for validation and download. To use recorded
-          payroll amounts, choose Export finalized payroll above.
-        </p>
-        <label>
-          Export template
-          <select
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">Select…</option>
-            {templates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {template && (
-          <PreviewRows
-            key={template.id}
-            template={template}
-            base={base}
-            csrf={csrf}
-          />
-        )}
-      </section>
+      {!canExport && (
+        <section className="card">
+          <h2>Prepare a CSV preview</h2>
+          <p className="muted">
+            Salary-batch previews hold bank details, so they need permission to
+            export payment files. Ask a Payroll Manager, Administrator or Owner.
+          </p>
+        </section>
+      )}
+      {canExport && (
+        <section className="card">
+          <h2>Prepare a CSV preview</h2>
+          <p>
+            Enter review data against a saved template. Rows are not saved; they
+            are sent to the API for validation and download. To use recorded
+            payroll amounts, choose Export finalized payroll above.
+          </p>
+          <label>
+            Export template
+            <select
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              <option value="">Select…</option>
+              {templates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {template && (
+            <PreviewRows
+              key={template.id}
+              template={template}
+              base={base}
+              csrf={csrf}
+            />
+          )}
+        </section>
+      )}
     </>
   );
 }

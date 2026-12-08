@@ -510,6 +510,14 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
           ['filing register', `${run}/filings`],
         ])
           noBankNumbers(label!, await text(label!, await get(path!)));
+        // A year of TPINs is a payroll download like any other: audited.
+        expect(await downloads('annual-tax')).toContainEqual(
+          expect.objectContaining({
+            kind: 'annual-tax',
+            format: 'csv',
+            year: 2026,
+          }),
+        );
         const reconciliation = await call(
           'POST',
           `${run}/banking/reconcile?format=csv`,

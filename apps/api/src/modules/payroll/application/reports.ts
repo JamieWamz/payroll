@@ -314,14 +314,19 @@ export async function employerCostPdf(
     align: index < 2 ? ('left' as const) : ('right' as const),
   }));
   const bottom = doc.page.height - 60;
-  const line = (cells: readonly string[], bold = false) => {
+  const line = (cells: readonly string[], bold = false): void => {
     doc.font(bold ? 'Payroll-Bold' : 'Payroll').fontSize(8.5);
     const height = Math.max(
       ...cells.map((cell, index) =>
         doc.heightOfString(cell, { width: columns[index]!.width - 6 }),
       ),
     );
-    if (doc.y + height > bottom) doc.addPage();
+    if (doc.y + height > bottom) {
+      doc.addPage();
+      // Repeat the column headings at the top of every continuation page.
+      if (cells !== table.header) line(table.header, true);
+      doc.font(bold ? 'Payroll-Bold' : 'Payroll').fontSize(8.5);
+    }
     const y = doc.y;
     cells.forEach((cell, index) =>
       doc.text(cell, columns[index]!.x, y, {

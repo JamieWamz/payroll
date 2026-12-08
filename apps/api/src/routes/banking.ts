@@ -144,7 +144,8 @@ export const bankingRoutes: FastifyPluginAsync<{
         },
         async (tx, principal) => {
           const result = await instructions(tx, runId);
-          // Bank account numbers for everyone in the run: record who saw them.
+          // Payment references and amounts for everyone in the run (no bank
+          // account numbers): record who downloaded them.
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
             eventType: 'payroll.document-downloaded',
             targetType: 'payroll-run',

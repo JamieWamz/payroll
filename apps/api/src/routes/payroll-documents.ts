@@ -571,7 +571,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           request,
           permission: 'reports.view',
         },
-        async (tx) => {
+        async (tx, principal) => {
           const rows = (
             await tx.query<{ input: unknown; outcome: unknown }>(
               `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
@@ -613,6 +613,18 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
             v.months++;
             grouped.set(o.employeeId, v);
           }
+          // A year of every employee's TPIN and pay: record who downloaded it.
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'company',
+            targetId: companyId,
+            metadata: {
+              kind: 'annual-tax',
+              format: 'csv',
+              year,
+              employees: grouped.size,
+            },
+          });
           return csv([
             [
               'Tax year',

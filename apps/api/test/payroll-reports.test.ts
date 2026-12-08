@@ -4,8 +4,10 @@ import type { DocumentEntry } from '../src/modules/payroll/application/documents
 import {
   employerCost,
   employerCostCsv,
+  employerCostPdf,
   paymentSchedule,
 } from '../src/modules/payroll/application/reports.js';
+import { pdfText } from './helpers/pdf-text.js';
 
 const zmw = (minorUnits: bigint) => ({ minorUnits, currency: 'ZMW', scale: 2 });
 
@@ -89,6 +91,21 @@ describe('employer-cost report', () => {
     const report = employerCost([entry('A-1', 100n, 100n, [])]);
     expect(report.codes).toEqual([]);
     expect(report.totals.total).toBe(100n);
+  });
+});
+
+describe('employer-cost PDF', () => {
+  it('repeats the column headings on every page of a long run', async () => {
+    const entries = Array.from({ length: 120 }, (_, index) =>
+      entry(`L-${String(index + 1).padStart(3, '0')}`, 100_000n, 90_000n, [
+        ['NAPSA-EMPLOYER', 5_000n],
+      ]),
+    );
+    const text = pdfText(await employerCostPdf(entries, 'JAN-2026'));
+    const headings = text.split('Gross pay (ZMW)').length - 1;
+    // 120 rows need more than one landscape A4 page; each page has headings.
+    expect(headings).toBeGreaterThan(1);
+    expect(text).toContain('L-120');
   });
 });
 
