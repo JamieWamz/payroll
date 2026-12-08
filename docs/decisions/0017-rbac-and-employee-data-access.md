@@ -51,17 +51,17 @@ the catalogue.
 
 Permissions:
 
-| Area                          | Keys                                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Company                       | `company.view`, `company.edit`                                                                                    |
-| Team                          | `users.manage`, `users.manage-admins`                                                                             |
-| Billing and audit             | `billing.manage`, `audit.view`                                                                                    |
-| Employees                     | `employee.view`, `employee.edit`, `employee.sensitive.view`, `employee.invite`                                    |
-| Pay                           | `compensation.view`, `compensation.edit`                                                                          |
-| Payroll                       | `payroll.view`, `payroll.create`, `payroll.approve`, `payroll.finalize`                                           |
-| Reports and rules             | `reports.view`, `payments.export` (ADR 0019), `statutory.view`, `statutory.verify`                                |
-| Leave and documents (Phase 2) | `leave.view`, `leave.approve`, `documents.upload`, `documents.view`                                               |
-| Self-service                  | `self.profile.view`, `self.payslips.view`, `self.leave.request`, `self.documents.view`, `self.notifications.view` |
+| Area                          | Keys                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company                       | `company.view`, `company.edit`                                                                                                                    |
+| Team                          | `users.manage`, `users.manage-admins`                                                                                                             |
+| Billing and audit             | `billing.manage`, `audit.view`                                                                                                                    |
+| Employees                     | `employee.view`, `employee.edit`, `employee.sensitive.view`, `employee.invite`                                                                    |
+| Pay                           | `compensation.view`, `compensation.edit`                                                                                                          |
+| Payroll                       | `payroll.view`, `payroll.create`, `payroll.approve`, `payroll.finalize`                                                                           |
+| Reports and rules             | `reports.view`, `payments.export` (ADR 0019), `statutory.view`, `statutory.verify`                                                                |
+| Leave and documents (Phase 2) | `leave.view`, `leave.approve`, `documents.upload`, `documents.view`                                                                               |
+| Self-service                  | `self.profile.view`, `self.profile.edit` (ADR 0020), `self.payslips.view`, `self.leave.request`, `self.documents.view`, `self.notifications.view` |
 
 Roles:
 

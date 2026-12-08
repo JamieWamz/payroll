@@ -253,6 +253,7 @@ describe.runIf(url && migrationUrl)(
         'self.leave.request',
         'self.notifications.view',
         'self.payslips.view',
+        'self.profile.edit',
         'self.profile.view',
         'statutory.view',
       ]);

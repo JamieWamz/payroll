@@ -24,6 +24,8 @@ export async function cleanUpCompany(
       'employee_import_batch_items',
       'employee_import_batches',
       'employee_import_drafts',
+      'employee_profile_requests',
+      'employee_contact_details',
       'employee_payroll_details',
       'compensation_components',
       'salaries',

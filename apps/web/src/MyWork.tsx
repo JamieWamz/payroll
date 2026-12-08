@@ -1,5 +1,6 @@
 import { brand } from './brand';
 import { Loading } from './components';
+import { MyDetails } from './MyDetails';
 import { MyPayslips } from './MyPayslips';
 import { EmptyState, Notice } from './ui/Feedback';
 import { useRemote } from './useRemote';
@@ -10,7 +11,7 @@ import type { Me } from './me';
  * "My Work": what an employee sees about themselves. The server returns only
  * the caller's own records; nothing here is filtered in the browser.
  */
-export function MyWork({ base }: CompanyProps) {
+export function MyWork({ base, csrf }: CompanyProps) {
   const { data, error } = useRemote<Me>(`${base}/me`);
   if (!data) return <Loading error={error} />;
   const employee = data.employee;
@@ -39,6 +40,9 @@ export function MyWork({ base }: CompanyProps) {
       )}
       {data.permissions.includes('self.payslips.view') && (
         <MyPayslips base={base} />
+      )}
+      {data.permissions.includes('self.profile.view') && (
+        <MyDetails base={base} csrf={csrf} />
       )}
     </div>
   );

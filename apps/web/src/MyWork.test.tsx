@@ -71,7 +71,12 @@ function serve(routes: Record<string, () => Response>) {
   const answered: Promise<Response>[] = [];
   const fetcher = vi.fn((url: string) => {
     const path = url.replace(/^\/api/, '');
-    const route = routes[path];
+    // "Your details" (MyDetails.test.tsx) is out of scope here.
+    const route =
+      routes[path] ??
+      (path === `${base}/me/profile`
+        ? () => json({ linked: false })
+        : undefined);
     const response = Promise.resolve(
       route ? route() : json({ message: 'Not found' }, 404),
     );

@@ -33,6 +33,13 @@ starts._
 
 ## Slice 1: profile completion with HR review, and notifications
 
+_Status, 8 December 2026: built on `feature/employee-profile-requests`
+(ADR 0020). Differences from this plan: the migration is
+`20261224000000` (a later prefix was needed for ordering); only employees
+file requests, so HR edits on someone's behalf wait for P23; employees see
+the last four account digits with no reveal; the review queue sits at the
+top of People rather than on Overview._
+
 ### What the employee can do
 
 In My Work, a **Your details** section shows their contact details, next of

@@ -4,6 +4,7 @@ import { TextField } from './ui/Field';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { EmployeeImportWizard } from './EmployeeImportWizard';
+import { ProfileReview, ProfileReviewQueue } from './ProfileReviews';
 import './ui/people.css';
 import { BackButton } from './ui/BackButton';
 import { Button } from './ui/Button';
@@ -28,6 +29,7 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
   const [sort, setSort] = useState('name');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState('');
+  const [reviewing, setReviewing] = useState('');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState(0);
@@ -36,6 +38,26 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
     `${base}/employees?limit=25&offset=${offset}&search=${encodeURIComponent(search)}&sort=${sort}${status ? `&status=${status}` : ''}`,
     revision,
   );
+  const canReview = permissions.includes('employee.edit');
+  if (reviewing)
+    return (
+      <ProfileReview
+        key={reviewing}
+        base={base}
+        csrf={csrf}
+        requestId={reviewing}
+        back={(changed) => {
+          const id = reviewing;
+          setReviewing('');
+          if (changed) setRevision((v) => v + 1);
+          window.requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLButtonElement>(`[data-review="${id}"]`)
+              ?.focus(),
+          );
+        }}
+      />
+    );
   if (selected)
     return (
       <EmployeeProfile
@@ -76,6 +98,13 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
       <p className="page-lede">
         Employee records, employment history and payroll details in one place.
       </p>
+      {canReview && (
+        <ProfileReviewQueue
+          base={base}
+          revision={revision}
+          onOpen={setReviewing}
+        />
+      )}
       {imported > 0 && (
         <Notice tone="success" role="status">
           {imported} employees and their monthly salaries imported. Open each
