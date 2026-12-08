@@ -47,7 +47,7 @@ export interface RunDetail extends Run {
     identity: {
       name: string;
       employeeNumber: string;
-      details?: Record<string, string>;
+      positionTitle?: string | null;
     } | null;
     outcome: Outcome | null;
     proration?: Proration | null;

@@ -774,16 +774,18 @@ function PayrollRun({
             >
               Payroll register CSV
             </ActionButton>
-            <ActionButton
-              action={() =>
-                download(
-                  `${path}/documents/payments`,
-                  'payment-instructions.csv',
-                )
-              }
-            >
-              Payment instructions
-            </ActionButton>
+            {can('payments.export') && (
+              <ActionButton
+                action={() =>
+                  download(
+                    `${path}/documents/payments`,
+                    'payment-instructions.csv',
+                  )
+                }
+              >
+                Payment instructions
+              </ActionButton>
+            )}
           </div>
           {navigate && (
             <>

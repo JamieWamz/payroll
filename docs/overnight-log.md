@@ -1,5 +1,78 @@
 # Overnight log
 
+## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
+
+_The final summary for run 2 goes here when the run ends. Run 1's summary
+follows; its correction is noted in run 2's timeline._
+
+### Run 2 timeline
+
+- 04:03 Start. Git identity: Wamz Wamu (GitHub noreply address), remote
+  `git@github.com:JamieWamz/payroll.git`. Base: `feature/workforce-platform`
+  `1491c46`. Today's work integrates on `feature/workforce-platform-next`
+  (cut from it, pushed); `feature/workforce-platform` stays as it is for its
+  pending pull request, and this branch becomes a stacked one. No new work
+  starts after 13:00.
+- Task 1, employee payslips: everything in the approved plan is on the
+  branch. That covers the three `/companies/:companyId/me/payslips` routes
+  (list, detail and PDF, with one 404 for anything not the caller's own),
+  My Work (latest net pay, list by year, detail, PDF download), the employee
+  number required on accepting an invitation (5 attempts, generic error),
+  per-email and per-IP sign-in limits, invitation creation limits, the 48 h
+  invitation expiry and the leaver decision (read-only access until HR
+  disables the login, audited).
+  - Rerun now: the six API suites (36 tests), `employee-payslip` and
+    `workforce-access` e2e all passed.
+  - `MyWork.test.tsx` failed once under load, then passed on five reruns.
+    It is logged as flaky, and the My Work redesign makes it robust.
+  - Correction to run 1's summary: Phase 0 and the payslip work were
+    verified by the lead, not independently reviewed. The "Branches"
+    table now says so.
+- Launched two agents:
+  - `feature/payroll-reports`: review the draft patch, employer-cost report,
+    universal payment schedule, the P12 access rule and the proration note.
+  - `feature/app-redesign`: audit, then every signed-in screen.
+  - The lead does the dependency upgrade and the Phase 2 plan.
+  - Owner decisions P12, P13, S13/S14 and the dependency rule are in the
+    decisions log.
+- 05:00 Dependency upgrade done on `feature/dependency-upgrades`
+  (`7b5efe5`, `0c7f105`): vite 8.4.0 and concurrently 10.0.7, both
+  minor/patch; no high or critical advisories remain (13 moderate). The full
+  suite was green apart from one more 1-second web-test timing flake, fixed
+  by giving async queries 5 s. Sent to the reviewer.
+- Around 06:30 every agent stopped on the account's **weekly** usage limit
+  (reset 4 December). Pushed so far: reports, 3 commits (draft review,
+  payment schedule with `payments.export`, P12 access); redesign, 6 commits
+  (audit, then wip commits for shell, Team, account, settings, People,
+  Payroll and My Work). Each worktree also held a little uncommitted work,
+  which was kept.
+- 8 December 09:20: resumed all three agents. New cutoff: no new work after
+  15:00 today. The 5,000-employee work and the Phase 2 slice start only if
+  a slot frees before then.
+- 09:25 The scratchpad (helper scripts, briefs, rules, review logs) had
+  been wiped during the pause. Restored the scripts and briefs from the
+  session record at the same paths, plus a copy in
+  `/home/jamie/payroll-worktrees/tools/`.
+- Dependency upgrade **approved** with three minor items; fixed in
+  `1f4f741` (15 s web test timeout, notes file) and merged (`3b662e5`).
+- Reports workstream finished (`536e171`, 7 commits; API 553, web 133,
+  three e2e specs green). It found and fixed a leak: run detail and payroll
+  overview returned full identity snapshots (NRC, TPIN, bank) to anyone
+  with `payroll.view`. Sent to the reviewer. Its slot went to the
+  5,000-employee work (`feature/payroll-run-scale`). ADR numbers reserved:
+  0019 report access, 0020 Phase 2, 0021 scale.
+- Reports **approved** with five minor items, fixed by the lead in `ab07c99`
+  (Accountant preview note, audited annual-tax download, repeated PDF
+  headings, a stale type and comment) and merged (`51d93ce`). Its open
+  questions are now P24–P28.
+- 13:00–14:10 the redesign and scale agents stopped on the 5-hour usage
+  limit (reset 14:10). Resumed after the 15:00 cutoff for finishing only:
+  the redesign merges the integration branch and verifies (the Reports
+  screen is not started); the scale work finishes diagnosing a
+  `/payroll-overview` 500 at 300 employees and pushes what is verified.
+  The Phase 2 slice was not started before the cutoff; it stays as the
+  plan in `docs/phase-2-plan.md`.
+
 ## Final summary (1 December 2026, 02:40)
 
 Everything from the overnight run is integrated, reviewed and green on
@@ -12,14 +85,14 @@ All work sits on `feature/workforce-platform` (head after this summary). It
 contains Phase 0, employee payslips and the four workstreams. Each
 workstream is a `--no-ff` merge commit, so it can be reviewed on its own:
 
-| Order | Workstream                    | Last commit | Merge commit | Review                              |
-| ----- | ----------------------------- | ----------- | ------------ | ----------------------------------- |
-| —     | Phase 0 foundation            | `a0fddc2`   | (base)       | Done before the run                 |
-| —     | Employee payslips             | `ff683fa`   | (base)       | Done before the run                 |
-| 1     | B: payroll engine (proration) | `294f357`   | `569dc7a`    | Changes required twice, then passed |
-| 2     | D: platform and security      | `1310c36`   | `17af5f8`    | Approved with 7 fixes, all done     |
-| 3     | A: import fixtures and scale  | `cd93a12`   | `825ccb5`    | Approved with 5 fixes, all done     |
-| 4     | C: UI, account screens        | `7248309`   | `833a406`    | Approved with 7 minor items, 5 done |
+| Order | Workstream                    | Last commit | Merge commit | Review                                                     |
+| ----- | ----------------------------- | ----------- | ------------ | ---------------------------------------------------------- |
+| —     | Phase 0 foundation            | `a0fddc2`   | (base)       | Verified by the lead before the run; no independent review |
+| —     | Employee payslips             | `ff683fa`   | (base)       | Verified by the lead before the run; no independent review |
+| 1     | B: payroll engine (proration) | `294f357`   | `569dc7a`    | Changes required twice, then passed                        |
+| 2     | D: platform and security      | `1310c36`   | `17af5f8`    | Approved with 7 fixes, all done                            |
+| 3     | A: import fixtures and scale  | `cd93a12`   | `825ccb5`    | Approved with 5 fixes, all done                            |
+| 4     | C: UI, account screens        | `7248309`   | `833a406`    | Approved with 7 minor items, 5 done                        |
 
 Lead commits after the merges:
 

@@ -67,4 +67,26 @@ describe('partial-month pay setting', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
+
+  it('says the partial-month rules are under review, whoever is looking', async () => {
+    for (const canEdit of [true, false]) {
+      stubPolicy('calendar-days');
+      const { unmount } = render(
+        <ProrationSetting
+          base="/api/companies/c"
+          csrf="t"
+          canView
+          canEdit={canEdit}
+        />,
+      );
+      const note = await screen.findByRole('note');
+      expect(note.textContent).toContain(
+        'Partial-month rules are under review with an accountant',
+      );
+      expect(note.textContent).toContain('NAPSA ceilings');
+      expect(note.textContent).toContain('new starter');
+      expect(note.textContent).toContain('S13 and S14');
+      unmount();
+    }
+  });
 });

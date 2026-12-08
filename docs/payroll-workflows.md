@@ -94,6 +94,40 @@ excludes imported opening balances and states its coverage. It is P9 preparation
 support, not an official P9 form. General payment instructions are not certified
 bank upload files. Saved operator templates can export finalized payroll directly through Bank batches / PAYE export templates. The FNB-specific review generator also remains available.
 
+**Employer cost** (CSV or PDF) lists, per employee, gross pay, each employer
+contribution the finalized payroll holds (today NAPSA employer and NHIMA
+employer, as calculated under the run's pinned, verified rules) and total
+employer cost, with a total row that matches the run's employer cost. It
+shows only what the finalized snapshots contain; other employer costs, such as
+any skills development levy, are left out until an accountant answers open
+question S10, and the report says so.
+
+**Payment schedule** (CSV or Excel `.xlsx`) is a bank-neutral list of who to
+pay. Columns, in order: employee number, employee name, bank, branch code,
+account number, amount (net pay, two-place decimal text) and reference, then
+a total row. The reference is the same 20-character payment reference the
+payment instructions, operator templates and statement reconciliation use
+(`ZP` plus 18 characters derived from company, pay period and employee), so it
+never changes between downloads. Employees whose finalized payroll has no
+complete bank, branch and account are listed in a separate **Missing bank
+details** section after the total, with their own total and the run's net
+pay, and are never filled in; pay them separately once their details are
+confirmed. In the `.xlsx` every cell is text, so account numbers keep leading
+zeros and nothing is a formula; text starting with `=`, `+`, `-` or `@` gets a
+leading `'` in both formats. It is a review list, not a bank upload file; no
+bank-specific layout is produced.
+
+**Who can download what (ADR 0019).** Bank account numbers appear only in
+payment files, and only Owners, Administrators and Payroll Managers
+(`payments.export`) can download those: the payment schedule, payment
+instructions, the FNB review file and operator templates that map an
+account, bank or branch code. Everyone with `reports.view` (including
+Accountants) gets registers, payslips, the PAYE, NAPSA and NHIMA schedules,
+the employer-cost report, the annual working paper and PAYE-layout templates,
+with TPIN, NAPSA and NHIMA numbers but without bank details. Every download is
+recorded in the audit log. The full table is in
+[the workstream notes](workstreams/payroll-reports.md#who-can-download-what).
+
 **ZRA returns** contains the statutory filing register for ZRA, NAPSA and NHIMA.
 Generating a schedule records **Generated** and returns its actual contents.
 It does not contact an authority. **Submitted**, **Accepted** and **Rejected**
@@ -209,15 +243,15 @@ Owners and Administrators use **Team** to invite staff with one of the standard
 roles (ADR 0017), change a member's role, and suspend or restore access with
 optimistic version checks:
 
-| Role            | Can do                                                                                               |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| Owner           | Everything, including billing and granting Owner or Administrator                                    |
-| Administrator   | Everything except billing and granting Owner or Administrator                                        |
-| HR Manager      | Employee records, leave and documents; sees pay and bank details but can't change pay or run payroll |
-| Payroll Manager | Employees and pay; prepares, approves and finalizes payroll; reports and statutory rules (read)      |
-| Manager         | Leave for direct reports (from Phase 2) and their own records                                        |
-| Accountant      | Reads payroll, reports and statutory rules; changes nothing                                          |
-| Employee        | Their own payslips, leave, documents and notifications only                                          |
+| Role            | Can do                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------- |
+| Owner           | Everything, including billing and granting Owner or Administrator                                              |
+| Administrator   | Everything except billing and granting Owner or Administrator                                                  |
+| HR Manager      | Employee records, leave and documents; sees pay and bank details but can't change pay or run payroll           |
+| Payroll Manager | Employees and pay; prepares, approves and finalizes payroll; reports, payment files and statutory rules (read) |
+| Manager         | Leave for direct reports (from Phase 2) and their own records                                                  |
+| Accountant      | Reads payroll, reports (with tax numbers, never bank account numbers) and statutory rules; changes nothing     |
+| Employee        | Their own payslips, leave, documents and notifications only                                                    |
 
 Only an Owner grants or removes Owner or Administrator. A company always keeps
 at least one active Owner, and nobody changes their own role.
@@ -306,6 +340,11 @@ individual payment settlement from a consolidated batch debit. Files are limited
 to 500 KB / 5,000 rows. Results are transient, with a full CSV download; no bank
 confirmation or paid status is recorded. The upload's ownership, authenticity and
 completeness require the operator's review against the original bank statement.
+
+Payment instructions, the payment schedule, salary templates and the FNB
+file need `payments.export` (Owner, Administrator, Payroll Manager); the
+expected-payments list and statement reconciliation show references and
+amounts only and stay with `reports.view`.
 
 Payment instructions and generated salary-template references now share a stable
 20-character reference per company/period/employee. Previously downloaded files
