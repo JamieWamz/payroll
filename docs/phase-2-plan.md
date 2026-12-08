@@ -222,7 +222,7 @@ the HR review panel.
 
 ### Order of work
 
-1. ADR 0019 (or the next free number): profile change requests, bank-change
+1. ADR 0020 (0019 is the report-access ADR): profile change requests, bank-change
    controls, contact-data access.
 2. Migration, then the domain and application code, then the routes with
    negative tests.

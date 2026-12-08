@@ -49,6 +49,18 @@ follows; its correction is noted in run 2's timeline._
 - 8 December 09:20: resumed all three agents. New cutoff: no new work after
   15:00 today. The 5,000-employee work and the Phase 2 slice start only if
   a slot frees before then.
+- 09:25 The scratchpad (helper scripts, briefs, rules, review logs) had
+  been wiped during the pause. Restored the scripts and briefs from the
+  session record at the same paths, plus a copy in
+  `/home/jamie/payroll-worktrees/tools/`.
+- Dependency upgrade **approved** with three minor items; fixed in
+  `1f4f741` (15 s web test timeout, notes file) and merged (`3b662e5`).
+- Reports workstream finished (`536e171`, 7 commits; API 553, web 133,
+  three e2e specs green). It found and fixed a leak: run detail and payroll
+  overview returned full identity snapshots (NRC, TPIN, bank) to anyone
+  with `payroll.view`. Sent to the reviewer. Its slot went to the
+  5,000-employee work (`feature/payroll-run-scale`). ADR numbers reserved:
+  0019 report access, 0020 Phase 2, 0021 scale.
 
 ## Final summary (1 December 2026, 02:40)
 
