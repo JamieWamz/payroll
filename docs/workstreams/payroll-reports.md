@@ -247,3 +247,55 @@ PAYE (cumulative from January with the opening balances recorded) follow the
 current method, naming open questions S13 and S14. It uses the existing
 `notice` class, with `role="note"`. No calculation changed. Test:
 `ProrationSetting.test.tsx` checks the note for editors and read-only viewers.
+
+## Verification
+
+- Full stages before every code commit: format, lint, typecheck, API suite
+  (553 passed, 1 skipped at the last run), web suite (133), build.
+- e2e: `payroll.spec.ts`, `employee-payslip.spec.ts` and
+  `workforce-access.spec.ts` pass with these changes. No new e2e spec: the
+  integration tests download every file through HTTP as the runtime role,
+  which covers more than a browser spec cheaply could.
+- The migration's down section was run on this workstream's own database
+  and the migration reapplied.
+- The `.xlsx` output was loaded with openpyxl (with warnings as errors) to
+  check it is a valid workbook; it has not been opened in Excel itself.
+
+## Open questions
+
+- P-new-R1: an HR Manager still sees employees' bank details on the employee
+  profile (`employee.sensitive.view`, audited). P12 covered report
+  downloads only. Should bank details on the profile also need
+  `payments.export`?
+- P-new-R2: the payment schedule lists employees with zero net pay
+  (`0.00`) among the payments, because that is what the payroll says. Should
+  they be left out of the payable list instead?
+- P-new-R3: amounts in the `.xlsx` schedule are text (exact two-place
+  decimals, as the brief asked and to keep floats out). Excel shows them as
+  "numbers stored as text" and will not sum them without conversion. Is that
+  acceptable, or do operators want number cells?
+- P-new-R4: "employee (number and name)" is two adjacent columns rather than
+  one combined cell. Confirm.
+- P-new-R5: previews of operator templates with typed-in rows also need
+  `payments.export` when the layout maps bank fields, for consistency with
+  the export from finalized payroll, although no stored data is revealed.
+  Confirm, or relax to the route's `payroll.view`.
+- S10 (unchanged): other employer costs in the employer-cost report.
+
+## Not done, and risks
+
+- Files changed outside the brief's list, each minimal: `routes/payroll-runs.ts`
+  (run JSON no longer returns NRC, tax and bank details), `routes/operations.ts`
+  (FNB file and bank-layout previews need `payments.export`), `Payroll.tsx`,
+  `Banking.tsx` and `exports.tsx` (hide buttons that would now always
+  fail), `test/authentication-routes.integration.test.ts` (Owner permission
+  count read from `rbac.ts` instead of a hardcoded 28) and
+  `test/helpers/payroll-fixture.ts` (optional distinct account numbers or no
+  bank details).
+- `SECURITY.md` does not list document access, so it is unchanged; the rule
+  lives in ADR 0019 and `docs/payroll-workflows.md`.
+- Behaviour changes to watch in review: Accountants lose the payments CSV,
+  bank-layout templates and the FNB form; the template export now returns
+  404 for an unknown template before checking that the run is finalized;
+  `documents/payments` no longer accepts `employeeId`.
+- The employer-cost PDF doesn't repeat its column headings on later pages.
