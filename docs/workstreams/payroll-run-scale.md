@@ -121,6 +121,66 @@ loads every active employee once from `GET
 and name only; RLS-scoped; at most the run limit, with `overLimit` when more
 are active) and pages the list in the browser, 100 at a time.
 
+## 4. Measured after the change
+
+Full table and the breakdown at 5,000 in `docs/performance.md`, "Payroll
+runs at scale". Summary (same busy machine; single runs, ±30 %):
+
+| Step      | 2,000 before | 300    | 5,000  |
+| --------- | ------------ | ------ | ------ |
+| Create    | 3.5 s        | 0.41 s | 4.5 s  |
+| Calculate | 40.4 s       | 1.09 s | 22.5 s |
+| Approve   | 16.0 s       | 0.41 s | 6.3 s  |
+| Finalize  | 12.4 s       | 0.36 s | 6.3 s  |
+
+At 5,000 calculation sends 104 statements (26,024 at 2,000 before) and no
+statement takes more than about 1.1 s. The 5,000 run passed `--check`, and
+its 30,000 stored component lines matched the result snapshots exactly.
+Register and payslips PDFs at 5,000 take 11–13 s and add about 130 MB of
+API memory each while built (peak RSS 0.73 GB): recorded as a risk, not
+redesigned.
+
+Performance tests: `scripts/perf/payroll-run-scale.mjs` (opt-in script,
+seeds its own fictional companies; ceilings and their reasoning in the
+script) and the always-on `payroll-run-batching.integration.test.ts`, which
+fails when a step's statements grow between a 10- and a 50-employee run.
+
+## 5. Bug found on the base branch: payroll overview timeout
+
+The 300-employee measurement run failed on `GET /payroll-overview` with a
+500 after 5.0 s. Cause: the "missing salaries" count, a correlated
+`NOT EXISTS`, was planned as nested loops for a newly imported company
+(statistics not yet analyzed) and visited every employment and salary of the
+company once per employee: 6.5 s at 300 (EXPLAIN ANALYZE, 11 million buffer
+hits). Unrelated to this branch's changes. The same query is on
+`3b662e5` and on `origin/feature/workforce-platform-next` (whose `runView`
+privacy change does not touch it), so it affects production as soon as a
+company of a few hundred employees is imported and opens the overview
+before autoanalyze runs. Fixed by comparing two uncorrelated sets (`NOT IN`
+and an `IN … IS TRUE` kept as a hashed sub-plan; both ids are NOT NULL, so
+the result is the same): 0.8 ms on the same data. Regression test
+`payroll-overview.integration.test.ts`: a fresh 250-employee import plus
+one employee without a salary, under a 1 s statement timeout; it passes
+with the fix and fails with the old query (checked by swapping it back).
+Merging with `feature/workforce-platform-next` will touch the same handler
+as its `runView` change; the counts query line itself is unchanged there.
+
+## 6. Left undone
+
+- The 2,000 run on the final code: the combined 300/2,000 run stopped at
+  the overview bug above, and the cutoff came before a rerun. The 2,000
+  column in `performance.md` is the pre-batching baseline plus an
+  intermediate batched measurement.
+- Run employee triggers are still per row and are now the largest database
+  cost (about 2 ms per employee on insert and update at 5,000; 10.8 s of a
+  22.5 s calculation). Converting them to statement-level checks like the
+  component ones would roughly halve calculation; it needs the reopen check
+  rewritten and its own rejection tests.
+- Run view and overview size (P-new-S1), lock-wait 500s (P-new-S2), pay
+  groups above 5,000 (P-new-S3): open questions below.
+- The 5,000-row run table in the web app was not changed (another agent
+  owns the screens).
+
 ## Open questions (for the lead to consolidate)
 
 - **P-new-S1** The run view (`GET …/payroll-runs/:runId`, also returned by
