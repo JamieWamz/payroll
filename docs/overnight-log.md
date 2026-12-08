@@ -61,6 +61,17 @@ follows; its correction is noted in run 2's timeline._
   with `payroll.view`. Sent to the reviewer. Its slot went to the
   5,000-employee work (`feature/payroll-run-scale`). ADR numbers reserved:
   0019 report access, 0020 Phase 2, 0021 scale.
+- Reports **approved** with five minor items, fixed by the lead in `ab07c99`
+  (Accountant preview note, audited annual-tax download, repeated PDF
+  headings, a stale type and comment) and merged (`51d93ce`). Its open
+  questions are now P24–P28.
+- 13:00–14:10 the redesign and scale agents stopped on the 5-hour usage
+  limit (reset 14:10). Resumed after the 15:00 cutoff for finishing only:
+  the redesign merges the integration branch and verifies (the Reports
+  screen is not started); the scale work finishes diagnosing a
+  `/payroll-overview` 500 at 300 employees and pushes what is verified.
+  The Phase 2 slice was not started before the cutoff; it stays as the
+  plan in `docs/phase-2-plan.md`.
 
 ## Final summary (1 December 2026, 02:40)
 
