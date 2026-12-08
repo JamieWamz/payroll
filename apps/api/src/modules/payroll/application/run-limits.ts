@@ -7,4 +7,4 @@
  * docs/performance.md). The domain allows more (`payroll-run.ts`); this is
  * the operational limit measured on the reference machine.
  */
-export const maximumEmployeesPerPayrollRun = 1_000;
+export const maximumEmployeesPerPayrollRun = 5_000;
