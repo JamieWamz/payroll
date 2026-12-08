@@ -289,6 +289,11 @@ async function measureRun(call, rulesId, employeeIds) {
     );
     record(name, result.measured, result.value);
   }
+  // The overview page embeds the latest run's full view.
+  const overview = await step('overview', () =>
+    call('GET', '/payroll-overview'),
+  );
+  record('overview', overview.measured, overview.value);
   return out;
 }
 

@@ -283,7 +283,7 @@ describe.runIf(url && migrationUrl)('payroll run batching', () => {
       ).rows.map((r) => r.line);
       const expected = (
         await migrator.query<{ line: string }>(
-          `SELECT re.employee_id || ':' || line->>'kind' || ':' || line->>'code' || ':' || (line->'amount'->>'minorUnits') AS line
+          `SELECT re.employee_id || ':' || (line->>'kind') || ':' || (line->>'code') || ':' || (line->'amount'->>'minorUnits') AS line
            FROM app.payroll_run_employees re, jsonb_array_elements(re.result_snapshot->'breakdown') AS line
            WHERE re.payroll_run_id = $1`,
           [runId],

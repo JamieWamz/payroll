@@ -380,18 +380,20 @@ describe.runIf(
       await client.query('ROLLBACK TO SAVEPOINT cancelled');
 
       // Finalized components are immutable, inserts included.
-      for (const status of ['approved', 'finalized'])
-        await client.query(
-          `UPDATE app.payroll_runs
-             SET status = $2,
-                 approved_by_membership_id = $3,
-                 approved_at = statement_timestamp(),
-                 finalized_by_membership_id = CASE WHEN $2 = 'finalized' THEN $3::uuid END,
-                 finalized_at = CASE WHEN $2 = 'finalized' THEN statement_timestamp() END,
-                 row_version = row_version + 1
-             WHERE id = $1`,
-          [fixture.runs.alpha, status, fixture.memberships.alpha],
-        );
+      await client.query(
+        `UPDATE app.payroll_runs
+           SET status = 'approved', approved_by_membership_id = $2,
+               approved_at = statement_timestamp(), row_version = row_version + 1
+           WHERE id = $1`,
+        [fixture.runs.alpha, fixture.memberships.alpha],
+      );
+      await client.query(
+        `UPDATE app.payroll_runs
+           SET status = 'finalized', finalized_by_membership_id = $2,
+               finalized_at = statement_timestamp(), row_version = row_version + 1
+           WHERE id = $1`,
+        [fixture.runs.alpha, fixture.memberships.alpha],
+      );
       await expectViolationAtSavepoint(
         client,
         insert(
