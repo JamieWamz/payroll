@@ -53,6 +53,8 @@ describe('Reports payment files (P12)', () => {
     render(<Reports base="/companies/c" csrf="t" permissions={reportsOnly} />);
     expect(await screen.findByText('Payroll register')).toBeTruthy();
     expect(screen.getByText('PAYE schedule')).toBeTruthy();
+    // The report row, not the metric of the same name.
+    expect(screen.getByRole('cell', { name: 'Employer cost' })).toBeTruthy();
     expect(screen.queryByText('Payment schedule')).toBeNull();
     expect(screen.queryByText('Payment instructions')).toBeNull();
   });

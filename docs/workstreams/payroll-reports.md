@@ -203,3 +203,36 @@ role, roles swapped with `reassignRole`:
   automatically and passes.
 - `Reports.test.tsx`: payment buttons hidden without `payments.export`,
   shown with it.
+
+## 4. Employer-cost report
+
+`GET /payroll-runs/:runId/documents/employer-cost?format=csv|pdf`
+(`reports.view`, finalized runs only, `no-store`, audited as
+`payroll.document-downloaded` with `kind=employer-cost`). Code in
+`modules/payroll/application/reports.ts`; button on Reports for everyone
+with `reports.view`.
+
+Per employee: employee number, name, gross pay, one column per employer
+contribution, and total employer cost; then a **Total** row and a note. No
+tax numbers, no bank details.
+
+### Decisions
+
+- **Contribution columns come from the snapshots.** Every
+  `employerContributions` code present in the run becomes a column, in the
+  order first seen (today `NAPSA-EMPLOYER` then `NHIMA-EMPLOYER`, labelled
+  "NAPSA employer" and "NHIMA employer"). Nothing is hardcoded, so whatever
+  the pinned verified configuration produced is shown and nothing is
+  dropped; an employee without a given code shows `0.00`, which is what the
+  snapshot says.
+- **Totals reconcile with the run.** Total employer cost is gross pay plus
+  every employer contribution, the same definition as the run's
+  `employerCost` total; tests check the total row equals the run's gross,
+  contributions and employer cost, and that each column sums to its total.
+- **S10 stays open.** The CSV note row and the PDF footer say the report
+  shows exactly the employer contributions in the finalized payroll, and
+  that other employer costs (such as any skills development levy) are left
+  out until an accountant answers S10.
+- **PDF** is A4 landscape with the employer's name, the run code, fixed
+  widths for number and name and equal widths for the amount columns, rows
+  sized to their wrapped height, new pages as needed.

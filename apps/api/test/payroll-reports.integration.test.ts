@@ -326,6 +326,94 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
     });
   });
 
+  describe('employer-cost report', () => {
+    interface RunView {
+      totals: Record<string, { amount: string }>;
+    }
+    it('lists gross pay and each employer contribution, reconciling with the run', async () => {
+      const response = await asRole('accountant', () =>
+        doc(finalizedRun, 'employer-cost'),
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['x-content-type-options']).toBe('nosniff');
+      expect(response.headers['content-disposition']).toBe(
+        `attachment; filename="employer-cost-${finalizedRun}.csv"`,
+      );
+      const rows = parseCsv(response.body);
+      expect(rows[0]).toEqual([
+        'Employee number',
+        'Employee name',
+        'Gross pay (ZMW)',
+        'NAPSA employer (ZMW)',
+        'NHIMA employer (ZMW)',
+        'Total employer cost (ZMW)',
+      ]);
+      expect(rows.slice(1, 4).map((row) => row.slice(0, 2))).toEqual([
+        ['R-001', 'Chanda Fixture'],
+        ['R-002', "'=Mutale Fixture"],
+        ['R-003', 'Bwalya Fixture'],
+      ]);
+      // Each employee's total is gross plus their contributions.
+      for (const row of rows.slice(1, 4)) {
+        const [gross, napsa, nhima, total] = row.slice(2).map(cents);
+        expect(gross! + napsa! + nhima!).toBe(total);
+      }
+      const view = (await get(`/payroll-runs/${finalizedRun}`)).json<RunView>();
+      const [, label, gross, napsa, nhima, total] = rows[4]!;
+      expect(rows[4]![0]).toBe('Total');
+      expect(label).toBe('3 employees');
+      expect(gross).toBe(view.totals['grossPay']!.amount);
+      expect(cents(napsa!) + cents(nhima!)).toBe(
+        cents(view.totals['employerContributions']!.amount),
+      );
+      expect(total).toBe(view.totals['employerCost']!.amount);
+      // Column sums equal the total row: nothing invented or dropped.
+      for (const column of [2, 3, 4, 5])
+        expect(
+          rows.slice(1, 4).reduce((sum, row) => sum + cents(row[column]!), 0n),
+        ).toBe(cents(rows[4]![column]!));
+      expect(rows[5]).toEqual([]);
+      expect(rows[6]![0]).toBe('Note');
+      expect(rows[6]![1]).toContain('S10');
+      expect(rows).toHaveLength(7);
+    });
+
+    it('gives the same figures as a PDF', async () => {
+      const response = await doc(finalizedRun, 'employer-cost', 'pdf');
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toBe('application/pdf');
+      expect(response.headers['cache-control']).toBe('no-store');
+      const text = pdfText(response.rawPayload);
+      const view = (await get(`/payroll-runs/${finalizedRun}`)).json<RunView>();
+      expect(text).toContain('EMPLOYER COST · REP-JAN');
+      expect(text).toContain(view.totals['employerCost']!.amount);
+      expect(text).toContain('R-003');
+      expect(text).toContain('S10');
+    });
+
+    it('is refused for unfinalized runs and other formats, and audited', async () => {
+      for (const format of ['csv', 'pdf'])
+        expect(
+          (await doc(approvedRun, 'employer-cost', format)).statusCode,
+        ).toBe(409);
+      expect(
+        (await doc(finalizedRun, 'employer-cost', 'xlsx')).statusCode,
+      ).toBe(400);
+      const events = await downloads('employer-cost');
+      expect(events).toContainEqual({
+        kind: 'employer-cost',
+        format: 'csv',
+        employees: 3,
+      });
+      expect(events).toContainEqual({
+        kind: 'employer-cost',
+        format: 'pdf',
+        employees: 3,
+      });
+    });
+  });
+
   describe('report access (P12)', () => {
     const tpins = ['2000000001', '2000000002', '2000000003'];
     const napsa = people.map((p) => `FIXTURE-NAPSA-${p.employeeNumber}`);
@@ -414,6 +502,8 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
         // Everything else an Accountant can read about the run.
         for (const [label, path] of [
           ['register CSV', `${run}/documents/register`],
+          ['employer-cost CSV', `${run}/documents/employer-cost`],
+          ['employer-cost PDF', `${run}/documents/employer-cost?format=pdf`],
           ['run detail', run],
           ['payroll overview', '/payroll-overview'],
           ['bank instructions', `${run}/banking/instructions`],

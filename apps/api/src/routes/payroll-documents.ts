@@ -19,6 +19,8 @@ import {
   type DocumentEntry,
 } from '../modules/payroll/application/documents.js';
 import {
+  employerCostCsv,
+  employerCostPdf,
   paymentSchedule,
   paymentScheduleCsv,
   paymentScheduleXlsx,
@@ -222,7 +224,14 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
     async (request, reply) => {
       const { companyId, runId, kind } = parse(
         runParams.extend({
-          kind: z.enum(['register', 'paye', 'napsa', 'nhima', 'payslips']),
+          kind: z.enum([
+            'register',
+            'paye',
+            'napsa',
+            'nhima',
+            'payslips',
+            'employer-cost',
+          ]),
         }),
         request.params,
       );
@@ -237,7 +246,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
       );
       const pdf = query.format === 'pdf' || kind === 'payslips';
       // Checked before reading anything, so a refused format is never audited.
-      if (pdf && kind !== 'register' && kind !== 'payslips')
+      if (pdf && !['register', 'payslips', 'employer-cost'].includes(kind))
         throw new ApiError(400, 'Choose CSV for statutory schedules.');
       const data = await withAuthorizedCompanyTransaction(
         options.database,
@@ -273,13 +282,18 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           return data;
         },
       );
-      const file = pdf
-        ? await payrollPdf(
-            kind === 'payslips' ? 'payslips' : 'register',
-            data.entries,
-            data.code,
-          )
-        : reportCsv(kind, data.entries);
+      const file =
+        kind === 'employer-cost'
+          ? pdf
+            ? await employerCostPdf(data.entries, data.code)
+            : employerCostCsv(data.entries)
+          : pdf
+            ? await payrollPdf(
+                kind === 'payslips' ? 'payslips' : 'register',
+                data.entries,
+                data.code,
+              )
+            : reportCsv(kind, data.entries);
       return sendDownload(reply, `${kind}-${runId}`, pdf ? 'pdf' : 'csv', file);
     },
   );

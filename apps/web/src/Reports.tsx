@@ -152,6 +152,32 @@ function ReportDetail({
                 PDF
               </ActionButton>,
             ],
+            [
+              'Employer cost',
+              'Gross pay plus each employer contribution, per employee, with totals',
+              <div className="inline-actions">
+                <ActionButton
+                  action={() =>
+                    download(
+                      `${base}/payroll-runs/${runId}/documents/employer-cost`,
+                      'employer-cost.csv',
+                    )
+                  }
+                >
+                  CSV
+                </ActionButton>
+                <ActionButton
+                  action={() =>
+                    download(
+                      `${base}/payroll-runs/${runId}/documents/employer-cost?format=pdf`,
+                      'employer-cost.pdf',
+                    )
+                  }
+                >
+                  PDF
+                </ActionButton>
+              </div>,
+            ],
             ...(canExportPayments
               ? [
                   [
