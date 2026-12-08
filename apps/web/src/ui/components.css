@@ -509,3 +509,17 @@
 .row-link:active:not(:disabled) {
   transform: none;
 }
+
+/*
+ * A region whose actions are not the page's primary task (a setting below
+ * the main list): its primary buttons are drawn as secondary, so the page
+ * keeps one primary action.
+ */
+.quiet-actions .btn--primary {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+.quiet-actions .btn--primary:hover {
+  background: var(--surface-sunken);
+}

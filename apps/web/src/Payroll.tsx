@@ -153,12 +153,15 @@ export function Payroll({
       ) : (
         <Loading error={error} />
       )}
-      <ProrationSetting
-        base={base}
-        csrf={csrf}
-        canView={can('company.view')}
-        canEdit={can('compensation.edit')}
-      />
+      {/* A setting, not the page's task: its save button is secondary. */}
+      <div className="quiet-actions">
+        <ProrationSetting
+          base={base}
+          csrf={csrf}
+          canView={can('company.view')}
+          canEdit={can('compensation.edit')}
+        />
+      </div>
     </div>
   );
 }
