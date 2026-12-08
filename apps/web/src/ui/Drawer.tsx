@@ -4,7 +4,8 @@ import './drawer.css';
 /**
  * Side sheet (768px+) or bottom sheet (phones) on the native <dialog>:
  * the browser traps focus and closes on Escape; focus returns to the
- * element that opened it.
+ * element that opened it, unless an action in the sheet has already moved
+ * focus to the page it opened.
  */
 export function Drawer({
   title,
@@ -40,7 +41,18 @@ export function Drawer({
     if (!dialog) return;
     const closed = () => {
       onClose();
-      if (opener.current instanceof HTMLElement) opener.current.focus();
+      // Choosing a page in the sheet moves focus to that page's heading
+      // before this (queued) close event arrives: leave it there. Escape,
+      // Close and the backdrop leave focus on the page body, in the sheet
+      // or already back on the opener, so it returns to the opener.
+      const active = document.activeElement;
+      const movedOn =
+        active !== null &&
+        active !== document.body &&
+        active !== opener.current &&
+        !dialog.contains(active);
+      if (!movedOn && opener.current instanceof HTMLElement)
+        opener.current.focus();
     };
     dialog.addEventListener('close', closed);
     return () => dialog.removeEventListener('close', closed);

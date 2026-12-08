@@ -469,6 +469,35 @@
   font-size: var(--text-small);
 }
 
+/* The invitation result is also a test hook (employee-payslip.spec). */
+.invitation-result p {
+  max-width: var(--reading-max);
+}
+
+/* Page helpers Reports and Banking still use until they are redesigned */
+.page-description {
+  max-width: var(--reading-max);
+  margin: 0 0 var(--space-6);
+  color: var(--text-muted);
+}
+.page-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.page-intro h2,
+.page-intro p {
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .page-intro > button {
+    width: 100%;
+  }
+}
+
 /* Older EntryForm screens on the design system */
 .section--plain.entry-form .form-fields:not(.form-fields--columns) {
   max-width: 32rem;

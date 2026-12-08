@@ -4,7 +4,8 @@
  * 360px and 1280px. A fictional school is seeded through the API (the same
  * every run), CDN photos are blocked, motion is reduced and fonts are
  * loaded; anything that changes between runs (per-run emails, the dates
- * invitations expire) is masked. Update the stored snapshots on purpose with
+ * invitations expire) is masked. It also checks where focus lands when the
+ * account sheet closes. Update the stored snapshots on purpose with
  * `npx playwright test tests/e2e/app-visual.spec.ts --update-snapshots`.
  */
 import { randomUUID } from 'node:crypto';
@@ -110,6 +111,30 @@ test('signed-in screens look as designed', async ({ browser }) => {
       owner.getByText('Mulenga Fixture', { exact: true }),
     ).toBeVisible();
     await check(owner, 'team');
+
+    // Focus after the account sheet: Escape returns to the account button;
+    // choosing a page leaves focus on that page's heading.
+    const trigger = owner.getByRole('button', {
+      name: /Account and settings/,
+    });
+    await trigger.focus();
+    await owner.keyboard.press('Enter');
+    const sheet = owner.getByRole('dialog', { name: 'Your account' });
+    await expect(sheet).toBeVisible();
+    await owner.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await owner.keyboard.press('Enter');
+    await sheet.getByRole('button', { name: 'Password and sign-in' }).click();
+    await expect(sheet).toBeHidden();
+    const heading = owner.getByRole('heading', {
+      level: 1,
+      name: 'Password and sign-in',
+    });
+    await expect(heading).toBeFocused();
+    // The dialog's close event arrives after navigation; focus must stay.
+    await owner.waitForTimeout(300);
+    await expect(heading).toBeFocused();
 
     const employee = await signIn(browser, school.employeeEmail);
     await expect(

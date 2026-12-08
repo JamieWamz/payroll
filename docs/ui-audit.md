@@ -310,7 +310,7 @@ removes everything. No screen scrolled sideways at 360 px.
 - **Account menu** (`audit-app-account-menu-360`): a floating sheet with no
   heading; not a dialog, so focus can leave it.
 
-### After: signed-in app (1 December 2026)
+### After: signed-in app (1 December 2026, captured again 8 December)
 
 Captured with `UI_AUDIT=1 UI_AUDIT_ONLY=app UI_AUDIT_PREFIX=after` into
 `docs/screenshots/after-app-<screen>-<width>.jpg`; this capture fails if any

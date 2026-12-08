@@ -27,7 +27,10 @@ contents` on small screens, so its header, navigation and foot become the
   "Account and settings" button at every width.
 - **One account sheet at every width.** The account menu is a `Drawer`
   (native `<dialog>`): focus moves in and is trapped, Escape and the
-  backdrop close it, focus returns to the trigger. On wide screens it opens
+  backdrop close it and focus returns to the trigger; choosing a page in
+  the sheet leaves focus on that page's heading (review fix, 8 December:
+  the sheet's close event used to pull focus back to the trigger after
+  navigation had moved it). On wide screens it opens
   from the left, next to its trigger at the foot of the rail. It holds the
   person's name and email, Edit profile (inline form), Password and
   sign-in, Notifications (with the unread count), the theme switch, About,
@@ -83,7 +86,10 @@ contents` on small screens, so its header, navigation and foot become the
 ## Before and after
 
 Screenshots: `docs/screenshots/audit-app-*` (before) and
-`docs/screenshots/after-app-*` (after), listed in `docs/ui-audit.md`.
+`docs/screenshots/after-app-*` (after), listed in `docs/ui-audit.md`. The
+after set was captured again on 8 December from the merged branch (it
+shows, for example, the employer-cost and payment-schedule rows on
+Reports).
 
 - **Shell** (`Workspace.tsx`, `ui/shell.css`): left rail from 1024px with
   logo, company, areas, then Notifications and the account button at its
@@ -152,6 +158,11 @@ friends), Get set up (`setup-*`), Reports and Banking (`bank-*`,
 `resource-row`, `table-wrap`, `card`), the statutory rules editor
 (`mapping-row`, `treatment-row`, `rule-parameters`) and element defaults
 those screens rely on. They can go once those screens move over.
+
+Three classes still in use lost their rules with the pruning and got small
+token-based ones in `ui/components.css` (review fix): `page-intro` and
+`page-description` (Reports and Banking) and `invitation-result` (People
+and Team; also a test hook in `employee-payslip.spec.ts`).
 
 ## Open questions
 
