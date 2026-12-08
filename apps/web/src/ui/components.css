@@ -382,7 +382,11 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  /* Amounts line up on the right, in tabular figures, on phones too. */
+  /* The label stays left; the amount lines up on the right, in tabular
+     figures, on phones too. */
+  .data-list td.is-numeric {
+    text-align: left;
+  }
   .data-list .is-numeric .data-list-value {
     text-align: right;
   }

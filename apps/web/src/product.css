@@ -302,10 +302,22 @@ progress {
 }
 .import-wizard {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-5) var(--space-4);
+}
+@media (min-width: 768px) {
+  .import-wizard {
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+}
+.import-wizard h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+.import-wizard .section-heading p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
 }
 .import-wizard h3 {
   margin: 20px 0 8px;
@@ -336,13 +348,13 @@ progress {
   font-size: 0.75rem;
 }
 .wizard-steps li[aria-current='step'] {
-  color: var(--ink);
-  font-weight: 600;
+  color: var(--text);
+  font-weight: var(--weight-strong);
 }
 .wizard-steps li[aria-current='step'] span,
 .wizard-steps li.complete span {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
   color: var(--accent-contrast);
 }
 .wizard-step-label {

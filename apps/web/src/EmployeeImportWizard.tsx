@@ -26,6 +26,7 @@ import {
   type WizardStep,
 } from './import-wizard';
 import type { CompanyProps } from './Workspace';
+import { Notice } from './ui/Feedback';
 
 const maxBytes = 5 * 1024 * 1024;
 const groupLabels: Record<FieldDefinition['group'], string> = {
@@ -175,9 +176,9 @@ export function EmployeeImportWizard({
       )}
 
       {error && (
-        <p className="notice error" role="alert">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
 
       {step === 'upload' && (
