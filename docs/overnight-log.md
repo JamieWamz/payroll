@@ -35,6 +35,20 @@ follows; its correction is noted in run 2's timeline._
   - The lead does the dependency upgrade and the Phase 2 plan.
   - Owner decisions P12, P13, S13/S14 and the dependency rule are in the
     decisions log.
+- 05:00 Dependency upgrade done on `feature/dependency-upgrades`
+  (`7b5efe5`, `0c7f105`): vite 8.4.0 and concurrently 10.0.7, both
+  minor/patch; no high or critical advisories remain (13 moderate). The full
+  suite was green apart from one more 1-second web-test timing flake, fixed
+  by giving async queries 5 s. Sent to the reviewer.
+- Around 06:30 every agent stopped on the account's **weekly** usage limit
+  (reset 4 December). Pushed so far: reports, 3 commits (draft review,
+  payment schedule with `payments.export`, P12 access); redesign, 6 commits
+  (audit, then wip commits for shell, Team, account, settings, People,
+  Payroll and My Work). Each worktree also held a little uncommitted work,
+  which was kept.
+- 8 December 09:20: resumed all three agents. New cutoff: no new work after
+  15:00 today. The 5,000-employee work and the Phase 2 slice start only if
+  a slot frees before then.
 
 ## Final summary (1 December 2026, 02:40)
 
