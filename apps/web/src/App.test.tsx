@@ -103,11 +103,7 @@ describe('authenticated payroll workspace', () => {
     render(<App />);
     await openSection('Reports', 'Filings');
     fireEvent.click(
-      await screen.findByText(
-        'PAYE export templates & reference guides',
-        {},
-        { timeout: 5000 },
-      ),
+      await screen.findByText('PAYE export templates & reference guides'),
     );
     fireEvent.change(await screen.findByLabelText('Template name'), {
       target: { value: 'PAYE review layout' },
@@ -550,11 +546,7 @@ describe('authenticated payroll workspace', () => {
     expect(screen.getByText(/No funds can be sent/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Filings' }));
     fireEvent.click(
-      await screen.findByText(
-        'PAYE export templates & reference guides',
-        {},
-        { timeout: 5000 },
-      ),
+      await screen.findByText('PAYE export templates & reference guides'),
     );
     expect(screen.getByText(/not certified return files/)).toBeInTheDocument();
     expect(
