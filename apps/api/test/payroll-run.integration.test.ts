@@ -366,7 +366,9 @@ describe.runIf(
       for (const statement of [
         `UPDATE app.payroll_run_components SET amount_minor_units = 1
            WHERE id = '${fixture.components.alpha}'`,
-        insert(line('c9000000-0000-4000-8000-0000000000a3', 'alpha', 'MEAL', 1)),
+        insert(
+          line('c9000000-0000-4000-8000-0000000000a3', 'alpha', 'MEAL', 1),
+        ),
       ]) {
         await client.query('SAVEPOINT cancelled_write');
         await expect(client.query(statement)).rejects.toMatchObject({
@@ -392,7 +394,9 @@ describe.runIf(
         );
       await expectViolationAtSavepoint(
         client,
-        insert(line('c9000000-0000-4000-8000-0000000000a4', 'alpha', 'MEAL', 1)),
+        insert(
+          line('c9000000-0000-4000-8000-0000000000a4', 'alpha', 'MEAL', 1),
+        ),
         'payroll_run_components_finalized_immutable',
       );
       await expectViolationAtSavepoint(
