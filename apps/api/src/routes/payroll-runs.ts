@@ -809,9 +809,10 @@ export const payrollRunRoutes: FastifyPluginAsync<{
  * Writes a calculation: per chunk of employees, one statement for the
  * employee snapshots, one to zero any earlier component lines and one
  * multi-row upsert of the new lines. The rows and values are exactly those
- * the per-employee statements wrote before; the row triggers still check
- * every row, and the run's status update afterwards still requires every
- * selected employee to be calculated (ADR 0006).
+ * the per-employee statements wrote before; the database still checks every
+ * written row (row triggers on run employees, statement-level checks on
+ * component lines, ADR 0021), and the run's status update afterwards still
+ * requires every selected employee to be calculated (ADR 0006).
  */
 async function storeCalculation(
   tx: TenantTransaction,

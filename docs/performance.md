@@ -114,7 +114,7 @@ The cleaning report listed 831 automatic changes for 250 rows.
 | Stored rows per sheet       | 300                      | `limits.ts` `storedRowsPerSheet`                          | Longer sheets are flagged `sheet-too-long`.                                                      |
 | Upload size                 | 5 MB                     | `limits.ts` `uploadBytes`                                 | Far above what 250 rows need (25–30 KB).                                                         |
 | Parse time / concurrency    | 5 s per parse, 2 at once | `limits.ts`                                               | Parsing 250 rows took well under the timeout.                                                    |
-| Employees per payroll run   | 1,000                    | `routes/payroll-runs.ts` (`employeeIds.max(1000)`)        | With one run per period, a company with more than 1,000 employees cannot run payroll (P-new-D3). |
+| Employees per payroll run   | 1,000, now 5,000         | `modules/payroll/application/run-limits.ts`               | Was 1,000 when measured. Raised to 5,000 with batched steps (ADR 0021); see "Payroll runs at scale". |
 | Employee list page          | 100                      | `routes/company-workforce.ts`                             | Fine; offsets up to 1,000,000.                                                                   |
 | Statement timeout           | 5 s per statement        | `DATABASE_STATEMENT_TIMEOUT_MS`                           | Not reached: payroll steps are many short statements in one transaction.                         |
 
@@ -136,7 +136,8 @@ of a few hundred employees). These are proposals, roughly in order of value.
      resolving it again.
    - Keep the import wizard as the path for bulk loading (250 employees in
      about 1 s per commit).
-2. **Payroll steps make several queries per employee (N+1).**
+2. **Payroll steps make several queries per employee (N+1).** Done on
+   2026-12-08 (ADR 0021, "Payroll runs at scale" below).
    - `prepareInputs` runs about 5 queries per employee: employment, salary,
      components, payroll details, and year-to-date history.
    - Calculate then runs 2 updates plus one insert per breakdown line (about 7) for each employee.
@@ -155,7 +156,8 @@ of a few hundred employees). These are proposals, roughly in order of value.
      `employees.find`, which is O(n²). It is cheap at 1,000 employees, but a
      `Map` would remove it.
 3. **The 1,000-employee run cap combined with one run per period** blocks
-   larger customers outright. Before raising the cap, fix item 2, because
+   larger customers outright. The cap is now 5,000 (owner decision P13);
+   above that, pay groups remain the open question. Before raising the cap, fix item 2, because
    calculate would take about 30 s at 2,000 employees in a single transaction
    that holds the company payroll lock. Alternatively, allow several runs per
    period (pay groups). This is a product decision (P-new-D3).
