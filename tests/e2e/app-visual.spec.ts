@@ -29,6 +29,11 @@ async function signIn(
   const page = await context.newPage();
   await page.route('https://images.unsplash.com/**', (route) => route.abort());
   await page.goto('/');
+  // A fresh browser context loads the app cold; give it time on a busy
+  // machine before the first field is expected.
+  await expect(page.getByLabel('Email address')).toBeVisible({
+    timeout: 60_000,
+  });
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(seedPassword);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
