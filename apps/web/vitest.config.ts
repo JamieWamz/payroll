@@ -13,6 +13,9 @@ export default defineConfig({
     css: { include: [/ui\/tokens\.css/] },
     environment: 'jsdom',
     restoreMocks: true,
+    // Above the 5 s async-query timeout in src/test/setup.ts, so a failing
+    // findBy reports Testing Library's error and DOM dump, not a bare timeout.
+    testTimeout: 15_000,
     setupFiles: ['./src/test/setup.ts'],
   },
 });
