@@ -50,6 +50,7 @@ export function Section({
   variant = 'card',
   children,
   className,
+  region = true,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -57,12 +58,18 @@ export function Section({
   variant?: 'card' | 'plain';
   children?: ReactNode;
   className?: string;
+  /**
+   * Named by its title, so it is a landmark region. Pass false for a
+   * passing message (an invitation link) whose title would otherwise also
+   * label every field inside it.
+   */
+  region?: boolean;
 }) {
   const id = useId();
   return (
     <section
       className={`section section--${variant}${className ? ` ${className}` : ''}`}
-      aria-labelledby={id}
+      aria-labelledby={region ? id : undefined}
     >
       <div className="section-head">
         <div>

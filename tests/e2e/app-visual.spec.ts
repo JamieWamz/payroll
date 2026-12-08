@@ -45,9 +45,11 @@ async function check(page: Page, name: string) {
   const mask = [
     page.locator('.account-trigger-text small'),
     page.locator('.person-cell small'),
-    page.getByRole('cell').filter({ hasText: /@example\.com/ }),
+    page.locator('td[data-label="Email"]'),
     page.locator('td[data-label="Expires"]'),
   ];
+  // No hover state from the last click.
+  await page.mouse.move(0, 0);
   for (const width of widths) {
     await page.setViewportSize({ width, height: width === 360 ? 780 : 860 });
     await expect(
@@ -100,7 +102,7 @@ test('signed-in screens look as designed', async ({ browser }) => {
 
     await owner.goto('/#Team');
     await expect(
-      owner.getByRole('cell', { name: 'Mulenga Fixture', exact: false }),
+      owner.getByText('Mulenga Fixture', { exact: true }),
     ).toBeVisible();
     await check(owner, 'team');
 

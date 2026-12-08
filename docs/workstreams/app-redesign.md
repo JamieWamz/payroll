@@ -126,6 +126,21 @@ Screenshots: `docs/screenshots/audit-app-*` (before) and
 - `ui-audit.spec.ts`: the finalized run is found by its "Payroll finalized"
   notice title.
 
+## Legacy CSS
+
+`styles.css` and `product.css` went from 54.7 KB to 27.8 KB (source, before
+gzip). Removed: every rule for classes no screen uses any more (the old
+sidebar, dashboard, `access-*` and `join-*` sign-in rules flagged in last
+night's review, account panel, page intros, tabs, toolbar, pagination,
+profile heading, a 580 px table minimum that made People scroll sideways
+on phones, the old company switcher, avatar, skip link and row hover).
+What remains is used by screens not yet redesigned: the import wizard
+(`wizard-*`, `row-card`, `column-card`, `sheet-rows`, `choice-list` and
+friends), Get set up (`setup-*`), Reports and Banking (`bank-*`,
+`resource-row`, `table-wrap`, `card`), the statutory rules editor
+(`mapping-row`, `treatment-row`, `rule-parameters`) and element defaults
+those screens rely on. They can go once those screens move over.
+
 ## Open questions
 
 ## Left undone

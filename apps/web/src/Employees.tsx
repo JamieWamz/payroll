@@ -955,7 +955,11 @@ function SelfServiceInvite({
   const [link, setLink] = useState('');
   if (link)
     return (
-      <Section title="Invitation link created" className="invitation-result">
+      <Section
+        title="Invitation link created"
+        className="invitation-result"
+        region={false}
+      >
         <p>
           We’ve emailed this link to {name}, and you can also send it yourself.
           It works once and expires in 48 hours. When {name} accepts, they see

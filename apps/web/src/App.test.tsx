@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { StrictMode } from 'react';
 import type { Session } from './api';
@@ -65,6 +65,28 @@ function json(value: unknown, status = 200) {
     headers: { 'content-type': 'application/json' },
   });
 }
+// The workspace loads each screen with React.lazy. In a test the first load
+// also compiles the module, which on a busy machine took longer than
+// findBy*'s one-second wait (the test then failed and passed on rerun).
+// Loading the screens once up front leaves each test waiting only on its
+// own rendering and mocked responses.
+beforeAll(async () => {
+  await Promise.all([
+    import('./Overview'),
+    import('./Setup'),
+    import('./Employees'),
+    import('./Payroll'),
+    import('./Reports'),
+    import('./Settings'),
+    import('./Team'),
+    import('./Banking'),
+    import('./exports'),
+    import('./About'),
+    import('./Notifications'),
+    import('./AccountSecurity'),
+    import('./MyWork'),
+  ]);
+}, 60_000);
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '/');

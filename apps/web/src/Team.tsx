@@ -129,6 +129,7 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
         <Section
           title="Invitation link created"
           className="invitation-result"
+          region={false}
           description="We’ve emailed this link to the team member. You can also share it with them directly. It expires in 48 hours and can be used once."
         >
           <div className="invitation-link">
