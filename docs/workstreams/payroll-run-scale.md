@@ -54,3 +54,86 @@ Where the time went:
 
 The fixed per-request cost (session, membership, permissions, audit) is
 about 10 statements and is not a factor.
+
+## 2. What changed (ADR 0021)
+
+- **Set-based reads.** Preparation loads employments, salaries, components,
+  payroll details and tax history once per chunk of 500 employees
+  (`payrollBatchSize`), groups them in memory and runs the same checks per
+  employee in selection order, so the first problem reported is unchanged.
+  The tax-history read now selects only the result snapshot (the input
+  snapshot was read and never used).
+- **Multi-row writes.** Creation inserts run employees with one
+  `INSERT … SELECT FROM unnest(…)` per chunk. Calculation updates snapshots,
+  zeroes earlier lines and upserts the new lines with one statement each per
+  chunk (`storeCalculation`). A calculation can never collapse two lines with
+  the same kind and code: that now fails loudly instead of the last one
+  silently winning (it cannot happen with the current calculator).
+- **Stale statistics.** Right after a bulk import, autoanalyze has not yet
+  run, so the planner estimated one row per company and joined every
+  employee of the company against every selected employment (2 s per chunk
+  at 2,000). Reads that join from the selected ids now drive from
+  `unnest($1)`: one index probe per employee whatever the statistics say
+  (102 ms → 4.6 ms for 300 employees on the same data).
+- **Component triggers.** The two component row triggers cost 0.33 ms per
+  line and a recalculation fires them three times per line. They are now
+  statement-level checks over the transition table (migration
+  `20261223000000`), with the same rules, errors and constraint names in the
+  same order. A first version that joined from the transition table was
+  slower than the row triggers (the planner re-filtered `id = ANY(array)`
+  per written row); the final one first finds the runs and run employees
+  that break a rule (normally none) and only then looks at the written rows.
+  1,800-line upsert: 1.48 s → 0.24 s. Identity changes still fail per row,
+  through the original functions behind a `WHEN` clause.
+  `payroll-run.integration.test.ts` proves that a multi-row statement with
+  one bad row is rejected whole, on insert, upsert and update, for cancelled,
+  finalized and uncalculated cases.
+- **Run employee triggers stay per row.** They fire once per employee (not
+  per line) and cost about 0.65 ms per employee in calculation, about 3 s at
+  5,000. Converting them would also need the reopen check
+  (`components_cleared`) rewritten; not worth the risk now.
+- **Less JSON work.** `loadRun` decodes snapshots only when a caller reads
+  the entries (approve and finalize never do), and the run view decodes each
+  outcome once and only the identity and proration parts of each input
+  (the rest is the pinned statutory configuration). The domain checks use a
+  `Set` for selected employees and serialize the run's statutory snapshot
+  once per batch instead of once per employee.
+- **Limit.** `maximumEmployeesPerPayrollRun = 5_000` in
+  `modules/payroll/application/run-limits.ts`, used by the route.
+
+## 3. Other caps checked for a 5,000-employee run
+
+| Cap                                         | Value                 | At 5,000                                                        | Action                                   |
+| ------------------------------------------- | --------------------- | --------------------------------------------------------------- | ---------------------------------------- |
+| Fastify `bodyLimit`                         | 1 MB                  | Create request is about 195 KB (5,000 UUIDs)                    | None                                     |
+| Nginx `client_max_body_size` (web and host) | 1 MB                  | Same                                                            | Comment added                            |
+| Nginx `proxy_read_timeout` (web and host)   | 60 s default          | Steps measured below; slower hosts need room                    | Raised to 120 s for the API and the host |
+| Statement timeout                           | 5 s                   | Largest single statement (one chunk) well under 1 s             | None                                     |
+| Pool                                        | 10 connections        | One step holds one connection for its duration                  | None; see open questions                 |
+| Advisory lock wait                          | statement timeout 5 s | A second payroll request for the same company waits on the lock | Pre-existing; see open questions         |
+| Web run form                                | first 100 only        | Preselected only the first page of 100 active employees         | New `GET …/payroll-run-candidates`       |
+| Web run table                               | all rows              | Renders every employee of the run (5,000 rows)                  | Left; see open questions                 |
+
+The run form used to preselect only the 100 employees on its first page and
+said "People to pay: 100 of 100 active" for a 2,000-employee company. It now
+loads every active employee once from `GET
+/companies/:companyId/payroll-run-candidates` (`payroll.create`; id, number
+and name only; RLS-scoped; at most the run limit, with `overLimit` when more
+are active) and pages the list in the browser, 100 at a time.
+
+## Open questions (for the lead to consolidate)
+
+- **P-new-S1** The run view (`GET …/payroll-runs/:runId`, also returned by
+  calculate, approve and finalize) is about 2.8 KB per employee: about 14 MB
+  at 5,000, and the payroll overview embeds the latest run's whole view to
+  show its totals and head count. Should the run view be paginated or
+  summarised (totals plus a paged employee list)? It needs API and screen
+  changes, which another agent owns.
+- **P-new-S2** A step holds one pooled connection and the company payroll
+  lock for its whole duration (well under a minute at 5,000). Concurrent
+  payroll requests for the same company wait on the lock and fail after the
+  5 s statement timeout with a 500 rather than a clear 409. Return a "payroll
+  is busy" 409 instead (`lock_timeout` plus error mapping)?
+- **P-new-S3** Above 5,000 active employees a company cannot pay everyone,
+  because a period has one run. Pay groups (several runs per period) remain
+  the route beyond that (open question P-new-D3).
