@@ -30,6 +30,7 @@ import {
   money,
   payableEmployment,
 } from '../modules/payroll/application/preparation.js';
+import { maximumEmployeesPerPayrollRun } from '../modules/payroll/application/run-limits.js';
 import { DomainError } from '../shared/domain/domain-error.js';
 import { parseEntityId } from '../shared/domain/entity-id.js';
 import { parseInstant } from '../shared/domain/instant.js';
@@ -344,7 +345,10 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           .object({
             payrollPeriodId: z.uuid(),
             statutoryConfigurationId: z.uuid(),
-            employeeIds: z.array(z.uuid()).min(1).max(1000),
+            employeeIds: z
+              .array(z.uuid())
+              .min(1)
+              .max(maximumEmployeesPerPayrollRun),
           })
           .strict(),
         request.body,
