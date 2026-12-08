@@ -54,3 +54,10 @@ any calculator must satisfy.
   tenant resolution, transactions, and audit-event writes are integrated.
 - Payslips, bank exports, statutory reports, corrections, and reversals remain
   later workflows built from finalized snapshots.
+
+## Later changes
+
+- ADR 0021 (2026-12-08) sets the per-run limit at 5,000 employees and
+  batches each step's reads and writes; the component lifecycle triggers
+  became equivalent statement-level checks. The decisions above are
+  unchanged.

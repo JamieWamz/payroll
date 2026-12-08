@@ -285,6 +285,134 @@ describe.runIf(
     }
   });
 
+  // The component rules run once per statement (20261223000000): every
+  // statement that writes a bad row is rejected as a whole, on insert,
+  // upsert and update alike.
+  it('rejects whole component statements that write any bad row', async () => {
+    const client = await requireMigrationPool().connect();
+    const line = (
+      id: string,
+      company: 'alpha' | 'beta',
+      code: string,
+      amount: number,
+    ) =>
+      `('${id}', '${fixture.companies[company]}', '${fixture.runEmployees[company]}', '${fixture.runs[company]}', '${code}', 'earning', ${amount}, 'ZMW', 2)`;
+    const insert = (...lines: string[]) =>
+      `INSERT INTO app.payroll_run_components (
+         id, company_id, payroll_run_employee_id, payroll_run_id,
+         code, kind, amount_minor_units, currency, currency_scale
+       ) VALUES ${lines.join(', ')}`;
+    const extra = 'c9000000-0000-4000-8000-0000000000a1';
+    const other = 'c9000000-0000-4000-8000-0000000000a2';
+    try {
+      await client.query('BEGIN');
+      // Selected, not calculated: every line is refused.
+      await expectViolationAtSavepoint(
+        client,
+        insert(
+          line(extra, 'alpha', 'HOUSING', 100),
+          line(other, 'alpha', 'TRANSPORT', 100),
+        ),
+        'payroll_run_components_calculated_employee',
+      );
+      await calculateAlphaRun(client);
+      // One good line (alpha is calculated) and one bad line (beta is only
+      // selected): the statement is refused and writes nothing.
+      await expectViolationAtSavepoint(
+        client,
+        insert(
+          line(extra, 'alpha', 'HOUSING', 100),
+          line(other, 'beta', 'HOUSING', 100),
+        ),
+        'payroll_run_components_calculated_employee',
+      );
+      expect(
+        (
+          await client.query(
+            'SELECT id FROM app.payroll_run_components WHERE id = ANY($1::uuid[])',
+            [[extra, other]],
+          )
+        ).rowCount,
+      ).toBe(0);
+      // Good statements pass: a multi-row upsert and a bulk zeroing update.
+      await client.query(
+        `${insert(
+          line(extra, 'alpha', 'HOUSING', 100),
+          line(other, 'alpha', 'BASE', 120000),
+        )} ON CONFLICT (company_id, payroll_run_employee_id, kind, code)
+           DO UPDATE SET amount_minor_units = EXCLUDED.amount_minor_units`,
+      );
+      await client.query(
+        'UPDATE app.payroll_run_components SET amount_minor_units = 0 WHERE payroll_run_id = $1',
+        [fixture.runs.alpha],
+      );
+      // Identity columns stay immutable, row by row.
+      await expectViolationAtSavepoint(
+        client,
+        `UPDATE app.payroll_run_components
+           SET created_at = created_at - interval '1 day'
+           WHERE id = '${fixture.components.alpha}'`,
+        'payroll_run_components_identity_immutable',
+      );
+
+      // Cancelled payroll evidence is immutable.
+      await client.query('SAVEPOINT cancelled');
+      await client.query(
+        `UPDATE app.payroll_runs
+           SET cancelled_at = statement_timestamp(), cancellation_reason = 'Test'
+           WHERE id = $1`,
+        [fixture.runs.alpha],
+      );
+      for (const statement of [
+        `UPDATE app.payroll_run_components SET amount_minor_units = 1
+           WHERE id = '${fixture.components.alpha}'`,
+        insert(
+          line('c9000000-0000-4000-8000-0000000000a3', 'alpha', 'MEAL', 1),
+        ),
+      ]) {
+        await client.query('SAVEPOINT cancelled_write');
+        await expect(client.query(statement)).rejects.toMatchObject({
+          code: '23514',
+          message: 'cancelled payroll evidence is immutable',
+        });
+        await client.query('ROLLBACK TO SAVEPOINT cancelled_write');
+      }
+      await client.query('ROLLBACK TO SAVEPOINT cancelled');
+
+      // Finalized components are immutable, inserts included.
+      await client.query(
+        `UPDATE app.payroll_runs
+           SET status = 'approved', approved_by_membership_id = $2,
+               approved_at = statement_timestamp(), row_version = row_version + 1
+           WHERE id = $1`,
+        [fixture.runs.alpha, fixture.memberships.alpha],
+      );
+      await client.query(
+        `UPDATE app.payroll_runs
+           SET status = 'finalized', finalized_by_membership_id = $2,
+               finalized_at = statement_timestamp(), row_version = row_version + 1
+           WHERE id = $1`,
+        [fixture.runs.alpha, fixture.memberships.alpha],
+      );
+      await expectViolationAtSavepoint(
+        client,
+        insert(
+          line('c9000000-0000-4000-8000-0000000000a4', 'alpha', 'MEAL', 1),
+        ),
+        'payroll_run_components_finalized_immutable',
+      );
+      await expectViolationAtSavepoint(
+        client,
+        `UPDATE app.payroll_run_components SET amount_minor_units = 1
+           WHERE payroll_run_id = '${fixture.runs.alpha}'`,
+        'payroll_run_components_finalized_immutable',
+      );
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
   it('can return a calculated run to draft only after clearing results', async () => {
     const client = await requireMigrationPool().connect();
     try {

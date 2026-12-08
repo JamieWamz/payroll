@@ -18,7 +18,13 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
    dates and rounding before recording verification. Use **Use 2026 rates** to prefill a dated draft, then save and
    verify it after reviewing the evidence and company component treatments. Invalid monthly parameter structures are rejected on creation.
 5. Choose **Payroll → Prepare payroll**, the full monthly period, verified rules
-   and employees (starters and leavers are prorated, see below). Calculate, inspect per-person breakdowns and resolve exceptions.
+   and employees (starters and leavers are prorated, see below). Everyone active
+   is selected by default. One run takes at most 5,000 employees, and a period has
+   one run, so a company above 5,000 active employees cannot yet pay everyone in a
+   month (the form says so). Calculate, inspect per-person breakdowns and resolve
+   exceptions. Each step (calculate, approve, finalize) is one all-or-nothing
+   transaction; at 5,000 employees calculation takes well under a minute on the
+   reference machine (`docs/performance.md`).
 6. Finalize after confirming review. Source changes invalidate the review and
    require recalculation. Missing employee or employer statutory identifiers block
    finalization. Company mutations share a transaction lock with finalization.
