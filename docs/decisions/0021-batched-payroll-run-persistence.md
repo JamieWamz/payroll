@@ -39,7 +39,10 @@ company payroll lock and one pooled connection.
   (migration `20261223000000`). They first find the runs or run employees
   that break a rule from the distinct ids written, then match them to the
   written rows. Identity changes are still rejected per row by the original
-  functions, now fired only when an identity column changes (`WHEN`). Run
+  functions, now fired only when an identity column changes (`WHEN`).
+  One deliberate difference: `INSERT … ON CONFLICT DO NOTHING` onto a
+  finalized or cancelled run's lines now succeeds without writing anything,
+  where the old row trigger rejected it; no stored row can change either way. Run
   employee and run triggers stay per row: they fire once per employee, not
   once per line.
 - The run view and `loadRun` decode each snapshot once and only when needed.

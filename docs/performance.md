@@ -212,7 +212,8 @@ component lines). Single runs: treat numbers as ±30 %.
 "2,000, before" is the code before batching, with the limit lifted locally.
 The 2,000 run on the final code did not complete (the overview failed, see
 below); an intermediate batched build measured calculate 20 s, approve
-2.7 s and finalize 2.5 s at 2,000.
+2.7 s and finalize 2.5 s at 2,000. **A 2,000-employee measurement on the final code is still
+owed**; run `scripts/perf/payroll-run-scale.mjs` at 2,000 and record it here.
 
 Where the time goes now, at 5,000:
 
