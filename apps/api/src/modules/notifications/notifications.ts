@@ -6,6 +6,9 @@ import type { Permission } from '../identity-access/domain/rbac.js';
 export const notificationKinds = [
   'payroll.approved',
   'payroll.finalized',
+  'profile.change-requested',
+  'profile.change-approved',
+  'profile.change-rejected',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

@@ -25,6 +25,7 @@ import { employeeLoginRoutes } from './routes/employee-logins.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
 import { mfaRoutes } from './routes/mfa.js';
 import { notificationRoutes } from './routes/notifications.js';
+import { profileRequestRoutes } from './routes/profile-requests.js';
 import {
   createDataKeyring,
   type DataKeyring,
@@ -142,6 +143,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(notificationRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(profileRequestRoutes, {
     database,
     environment,
     prefix: '/api',
