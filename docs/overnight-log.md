@@ -2,7 +2,7 @@
 
 ## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
 
-### Run 2 final summary (8 December 2026, 17:10)
+### Run 2 final summary (8 December 2026, updated 22:30)
 
 Everything is on `feature/workforce-platform-next`, stacked on
 `feature/workforce-platform` (`1491c46`). Propose it as a pull request into
@@ -51,12 +51,31 @@ before it was merged with `--no-ff`.
   - Playwright visual checks;
   - before and after screenshots at 360 and 1280 px with fictional data:
     `docs/screenshots/audit-app-*` before and `after-app-*` after.
-- **Phase 2:** plan only (`docs/phase-2-plan.md`). The first slice (profile
-  changes with HR review, and notifications) was not started: the weekly
-  usage limit stopped the run for a week and the cutoff came first.
+- **Dependency advisory** (`ce8e642`): `cross-spawn` 7.0.6 → 7.1.2
+  (through eslint, development only), for a critical Windows-only advisory
+  found after the first summary. Lockfile only.
+- **Phase 2, slice 1** (`6ee3604`, ADR 0020), started after the owner said
+  to continue:
+  - **Employees** see their contact details, next of kin and pay bank
+    account in My Work (last four account digits only), and suggest
+    changes. Nothing they type changes a record.
+  - **HR** reviews changes on People: current and proposed values side by
+    side, approve, or a reason the employee sees. Nobody reviews their own
+    change. HR reads contact details from the person's profile (audited).
+  - **Bank changes** email the employee's sign-in address when requested
+    and decided. Approval is version-checked and makes open payrolls stale.
+    Archiving the employee or disabling the login withdraws pending
+    requests.
+  - **Notifications** in-app and by email, with ids and section only.
+  - Independently reviewed: changes required (the access-ends gap above,
+    the version check, the HR panel and smaller items), fixed and verified.
+  - Slice 2 (leave, documents) stays deferred.
 
-**Test status.** One full run on `4660426`, stage by stage with
-`--maxWorkers=1`. Every stage passed:
+**Test status.** The first summary's run was on `4660426`, stage by stage
+with `--maxWorkers=1`; every stage passed. Since then the cross-spawn branch
+and the Phase 2 branch each had their own full run, all green after reruns
+of load-timing flakes (Phase 2: API 583, web 150, e2e 15 passed). The
+first-summary run:
 
 | Stage                            | Result                                                           |
 | -------------------------------- | ---------------------------------------------------------------- |
@@ -78,9 +97,14 @@ P29; it passes on rerun.
   - P24–P28: payment schedule details;
   - P29–P32: session row lock, run view size, the busy-payroll 500 and
     pay groups above 5,000;
-  - P33–P35: redesign navigation and the typed-in rate summary.
+  - P33–P35: redesign navigation and the typed-in rate summary;
+  - P36: reverting an import after the employee has a login (a 500,
+    pre-existing);
+  - P37–P38: entering contact details directly, and whether HR Managers
+    may approve bank changes.
 - **Still open, with the in-app note:** S13 and S14.
-- **Most worth the owner's time:** P21 and P22, before Phase 2 starts.
+- **Most worth the owner's time:** P21, P22 and P38, the bank-change and
+  next-of-kin rules now that slice 1 exists.
 
 **Risks.**
 
@@ -101,27 +125,30 @@ P29; it passes on rerun.
     redesigned;
   - the statutory rules screen shows a typed-in 2026 rate summary (P34),
     display only, not used in calculation.
-- **Dependencies:** runtime dependencies have no advisories. Development
-  dependencies have 13 moderate advisories and, not reported at the
-  1 December upgrade, one critical: `cross-spawn` 7.0.6 (through eslint; command
-  injection on Windows only; GHSA-ghv9-86vm-4v8m). A minor bump to 7.1.2
-  fixes it. It was found after the cutoff, so it is not applied; it is the
-  first follow-up, with a full suite run.
+- **Dependencies:** runtime dependencies have no advisories; development
+  dependencies have 13 moderate ones. The critical `cross-spawn` advisory is
+  fixed.
+- **Bank-change requests:** proposed account numbers are stored
+  unencrypted, like the live ones (P4). One reviewer plus an email alert is
+  the only control (P21).
 
 **Review these three first.**
 
-1. **Report access and the privacy fix:** ADR 0019,
+1. **Bank-change controls:** ADR 0020, migrations `20261224000000` and
+   `20261225000000`, and `apps/api/src/routes/profile-requests.ts`. This is
+   the payroll-diversion path: decide P21 and P38.
+2. **Report access and the privacy fix:** ADR 0019,
    `20261220000000_payments_export_permission.sql`, and
    `apps/api/src/modules/payroll/application/reports.ts`. Check that P12
    is what you meant: Accountants see TPIN, NAPSA and NHIMA, never bank
    accounts.
-2. **Batched persistence:** ADR 0021 and
-   `20261223000000_payroll_component_statement_checks.sql`. These are the
-   new statement-level checks guarding finalized payroll; their rejection
-   tests are in `payroll-run.integration.test.ts`.
-3. **The redesigned screens:** compare `docs/screenshots/audit-app-*` with
-   `after-app-*`, especially Payroll and My Work at 360 px, then decide
-   P33–P35.
+3. **Batched persistence:** ADR 0021 and
+   `20261223000000_payroll_component_statement_checks.sql`, the new
+   statement-level checks guarding finalized payroll (rejection tests in
+   `payroll-run.integration.test.ts`).
+
+Then look at the screens on a phone: `docs/screenshots/audit-app-*` against
+`after-app-*`, and decide P33–P35.
 
 Run 1's summary follows; its correction is noted in run 2's timeline.
 
@@ -202,6 +229,17 @@ Run 1's summary follows; its correction is noted in run 2's timeline.
 - 17:00 One full suite run on `4660426`: every stage green (see the
   summary). Open questions P33–P35 and the run's decisions recorded; P12
   and P13 marked answered.
+- 21:04 The machine rebooted; the scratchpad was lost again. Helper
+  scripts now live in `/home/jamie/payroll-worktrees/tools/` with their
+  lock and logs under `tools/run/`. The database container had been
+  removed earlier (data volume intact) and was started again.
+- On the owner's "continue": `cross-spawn` fixed (`22b82fb`, merged
+  `ce8e642`); its first e2e run timed out under load, the rerun passed.
+- Phase 2 slice 1 on `feature/employee-profile-requests`: API (`7a022f3`),
+  web and docs (`0cc0c28`), review fixes (`5a51e7d`), merged `6ee3604`.
+- The owner asked to see the app on a phone: a preview of this branch runs
+  on the LAN at port 5180 (API 3200) against the local database, separate
+  from the test ports.
 
 ## Final summary (1 December 2026, 02:40)
 
