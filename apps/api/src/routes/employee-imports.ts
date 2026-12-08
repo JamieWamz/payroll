@@ -25,7 +25,7 @@ import {
 } from '../modules/workforce/import/fields.js';
 import {
   ImportFileError,
-  importFileErrorMessages,
+  importFileErrorMessage,
   importLimits,
 } from '../modules/workforce/import/limits.js';
 import {
@@ -49,7 +49,10 @@ import {
   readUpload,
   uploadKind,
 } from '../modules/workforce/import/read-upload.js';
-import type { ParsedWorkbook } from '../modules/workforce/import/workbook.js';
+import type {
+  ImportFileKind,
+  ParsedWorkbook,
+} from '../modules/workforce/import/workbook.js';
 import { parseEntityId } from '../shared/domain/entity-id.js';
 import {
   createDateInterval,
@@ -77,7 +80,7 @@ interface DraftRecord {
   revision: number;
   fileName: string;
   fileSha256: string;
-  fileKind: 'xlsx' | 'csv';
+  fileKind: ImportFileKind;
   workbook: ParsedWorkbook | null;
   state: ImportState;
   expiresAt: Date;
@@ -86,6 +89,8 @@ interface DraftRecord {
 
 const uploadContentTypes = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/pdf',
   'text/csv',
   'application/vnd.ms-excel',
   'application/octet-stream',
@@ -191,7 +196,7 @@ export function zambiaToday(now = new Date()): string {
 
 function sanitizeFileName(
   header: unknown,
-  kind: 'xlsx' | 'csv' | undefined,
+  kind: ImportFileKind | undefined,
 ): string {
   let name = typeof header === 'string' ? header : '';
   try {
@@ -249,11 +254,11 @@ function authorize<Result>(
   );
 }
 
-function fileError(error: unknown): never {
+function fileError(error: unknown, kind?: ImportFileKind): never {
   if (error instanceof ImportFileError) {
     const status =
       error.code === 'FILE_TOO_LARGE' ? 413 : error.code === 'BUSY' ? 503 : 422;
-    throw new ApiError(status, importFileErrorMessages[error.code]);
+    throw new ApiError(status, importFileErrorMessage(error.code, kind));
   }
   throw error;
 }
@@ -578,7 +583,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
       if (!(request.body instanceof Buffer))
         throw new ApiError(
           415,
-          'Upload an Excel workbook (.xlsx) or CSV file.',
+          'Upload an Excel workbook (.xlsx), a CSV file, a Word document (.docx) or a PDF.',
         );
       const bytes = new Uint8Array(request.body);
       const rawName = request.headers['x-import-file-name'];
@@ -593,7 +598,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
       try {
         workbook = await readUpload(bytes, kind);
       } catch (error) {
-        fileError(error);
+        fileError(error, kind);
       }
       void purge();
       const result = await authorize(

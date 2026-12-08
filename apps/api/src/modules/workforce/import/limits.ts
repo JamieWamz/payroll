@@ -24,6 +24,15 @@ export const importLimits = Object.freeze({
   workerOldGenerationMb: 128,
   workerYoungGenerationMb: 16,
   workerStackMb: 4,
+  /**
+   * PDF.js needs more room and time than the XML readers. Measured on
+   * 8 December 2026: a 30-page, 300-employee PDF ran out of memory at 64,
+   * 96 and 128 MB and read in about 6 s at 256 MB (ADR 0022). One PDF at a
+   * time keeps the worst case at 256 MB.
+   */
+  pdfWorkerOldGenerationMb: 256,
+  pdfWorkerTimeoutMs: 15_000,
+  concurrentPdfParses: 1,
   concurrentParses: 2,
   fileNameCharacters: 160,
   fixes: 2000,
@@ -37,6 +46,11 @@ export const importLimits = Object.freeze({
    */
   undoStatementTimeoutMs: 30_000,
   columnMemoryEntries: 300,
+  /** Word documents (ADR 0022): tables read, like sheets. */
+  docxTables: 30,
+  /** PDF (ADR 0022): pages and positioned text pieces read. */
+  pdfPages: 30,
+  pdfTextItems: 60_000,
 });
 
 export type ImportFileErrorCode =
@@ -58,7 +72,18 @@ export type ImportFileErrorCode =
   | 'BUSY'
   | 'CSV_INVALID'
   | 'EMPTY_FILE'
-  | 'FILE_TOO_LARGE';
+  | 'FILE_TOO_LARGE'
+  | 'NOT_DOCX'
+  | 'DOCX_LEGACY_OR_ENCRYPTED'
+  | 'DOCX_MACRO_ENABLED'
+  | 'NO_TABLES'
+  | 'TOO_MANY_TABLES'
+  | 'NOT_PDF'
+  | 'PDF_INVALID'
+  | 'PDF_ENCRYPTED'
+  | 'PDF_NO_TEXT'
+  | 'PDF_NO_TABLE'
+  | 'PDF_TOO_MANY_PAGES';
 
 /** Carries only a code: messages never include file contents. */
 export class ImportFileError extends Error {
@@ -68,6 +93,9 @@ export class ImportFileError extends Error {
   }
 }
 
+const saveAsDocxLower =
+  'in Word choose File → Save As → Word Document (.docx) and upload that file.';
+const saveAsDocx = `In Word choose File → Save As → Word Document (.docx), then upload that file.`;
 const saveAsXlsx =
   'In Excel choose File → Save As → Excel Workbook (.xlsx), then upload that file.';
 
@@ -101,4 +129,61 @@ export const importFileErrorMessages: Readonly<
     "We couldn't read this CSV file. Check that quoted values are closed, or upload the Excel workbook instead.",
   EMPTY_FILE: 'This file is empty.',
   FILE_TOO_LARGE: `Choose a file smaller than ${importLimits.uploadBytes / 1024 / 1024} MB.`,
+  NOT_DOCX: `This file isn't a Word document (.docx). ${saveAsDocx}`,
+  DOCX_LEGACY_OR_ENCRYPTED: `This looks like an old .doc file or a password-protected document. Remove any password, then ${saveAsDocxLower}`,
+  DOCX_MACRO_ENABLED: `Documents with macros (.docm) aren't accepted. ${saveAsDocx}`,
+  NO_TABLES:
+    'This Word document has no tables. Put the employee list in a table, or upload the Excel template instead.',
+  TOO_MANY_TABLES: `This Word document has more than ${importLimits.docxTables} tables. Copy the employee table into a new document and upload that.`,
+  NOT_PDF: "This file isn't a PDF.",
+  PDF_INVALID:
+    "We couldn't read this PDF. Save it again from the program that made it, or upload an Excel or Word version.",
+  PDF_ENCRYPTED:
+    'This PDF is password-protected. Save a copy without the password and upload that.',
+  PDF_NO_TEXT:
+    'This PDF is a scanned image, so there is no text to read. Export the list from your payroll system as Excel or as a PDF with text, or type it into the template.',
+  PDF_NO_TABLE:
+    "We couldn't find a table with column headings in this PDF. Check it has headings such as Name, Employee number and Salary, or upload an Excel or Word version.",
+  PDF_TOO_MANY_PAGES: `This PDF has more than ${importLimits.pdfPages} pages. Upload only the pages with the employee list.`,
 });
+
+/** Messages for the shared package errors, worded for a Word document. */
+const docxMessages: Partial<Record<ImportFileErrorCode, string>> = {
+  ZIP_INVALID: `This document is damaged or uses an unsupported format. ${saveAsDocx}`,
+  ZIP_ENCRYPTED:
+    'This document is password-protected. Remove the password, then upload it again.',
+  ZIP_TOO_MANY_ENTRIES:
+    'This document contains too many parts (images or embedded files). Copy the employee table into a new document and upload that.',
+  ZIP_TOO_LARGE:
+    'This document expands to more data than we can safely read. Copy the employee table into a new document and upload that.',
+  ZIP_RATIO:
+    'This document contains unusually repetitive data. Copy the employee table into a new document and upload that.',
+  XML_INVALID: `We couldn't read this document. ${saveAsDocx}`,
+  XML_DOCTYPE: `This document contains content we don't accept. ${saveAsDocx}`,
+  TOO_COMPLEX:
+    'This document is too complex to read safely. Copy the employee table into a new document and upload that.',
+  TIMEOUT:
+    'Reading this document took too long. Copy the employee table into a new document and upload that.',
+};
+
+const pdfMessages: Partial<Record<ImportFileErrorCode, string>> = {
+  TOO_COMPLEX:
+    'This PDF is too complex to read safely. Upload only the pages with the employee list, or an Excel or Word version.',
+  TIMEOUT:
+    'Reading this PDF took too long. Upload only the pages with the employee list, or an Excel or Word version.',
+  XML_INVALID: importFileErrorMessages.PDF_INVALID,
+};
+
+/** The message for an import error, worded for the kind of file uploaded. */
+export function importFileErrorMessage(
+  code: ImportFileErrorCode,
+  kind?: 'xlsx' | 'csv' | 'docx' | 'pdf',
+): string {
+  const specific =
+    kind === 'docx'
+      ? docxMessages[code]
+      : kind === 'pdf'
+        ? pdfMessages[code]
+        : undefined;
+  return specific ?? importFileErrorMessages[code];
+}

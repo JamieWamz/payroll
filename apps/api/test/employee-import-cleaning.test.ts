@@ -332,8 +332,35 @@ describe('column matching', () => {
     ['YTD PAYE', 'openingPaye'],
     ['Cumulative Taxable', 'openingTaxableIncome'],
     ['Desgination', 'positionTitle'],
+    // Headings seen in Word and PDF staff lists (ADR 0022).
+    ['Names in Full', 'fullName'],
+    ['Surname and Other Names', 'fullName'],
+    ['Name of Staff', 'fullName'],
+    ['Payroll ID', 'employeeNumber'],
+    ['Basic (K)', 'salary'],
+    ['NAPSA SSN', 'napsaNumber'],
+    ['NHIMA/NHIS No', 'nhimaNumber'],
+    ['NHIS No.', 'nhimaNumber'],
+    ['Bank A/C No', 'accountNumber'],
+    ['Sort Code', 'branchCode'],
+    ['Date of First Appointment', 'startsOn'],
   ])('maps %s to %s', (header, field) => {
     expect(suggest([header]).suggestions[0]?.field).toBe(field);
+  });
+
+  it('leaves a row count out, but not a bare "No" column', () => {
+    const result = suggest(
+      ['S/No', 'Serial No.', 'No.', 'Names'],
+      [
+        ['1', '2'],
+        ['1', '2'],
+        ['K-001', 'K-002'],
+        ['A B', 'C D'],
+      ],
+    );
+    expect(result.notes.slice(0, 2)).toEqual(['row-number', 'row-number']);
+    expect(result.suggestions.slice(0, 2)).toEqual([undefined, undefined]);
+    expect(result.notes[2]).toBeUndefined();
   });
 
   it('never auto-maps gross, net, allowance or deduction amount columns', () => {

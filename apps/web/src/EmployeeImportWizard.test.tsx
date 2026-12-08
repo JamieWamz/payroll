@@ -223,7 +223,9 @@ function draft(
   };
 }
 
-function stubApi(responses: { patch?: Draft[]; commit?: unknown } = {}) {
+function stubApi(
+  responses: { patch?: Draft[]; commit?: unknown; created?: Draft } = {},
+) {
   const calls: {
     method: string;
     url: string;
@@ -243,7 +245,7 @@ function stubApi(responses: { patch?: Draft[]; commit?: unknown } = {}) {
     });
     if (url.endsWith('/employee-import-batches')) return json({ batches: [] });
     if (method === 'POST' && url.endsWith('/employee-imports'))
-      return json(draft(), 201);
+      return json(responses.created ?? draft(), 201);
     if (method === 'PATCH') return json(patches.shift() ?? draft());
     if (url.endsWith('/commit'))
       return json(
@@ -284,6 +286,54 @@ afterEach(() => {
 });
 
 describe('employee import wizard', () => {
+  it('refuses older Word files with advice, before uploading', async () => {
+    const calls = stubApi();
+    renderWizard();
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    for (const name of ['list.doc', 'list.docm']) {
+      fireEvent.change(input, { target: { files: [new File(['x'], name)] } });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Word Document (.docx)',
+      );
+    }
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('uploads a Word table and asks which table holds the employees', async () => {
+    const calls = stubApi({ created: { ...draft(), kind: 'docx' } });
+    renderWizard();
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(['PK'], 'Staff list.docx')] },
+    });
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Which table has your employees?',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      calls.find((c) => c.method === 'POST')!.headers['content-type'],
+    ).toContain('wordprocessingml');
+    expect(screen.queryByText('Read from a PDF')).not.toBeInTheDocument();
+  });
+
+  it('uploads a PDF and asks people to check every row', async () => {
+    const calls = stubApi({ created: { ...draft(), kind: 'pdf' } });
+    renderWizard();
+    await uploadFile('Staff list.pdf');
+    expect(
+      calls.find((c) => c.method === 'POST')!.headers['content-type'],
+    ).toBe('application/pdf');
+    expect(screen.getByText('Read from a PDF')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Check every row against the PDF/),
+    ).toBeInTheDocument();
+  });
+
   it('rejects legacy and oversized files before uploading', async () => {
     const calls = stubApi();
     renderWizard();

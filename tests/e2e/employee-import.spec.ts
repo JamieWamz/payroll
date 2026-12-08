@@ -81,7 +81,7 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     await page.getByRole('button', { name: 'People', exact: true }).click();
     await page.getByRole('button', { name: 'Import employees' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Import employees from Excel' }),
+      page.getByRole('heading', { name: 'Import employees' }),
     ).toBeVisible();
 
     await page.locator('input[type="file"]').setInputFiles({
