@@ -2,8 +2,128 @@
 
 ## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
 
-_The final summary for run 2 goes here when the run ends. Run 1's summary
-follows; its correction is noted in run 2's timeline._
+### Run 2 final summary (8 December 2026, 17:10)
+
+Everything is on `feature/workforce-platform-next`, stacked on
+`feature/workforce-platform` (`1491c46`). Propose it as a pull request into
+`development` after `feature/workforce-platform`'s own pull request is
+merged. Nothing went to `development`, `staging` or `main`, and no branch
+was deleted. Each workstream was reviewed by the independent reviewer
+before it was merged with `--no-ff`.
+
+**What shipped**
+
+- **Task 1, employee payslips:** verified complete against the approved
+  plan (routes, My Work, employee number on accept, leaver access, rate
+  limits). Run 1's summary was corrected: that work was verified by the
+  lead, not independently reviewed.
+- **Dependencies** (`3b662e5`): vite 8.4.0 and concurrently 10.0.7, both
+  minor or patch. No major upgrade was needed. Web tests now allow 5 s for
+  async queries and 15 s per test, which removed the load flakes.
+- **Reports** (`51d93ce`, ADR 0019):
+  - an employer-cost report (CSV and PDF);
+  - a bank-neutral payment schedule (CSV and `.xlsx`: employee, bank,
+    branch, account, amount, reference). No bank format was guessed.
+  - Only Owner, Administrator and Payroll Manager (`payments.export`)
+    export it. Accountants' downloads keep TPIN, NAPSA and NHIMA numbers
+    but blank the bank fields (P12).
+  - The "proration rules under review" note is shown (S13/S14).
+  - **Privacy fix:** the payroll run view and the payroll overview returned
+    each employee's NRC, TPIN and bank details to anyone with
+    `payroll.view`. They now return name, number and position only.
+- **5,000-employee runs** (`f15a783`, ADR 0021):
+  - reads and writes are batched in chunks of 500, and the component
+    triggers are now statement-level checks (migration `20261223000000`);
+  - the limit is the constant `maximumEmployeesPerPayrollRun`;
+  - Nginx allows 120 s, and the run form loads every active employee
+    through a new candidates route.
+  - **Measured:** calculating 5,000 employees takes 22.5 s, against 40.4 s
+    for 2,000 before. Approve and finalize take 6.3 s each.
+  - **Bug fixed:** the payroll overview returned a 500 for any newly
+    imported company of a few hundred employees.
+  - **Tests:** an always-on test fails if statements grow with employees;
+    there is also an opt-in performance script.
+- **App redesign** (`4660426`):
+  - every signed-in screen except Reports: Fraunces and Inter, the
+    `#0F5C46`, `#14201B` and `#F6F4EF` palette, bottom tabs on phones,
+    tables that work on phones, and shared components in
+    `apps/web/src/ui/`;
+  - Playwright visual checks;
+  - before and after screenshots at 360 and 1280 px with fictional data:
+    `docs/screenshots/audit-app-*` before and `after-app-*` after.
+- **Phase 2:** plan only (`docs/phase-2-plan.md`). The first slice (profile
+  changes with HR review, and notifications) was not started: the weekly
+  usage limit stopped the run for a week and the cutoff came first.
+
+**Test status.** One full run on `4660426`, stage by stage with
+`--maxWorkers=1`. Every stage passed:
+
+| Stage                            | Result                                                           |
+| -------------------------------- | ---------------------------------------------------------------- |
+| migrate, format, lint, typecheck | pass                                                             |
+| npm audit gate                   | pass (no high or critical)                                       |
+| API                              | 557 passed, 1 skipped                                            |
+| Web                              | 139 passed                                                       |
+| Build                            | within bundle budgets                                            |
+| e2e                              | 14 passed, 5 skipped (the opt-in captures and the live-CDN test) |
+
+Known flake: under heavy load `payroll.spec.ts` can fail on a 500 caused by
+P29; it passes on rerun.
+
+**Open questions.**
+
+- **Answered by the owner:** P12 (ADR 0019) and P13 (ADR 0021).
+- **New this run:**
+  - P21–P23: Phase 2 bank-change controls, next of kin and HR edits;
+  - P24–P28: payment schedule details;
+  - P29–P32: session row lock, run view size, the busy-payroll 500 and
+    pay groups above 5,000;
+  - P33–P35: redesign navigation and the typed-in rate summary.
+- **Still open, with the in-app note:** S13 and S14.
+- **Most worth the owner's time:** P21 and P22, before Phase 2 starts.
+
+**Risks.**
+
+- **P29:** one slow request (a 5,000-employee calculation) holds the
+  session row lock, so the same person's other requests time out with
+  500s.
+- **P30:** at 5,000 employees the run view and the payroll overview are
+  about 14 MB each.
+- **PDF memory:** at 5,000 employees the register and payslips PDFs take
+  11–13 s and about 130 MB of API memory each.
+- **2,000-employee measurement:** the 2,000 figure on the final code is
+  still owed; 300 and 5,000 were measured.
+- **Per-row triggers:** the run-employee triggers are still per row and are
+  now the largest database cost.
+- **Visual snapshots** are Linux-only; CI is Linux.
+- **Unfinished screens:**
+  - the Reports screen and the import wizard's inner cards are not
+    redesigned;
+  - the statutory rules screen shows a typed-in 2026 rate summary (P34),
+    display only, not used in calculation.
+- **Dependencies:** runtime dependencies have no advisories. Development
+  dependencies have 13 moderate advisories and, not reported at the
+  1 December upgrade, one critical: `cross-spawn` 7.0.6 (through eslint; command
+  injection on Windows only; GHSA-ghv9-86vm-4v8m). A minor bump to 7.1.2
+  fixes it. It was found after the cutoff, so it is not applied; it is the
+  first follow-up, with a full suite run.
+
+**Review these three first.**
+
+1. **Report access and the privacy fix:** ADR 0019,
+   `20261220000000_payments_export_permission.sql`, and
+   `apps/api/src/modules/payroll/application/reports.ts`. Check that P12
+   is what you meant: Accountants see TPIN, NAPSA and NHIMA, never bank
+   accounts.
+2. **Batched persistence:** ADR 0021 and
+   `20261223000000_payroll_component_statement_checks.sql`. These are the
+   new statement-level checks guarding finalized payroll; their rejection
+   tests are in `payroll-run.integration.test.ts`.
+3. **The redesigned screens:** compare `docs/screenshots/audit-app-*` with
+   `after-app-*`, especially Payroll and My Work at 360 px, then decide
+   P33–P35.
+
+Run 1's summary follows; its correction is noted in run 2's timeline.
 
 ### Run 2 timeline
 
@@ -72,6 +192,16 @@ follows; its correction is noted in run 2's timeline._
   `/payroll-overview` 500 at 300 employees and pushes what is verified.
   The Phase 2 slice was not started before the cutoff; it stays as the
   plan in `docs/phase-2-plan.md`.
+- Payroll run scale finished (`f27b12a`), **approved** with notes (ADR 0021
+  on `ON CONFLICT DO NOTHING`, the 2,000 measurement still owed), merged
+  (`f15a783`; the run view conflict kept identity to name, number and
+  position) and recorded (`309d71a`, P29–P32).
+- App redesign **approved** with three fixes: focus after choosing a page
+  in a sheet, styles for three classes whose rules went with the legacy
+  CSS, and fresh after screenshots. Fixed in `f6467f8`, merged (`4660426`).
+- 17:00 One full suite run on `4660426`: every stage green (see the
+  summary). Open questions P33–P35 and the run's decisions recorded; P12
+  and P13 marked answered.
 
 ## Final summary (1 December 2026, 02:40)
 

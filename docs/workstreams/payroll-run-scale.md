@@ -183,6 +183,8 @@ as its `runView` change; the counts query line itself is unchanged there.
 
 ## Open questions (for the lead to consolidate)
 
+Consolidated in `docs/open-questions.md` as P30 (S1), P31 (S2) and P32 (S3).
+
 - **P-new-S1** The run view (`GET …/payroll-runs/:runId`, also returned by
   calculate, approve and finalize) is about 2.8 KB per employee: about 14 MB
   at 5,000, and the payroll overview embeds the latest run's whole view to

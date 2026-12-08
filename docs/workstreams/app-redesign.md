@@ -166,6 +166,10 @@ and Team; also a test hook in `employee-payslip.spec.ts`).
 
 ## Open questions
 
+Consolidated in `docs/open-questions.md`: the one-item bar is P33, the
+sign-in device list is P20, the typed-in rate summary is P34, and the
+navigation shown while permissions load (from the review) is P35.
+
 - P-new: an employee who can only reach My Work still gets a one-item
   bottom bar on phones. The specs (and App.test) expect a "Main navigation"
   with one "My Work" button; hiding the bar would need those changed.
