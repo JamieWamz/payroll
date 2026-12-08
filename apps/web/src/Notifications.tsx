@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { request } from './api';
 import { ActionButton, Loading } from './components';
+import { EmptyState } from './ui/Feedback';
+import { PageActions, Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import { notificationText, type NotificationList } from './notification-text';
@@ -29,19 +31,17 @@ export function Notifications({
   };
   if (!data.items.length)
     return (
-      <section className="card empty-state">
-        <h2>No notifications yet</h2>
+      <EmptyState title="No notifications yet">
         <p>
           Updates about your payroll and your account will appear here, such as
           when a payroll is approved or finalized.
         </p>
-      </section>
+      </EmptyState>
     );
   return (
-    <section className="card">
-      <div className="notifications-heading">
-        <h2>{data.unread ? `${data.unread} unread` : 'You’re up to date'}</h2>
-        {data.unread > 0 && (
+    <>
+      {data.unread > 0 && (
+        <PageActions>
           <ActionButton
             action={async () => {
               await request(`${base}/notifications/read-all`, {
@@ -53,39 +53,45 @@ export function Notifications({
           >
             Mark all as read
           </ActionButton>
-        )}
-      </div>
-      <ul className="notification-list">
-        {data.items.map((item) => (
-          <li key={item.id} data-unread={item.readAt === null}>
-            <div>
-              <p>
-                {item.readAt === null && (
-                  <span className="visually-hidden">Unread: </span>
-                )}
-                {notificationText(item)}
-              </p>
-              <small className="muted">
-                {when.format(new Date(item.createdAt))}
-              </small>
-            </div>
-            {item.readAt === null && (
-              <ActionButton
-                className="text-button"
-                action={async () => {
-                  await request(`${base}/notifications/${item.id}/read`, {
-                    csrf,
-                    method: 'POST',
-                  });
-                  refresh();
-                }}
-              >
-                Mark as read
-              </ActionButton>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+        </PageActions>
+      )}
+      <Section
+        title={data.unread ? `${data.unread} unread` : 'You’re up to date'}
+        variant="plain"
+      >
+        <ul className="notification-list">
+          {data.items.map((item) => (
+            <li key={item.id} data-unread={item.readAt === null}>
+              <span className="notification-dot" aria-hidden="true" />
+              <div className="notification-text">
+                <p>
+                  {item.readAt === null && (
+                    <span className="visually-hidden">Unread: </span>
+                  )}
+                  {notificationText(item)}
+                </p>
+                <small className="muted">
+                  {when.format(new Date(item.createdAt))}
+                </small>
+              </div>
+              {item.readAt === null && (
+                <ActionButton
+                  className="text-button"
+                  action={async () => {
+                    await request(`${base}/notifications/${item.id}/read`, {
+                      csrf,
+                      method: 'POST',
+                    });
+                    refresh();
+                  }}
+                >
+                  Mark as read
+                </ActionButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
   );
 }

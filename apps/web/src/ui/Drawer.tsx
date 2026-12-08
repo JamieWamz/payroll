@@ -4,15 +4,19 @@ import './drawer.css';
 /**
  * Side sheet (768px+) or bottom sheet (phones) on the native <dialog>:
  * the browser traps focus and closes on Escape; focus returns to the
- * element that opened it.
+ * element that opened it, unless an action in the sheet has already moved
+ * focus to the page it opened.
  */
 export function Drawer({
   title,
   open,
   onClose,
   children,
+  placement = 'end',
 }: {
   title: string;
+  /** Which edge the side sheet opens from on wide screens. */
+  placement?: 'start' | 'end';
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -37,7 +41,18 @@ export function Drawer({
     if (!dialog) return;
     const closed = () => {
       onClose();
-      if (opener.current instanceof HTMLElement) opener.current.focus();
+      // Choosing a page in the sheet moves focus to that page's heading
+      // before this (queued) close event arrives: leave it there. Escape,
+      // Close and the backdrop leave focus on the page body, in the sheet
+      // or already back on the opener, so it returns to the opener.
+      const active = document.activeElement;
+      const movedOn =
+        active !== null &&
+        active !== document.body &&
+        active !== opener.current &&
+        !dialog.contains(active);
+      if (!movedOn && opener.current instanceof HTMLElement)
+        opener.current.focus();
     };
     dialog.addEventListener('close', closed);
     return () => dialog.removeEventListener('close', closed);
@@ -45,7 +60,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
-      className="drawer"
+      className={`drawer drawer--${placement}`}
       aria-labelledby={titleId}
       onClick={(event) => {
         // A tap on the backdrop (outside the sheet) closes it.

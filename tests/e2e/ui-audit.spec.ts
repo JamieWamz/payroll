@@ -1,9 +1,12 @@
 /*
- * Account-screen audit screenshots (docs/ui-audit.md). Opt-in: runs only with
- * UI_AUDIT=1. Seeds fictional companies through the real API, captures every
- * account-related screen at 360px and 1280px into
+ * UI audit screenshots (docs/ui-audit.md). Opt-in: runs only with
+ * UI_AUDIT=1. Seeds fictional companies through the real API, captures each
+ * screen at 360px and 1280px into
  * docs/screenshots/<prefix>-<screen>-<width>.jpg, then removes the data.
  * UI_AUDIT_PREFIX picks the prefix: "audit" (before) or "after".
+ * UI_AUDIT_ONLY=account or UI_AUDIT_ONLY=app runs just one of the two
+ * captures: the signed-out account screens, or the signed-in app
+ * (<prefix>-app-<screen>-<width>.jpg).
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -20,6 +23,7 @@ import { Pool } from 'pg';
 import { issueWorkspaceInvitation } from '../../apps/api/src/modules/identity-access/application/workspace-invitations.js';
 import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-statutory-configuration.js';
 import { cleanUpCompany } from './helpers/cleanup.js';
+import { seedSchool } from './helpers/seed-school.js';
 import { enrolTwoStepByApi, enterTwoStepCode } from './helpers/two-step.js';
 
 const widths = [360, 1280] as const;
@@ -36,7 +40,10 @@ async function fresh(browser: Browser): Promise<Page> {
   return page;
 }
 
-async function capture(page: Page, name: string) {
+/** Screens that scroll sideways, recorded instead of failing the audit. */
+const overflowing: string[] = [];
+
+async function capture(page: Page, name: string, strict = true) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: width === 360 ? 780 : 860 });
     await expect(page.getByText(/^Loading/)).toHaveCount(0, {
@@ -44,12 +51,12 @@ async function capture(page: Page, name: string) {
     });
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.waitForTimeout(250);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-      `${name} scrolls sideways at ${width}px`,
-    ).toBe(true);
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    if (strict)
+      expect(fits, `${name} scrolls sideways at ${width}px`).toBe(true);
+    else if (!fits) overflowing.push(`${name} at ${width}px`);
     await page.screenshot({
       path: join(outDir, `${prefix}-${name}-${width}.jpg`),
       fullPage: true,
@@ -77,9 +84,11 @@ async function register(request: APIRequestContext, marker: string) {
   };
 }
 
+const only = process.env['UI_AUDIT_ONLY'];
+
 test('capture account screens for the UI audit', async ({ browser }) => {
   test.skip(
-    process.env['UI_AUDIT'] !== '1',
+    process.env['UI_AUDIT'] !== '1' || only === 'app',
     'Set UI_AUDIT=1 to capture audit screenshots.',
   );
   test.skip(
@@ -347,5 +356,129 @@ test('capture account screens for the UI audit', async ({ browser }) => {
     await pool.end();
     for (const { companyId, userIds } of cleanups)
       await cleanUpCompany(companyId, userIds);
+  }
+});
+
+/*
+ * Signed-in screens. A fictional school with five people, two finalized
+ * months, a calculated March draft, a Payroll Manager teammate who has
+ * joined, and an employee login. Screens that scroll sideways at 360px are
+ * listed in the test output (and the audit) rather than failing the "before"
+ * capture; the "after" capture fails on them.
+ */
+test('capture signed-in app screens for the UI audit', async ({ browser }) => {
+  test.skip(
+    process.env['UI_AUDIT'] !== '1' || only === 'account',
+    'Set UI_AUDIT=1 to capture audit screenshots.',
+  );
+  test.skip(
+    !process.env['TEST_DATABASE_MIGRATION_URL'],
+    'A migration connection is required to seed and clean up.',
+  );
+  test.setTimeout(900_000);
+  await mkdir(outDir, { recursive: true });
+  const strict = prefix !== 'audit';
+  const marker = `ui-app-${randomUUID().slice(0, 8)}`;
+  const created = { companyId: '', userIds: [] as string[] };
+  try {
+    const { secret, ownerEmail, employeeEmail } = await seedSchool(
+      browser,
+      marker,
+      created,
+    );
+
+    // The owner signs in.
+    const page = await fresh(browser);
+    await page.goto('/');
+    await page.getByLabel('Email address').fill(ownerEmail);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await enterTwoStepCode(page, secret);
+    await expect(
+      page.getByRole('navigation', { name: 'Main navigation' }),
+    ).toBeVisible();
+    for (const [hash, name, heading] of [
+      ['Overview', 'overview', 'Overview'],
+      ['People', 'people', 'People'],
+      ['Payroll', 'payroll', 'Payroll runs'],
+      ['Payroll periods', 'pay-schedule', 'Pay schedule'],
+      ['Reports', 'reports', 'Documents'],
+      ['Settings', 'settings', 'Company'],
+      ['Statutory rules', 'statutory-rules', 'Statutory rules'],
+      ['Team', 'team', 'Team'],
+      ['Security', 'security', 'Password and sign-in'],
+      ['Notifications', 'notifications', 'Notifications'],
+    ] as const) {
+      await page.goto(`/#${encodeURIComponent(hash)}`);
+      await expect(
+        page.getByRole('heading', { level: 1, name: heading, exact: true }),
+      ).toBeVisible();
+      await capture(page, `app-${name}`, strict);
+    }
+    await page.goto('/#People');
+    await page.getByRole('button', { name: /Chipo Fixture/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Personal information' }),
+    ).toBeVisible();
+    await capture(page, 'app-employee-profile', strict);
+    await page.goto('/#Payroll');
+    await page
+      .getByRole('button', { name: 'Open February 2026 payroll' })
+      .click();
+    await expect(
+      page.getByText('Payroll finalized', { exact: true }),
+    ).toBeVisible();
+    await capture(page, 'app-run-finalized', strict);
+    await page.goto('/#Overview');
+    await page.goto('/#Payroll');
+    await page.getByRole('button', { name: 'Open March 2026 payroll' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Approve payroll' }),
+    ).toBeVisible();
+    await capture(page, 'app-run-review', strict);
+    // The account menu, at both widths.
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width === 360 ? 780 : 860 });
+      const trigger = page.getByRole('button', {
+        name: /Account and settings/,
+      });
+      if (await trigger.isVisible()) {
+        await trigger.click();
+        await page.waitForTimeout(300);
+        await page.screenshot({
+          path: join(outDir, `${prefix}-app-account-menu-${width}.jpg`),
+          type: 'jpeg',
+          quality: 80,
+        });
+        await page.keyboard.press('Escape');
+      }
+    }
+
+    // The employee's own view.
+    const employee = await fresh(browser);
+    await employee.goto('/');
+    await employee.getByLabel('Email address').fill(employeeEmail);
+    await employee.getByLabel('Password', { exact: true }).fill(password);
+    await employee
+      .getByRole('button', { name: 'Sign in', exact: true })
+      .click();
+    await expect(
+      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
+    ).toBeVisible();
+    await expect(employee.getByText('February 2026').first()).toBeVisible();
+    await capture(employee, 'app-my-work', strict);
+    await employee
+      .getByRole('button', { name: /February 2026/ })
+      .last()
+      .click();
+    await expect(
+      employee.getByRole('heading', { name: 'February 2026 payslip' }),
+    ).toBeVisible();
+    await capture(employee, 'app-payslip', strict);
+    if (overflowing.length)
+      console.info(`Scrolls sideways: ${overflowing.join('; ')}`);
+  } finally {
+    if (created.companyId)
+      await cleanUpCompany(created.companyId, created.userIds);
   }
 });

@@ -1,4 +1,16 @@
-import { useId, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { PageActionSlot } from './page-slot';
+
+/**
+ * The screen's one primary action, shown in the shell's page header beside
+ * the title. Without a shell (unit tests) it renders in place.
+ */
+export function PageActions({ children }: { children: ReactNode }) {
+  const slot = useContext(PageActionSlot);
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 /**
  * A page or panel heading with one line of context and at most one primary
@@ -38,6 +50,7 @@ export function Section({
   variant = 'card',
   children,
   className,
+  region = true,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -45,12 +58,18 @@ export function Section({
   variant?: 'card' | 'plain';
   children?: ReactNode;
   className?: string;
+  /**
+   * Named by its title, so it is a landmark region. Pass false for a
+   * passing message (an invitation link) whose title would otherwise also
+   * label every field inside it.
+   */
+  region?: boolean;
 }) {
   const id = useId();
   return (
     <section
       className={`section section--${variant}${className ? ` ${className}` : ''}`}
-      aria-labelledby={id}
+      aria-labelledby={region ? id : undefined}
     >
       <div className="section-head">
         <div>

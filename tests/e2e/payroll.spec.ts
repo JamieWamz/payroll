@@ -165,7 +165,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     ).toHaveValue(/#invite=/);
     await page.getByRole('button', { name: 'Revoke invitation' }).click();
     await expect(
-      page.getByRole('cell', { name: 'revoked', exact: true }),
+      page.getByRole('cell', { name: 'Revoked', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Invite team member' }).click();
     await page
@@ -261,7 +261,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page.getByRole('button', { name: 'Save draft rules' }).click();
     await expect(
       page.getByRole('row').filter({ hasText: 'ZM-2026-MONTHLY-1' }),
-    ).toContainText('draft');
+    ).toContainText('Draft');
     await page.getByRole('button', { name: 'Review evidence' }).click();
     await expect(
       page.getByRole('button', { name: 'Verify statutory rules' }),
@@ -272,7 +272,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await page.getByRole('button', { name: 'Verify statutory rules' }).click();
     await expect(
       page.getByRole('row').filter({ hasText: 'ZM-2026-MONTHLY-1' }),
-    ).toContainText('verified');
+    ).toContainText('Verified');
     await page.screenshot({
       path: testInfo.outputPath('statutory-rules-desktop.png'),
       fullPage: true,
@@ -414,7 +414,7 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       .getByLabel('Account number', { exact: true })
       .fill('0012345678');
     await banking.getByRole('button', { name: 'Save details' }).click();
-    await page.getByRole('button', { name: '← Employee directory' }).click();
+    await page.getByRole('button', { name: 'All people' }).click();
     await page.getByLabel('Search employees').fill('Chipo Jane');
     await expect(
       page.getByRole('button', { name: /Chipo Jane Banda/ }),

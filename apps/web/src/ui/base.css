@@ -286,63 +286,6 @@ td {
 tr:last-child td {
   border-bottom: 0;
 }
-@media (max-width: 767px) {
-  .table-wrap.cards {
-    border: 0;
-    background: transparent;
-    overflow: visible;
-  }
-  .table-wrap.cards table {
-    min-width: 0;
-  }
-  .table-wrap.cards table,
-  .table-wrap.cards tbody,
-  .table-wrap.cards tr,
-  .table-wrap.cards td {
-    display: block;
-    width: 100%;
-  }
-  .table-wrap.cards thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
-  .table-wrap.cards tr {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    margin-bottom: var(--space-3);
-    padding: var(--space-2) 0;
-  }
-  .table-wrap.cards td {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-4);
-    border: 0;
-    padding: var(--space-2) var(--space-4);
-    text-align: right;
-  }
-  .table-wrap.cards td::before {
-    content: attr(data-label);
-    color: var(--text-muted);
-    font-size: var(--text-small);
-    text-align: left;
-    flex: none;
-    max-width: 50%;
-  }
-  .table-wrap.cards td[data-label='']::before {
-    content: none;
-  }
-  .table-wrap.cards td.hide-on-phone {
-    display: none;
-  }
-  .table-wrap.cards td:first-child {
-    font-weight: var(--weight-strong);
-    text-align: left;
-  }
-}
 
 .empty {
   color: var(--text-muted);

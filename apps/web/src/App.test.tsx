@@ -7,10 +7,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { StrictMode } from 'react';
 import type { Session } from './api';
+import { installDialogStandIn } from './test/dialog';
 
 const session: Session = {
   companies: [
@@ -66,6 +67,28 @@ function json(value: unknown, status = 200) {
     headers: { 'content-type': 'application/json' },
   });
 }
+// The workspace loads each screen with React.lazy. In a test the first load
+// also compiles the module, which on a busy machine took longer than
+// findBy*'s one-second wait (the test then failed and passed on rerun).
+// Loading the screens once up front leaves each test waiting only on its
+// own rendering and mocked responses.
+beforeAll(async () => {
+  await Promise.all([
+    import('./Overview'),
+    import('./Setup'),
+    import('./Employees'),
+    import('./Payroll'),
+    import('./Reports'),
+    import('./Settings'),
+    import('./Team'),
+    import('./Banking'),
+    import('./exports'),
+    import('./About'),
+    import('./Notifications'),
+    import('./AccountSecurity'),
+    import('./MyWork'),
+  ]);
+}, 60_000);
 afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', '/');
@@ -303,7 +326,10 @@ describe('authenticated payroll workspace', () => {
         }),
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Account and settings/ }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(
       await screen.findByRole('heading', { name: 'Welcome back.' }),
     ).toBeInTheDocument();
@@ -313,6 +339,63 @@ describe('authenticated payroll workspace', () => {
         headers: expect.objectContaining({ 'x-csrf-token': 'test-csrf' }),
       }),
     );
+  });
+  it('keeps focus on the chosen page after the account sheet closes', async () => {
+    const removeStandIn = installDialogStandIn();
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          url.endsWith('/auth/session')
+            ? json(session)
+            : url.endsWith('/me')
+              ? json(ownerMe)
+              : url.endsWith('/payroll-overview')
+                ? json({
+                    counts: {
+                      employees: 0,
+                      missingSalaries: 0,
+                      verifiedRules: 0,
+                      periods: 0,
+                    },
+                    runs: [],
+                    latest: null,
+                  })
+                : url.endsWith('/auth/sessions')
+                  ? json({ sessions: [] })
+                  : json({ items: [] }),
+        ),
+      );
+      render(<App />);
+      const trigger = await screen.findByRole('button', {
+        name: /Account and settings/,
+      });
+      const deliverClose = () =>
+        act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+      // Escape returns focus to the account button.
+      trigger.focus();
+      fireEvent.click(trigger);
+      const choice = await screen.findByRole('button', {
+        name: 'Password and sign-in',
+      });
+      choice.focus();
+      fireEvent.keyDown(choice, { key: 'Escape' });
+      await deliverClose();
+      expect(trigger).toHaveFocus();
+      // Choosing a page moves focus to its heading and leaves it there.
+      fireEvent.click(trigger);
+      const again = await screen.findByRole('button', {
+        name: 'Password and sign-in',
+      });
+      again.focus();
+      fireEvent.click(again);
+      await deliverClose();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Password and sign-in' }),
+      ).toHaveFocus();
+    } finally {
+      removeStandIn();
+    }
   });
   it('shows rejected login errors without opening company screens', async () => {
     vi.stubGlobal(

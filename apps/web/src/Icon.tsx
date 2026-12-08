@@ -17,6 +17,9 @@ const paths = {
   'Statutory rules': 'M5 3h14v18H5z M9 7h6 M9 12h6 M9 17h3',
   Settings: 'M4 7h16 M4 17h16 M8 4v6 M16 14v6',
   Setup: 'M5 5h14v16H5z M9 3h6v4H9z m8 9-5 5-3-3',
+  Account:
+    'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  More: 'M5 12h.01 M12 12h.01 M19 12h.01',
   Team: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M19 6v6 M16 9h6',
 };
 export function Icon({ name }: { name: keyof typeof paths }) {

@@ -10,6 +10,7 @@ import {
   type Period,
   type SetupData,
 } from './readiness';
+import { StatusBadge } from './ui/Feedback';
 import { StatusIcon } from './ui/StatusIcon';
 import './ui/overview.css';
 import { useRemote } from './useRemote';
@@ -198,11 +199,13 @@ export function Overview({
                 monthName(r.startsOn),
                 date(r.paymentDate),
                 r.cancelledAt ? (
-                  <span className="badge">Cancelled</span>
+                  <StatusBadge>Cancelled</StatusBadge>
                 ) : (
-                  <span className={`badge ${r.status}`}>
+                  <StatusBadge
+                    tone={r.status === 'finalized' ? 'success' : 'info'}
+                  >
                     {statusText[r.status]}
-                  </span>
+                  </StatusBadge>
                 ),
               ])}
           />
