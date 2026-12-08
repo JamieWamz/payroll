@@ -145,3 +145,14 @@
     flex: 1 1 100%;
   }
 }
+.detail-block h3:focus,
+.profile-review h2:focus,
+.review-outcome:focus {
+  outline: none;
+}
+.detail-block h3:focus-visible,
+.profile-review h2:focus-visible,
+.review-outcome:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

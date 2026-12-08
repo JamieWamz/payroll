@@ -437,6 +437,61 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
           ),
         ),
       ).toBe('42501');
+      // Staff can see every employee, so only the policy stops them filing
+      // a request for someone else.
+      const hrMembership = await membershipOf(email('hr-manager'));
+      expect(
+        await asRuntime(
+          {
+            permissions: [
+              'company.view',
+              'employee.view',
+              'employee.edit',
+              'employee.sensitive.view',
+              'self.profile.view',
+              'self.profile.edit',
+            ],
+            membershipId: hrMembership.id,
+          },
+          (client) =>
+            sqlError(
+              client.query(
+                `INSERT INTO app.employee_profile_requests
+                   (id, company_id, employee_id, section, proposed, requested_by_membership_id)
+                 VALUES ($1, $2, $3, 'contact', '{"town":"Ndola"}', $4)`,
+                [randomUUID(), companyA, e2, hrMembership.id],
+              ),
+            ),
+        ),
+      ).toBe('42501');
+      // The database sets the time a request was made.
+      const created = await asRuntime(employeeContext, (client) =>
+        client.query<{ future: boolean }>(
+          `INSERT INTO app.employee_profile_requests
+             (id, company_id, employee_id, section, proposed, requested_by_membership_id, created_at)
+           VALUES ($1, $2, $3, 'next_of_kin', '{"kin1Name":"A B"}', $4, now() + interval '10 years')
+           RETURNING created_at > now() + interval '1 minute' AS future`,
+          [randomUUID(), companyA, e1, own.id],
+        ),
+      );
+      expect(created.rows[0]!.future).toBe(false);
+      // Bank proposals need every field and a 5–20 digit account number.
+      for (const proposed of [
+        '{"accountNumber":"1234567890"}',
+        '{"bankName":"B","branchCode":"","accountName":"A B","accountNumber":"12-34"}',
+      ])
+        expect(
+          await asRuntime(employeeContext, (client) =>
+            sqlError(
+              client.query(
+                `INSERT INTO app.employee_profile_requests
+                   (id, company_id, employee_id, section, proposed, requested_by_membership_id)
+                 VALUES ($1, $2, $3, 'bank', $4::jsonb, $5)`,
+                [randomUUID(), companyA, e1, proposed, own.id],
+              ),
+            ),
+          ),
+        ).toBe('23514');
       // Field names and types are checked by the database too.
       expect(
         await asRuntime(employeeContext, (client) =>
@@ -532,7 +587,7 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
       const elsewhere = await as(ownerB, companyB)(
         'POST',
         `/profile-requests/${contactId}/approve`,
-        {},
+        { expectedVersion: 0 },
       );
       expect(elsewhere.statusCode).toBe(404);
       expect(
@@ -585,8 +640,11 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
       );
       expect(rejected.statusCode, rejected.body).toBe(200);
       expect(
-        (await as(owner)('POST', `/profile-requests/${contactId}/approve`, {}))
-          .statusCode,
+        (
+          await as(owner)('POST', `/profile-requests/${contactId}/approve`, {
+            expectedVersion: 0,
+          })
+        ).statusCode,
       ).toBe(409);
       const profile = await get(employee1, '/me/profile');
       expect(profile.json()).toMatchObject({
@@ -618,11 +676,13 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
         kin1Phone: '+260 960 000 003',
       });
       const id = created.json<{ id: string }>().id;
-      const approved = await as(hr)(
-        'POST',
-        `/profile-requests/${id}/approve`,
-        {},
-      );
+      expect(
+        (await as(hr)('POST', `/profile-requests/${id}/approve`, {}))
+          .statusCode,
+      ).toBe(400);
+      const approved = await as(hr)('POST', `/profile-requests/${id}/approve`, {
+        expectedVersion: 0,
+      });
       expect(approved.statusCode, approved.body).toBe(200);
       const profile = await get(employee1, '/me/profile');
       expect(profile.json()).toMatchObject({
@@ -742,11 +802,21 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
         )
       ).rows[0]!.version;
       const detail = await get(owner, `/profile-requests/${bankId}`);
-      expect(detail.json()).toMatchObject({ openRuns: 1 });
+      expect(detail.json()).toMatchObject({ openRuns: 1, version: before });
+      // Only what the reviewer saw: a stale version is refused.
+      const stale = await as(owner)(
+        'POST',
+        `/profile-requests/${bankId}/approve`,
+        { expectedVersion: before - 1 },
+      );
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json<{ message: string }>().message).toMatch(
+        /changed after you opened/,
+      );
       const approved = await as(owner)(
         'POST',
         `/profile-requests/${bankId}/approve`,
-        {},
+        { expectedVersion: before },
       );
       expect(approved.statusCode, approved.body).toBe(200);
       expect(approved.json()).toEqual({ status: 'approved', openRuns: 1 });
@@ -770,6 +840,9 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
         { expectedVersion: 3, confirmed: true },
       );
       expect(finalize.statusCode, finalize.body).toBe(409);
+      expect(finalize.json<{ message: string }>().message).toMatch(
+        /changed\. Recalculate/,
+      );
       const alerts = await migrator.query<{ params: Record<string, string> }>(
         `SELECT params FROM app.email_outbox
          WHERE company_id = $1 AND template = 'profile-bank-change-alert' AND to_address = $2
@@ -784,6 +857,9 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
   });
 
   it('stops former employees from suggesting changes, but not from reading', async () => {
+    const pending = (
+      await suggest(employee2, 'contact', { town: 'Ndola' })
+    ).json<{ id: string }>().id;
     await migrator.query(
       `UPDATE app.employees SET status = 'archived', version = version + 1 WHERE company_id = $1 AND id = $2`,
       [companyA, e2],
@@ -796,6 +872,65 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
     const profile = await get(employee2, '/me/profile');
     expect(profile.statusCode).toBe(200);
     expect(profile.json()).toMatchObject({ linked: true, canSuggest: false });
+    // Archiving withdrew the pending request, so nobody can approve it.
+    expect(profile.json()).toMatchObject({
+      requests: [expect.objectContaining({ id: pending, status: 'withdrawn' })],
+    });
+    expect(
+      (
+        await as(hr)('POST', `/profile-requests/${pending}/approve`, {
+          expectedVersion: 0,
+        })
+      ).statusCode,
+    ).toBe(409);
+  });
+
+  it('withdraws a pending change when the login that made it is disabled', async () => {
+    const pending = (
+      await suggest(employee1, 'bank', {
+        bankName: 'Attacker Fixture Bank',
+        accountName: 'Chanda Banda',
+        accountNumber: '9999000011',
+      })
+    ).json<{ id: string }>().id;
+    const own = await membershipOf(email('pr-001'));
+    // HR disables the login (the reviewed function suspends the membership).
+    const disabled = await as(owner)(
+      'POST',
+      `/employees/${e1}/login/disable`,
+      {},
+    );
+    expect(disabled.statusCode, disabled.body).toBe(200);
+    const status = await migrator.query<{ status: string }>(
+      'SELECT status FROM app.employee_profile_requests WHERE id = $1',
+      [pending],
+    );
+    expect(status.rows[0]!.status).toBe('withdrawn');
+    // A request from a suspended login is refused even if it were pending.
+    const orphan = randomUUID();
+    await migrator.query(
+      `INSERT INTO app.employee_profile_requests
+         (id, company_id, employee_id, section, proposed, requested_by_membership_id)
+       VALUES ($1, $2, $3, 'bank', '{"bankName":"Attacker Fixture Bank","branchCode":"","accountName":"Chanda Banda","accountNumber":"9999000011"}', $4)`,
+      [orphan, companyA, e1, own.id],
+    );
+    const version = (await get(owner, `/profile-requests/${orphan}`)).json<{
+      version: number;
+    }>().version;
+    const refused = await as(owner)(
+      'POST',
+      `/profile-requests/${orphan}/approve`,
+      { expectedVersion: version },
+    );
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json<{ message: string }>().message).toMatch(
+      /no longer active/,
+    );
+    const details = await migrator.query<{ details: Record<string, string> }>(
+      'SELECT details FROM app.employee_payroll_details WHERE company_id = $1 AND employee_id = $2',
+      [companyA, e1],
+    );
+    expect(details.rows[0]!.details['accountNumber']).toBe('5555666677');
   });
 
   it('writes each step to the audit log with the section only', async () => {

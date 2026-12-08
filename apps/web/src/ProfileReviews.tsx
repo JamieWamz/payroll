@@ -5,8 +5,11 @@ import {
   sectionFields,
   sectionNames,
   sectionTitles,
+  type EmployeeContactDetails,
+  type ProfileSection,
   type QueueItem,
   type RequestDetail,
+  type SectionValues,
 } from './profile-types';
 import { BackButton } from './ui/BackButton';
 import { Button } from './ui/Button';
@@ -98,7 +101,17 @@ export function ProfileReview({
     `${base}/profile-requests/${requestId}`,
     revision,
   );
+  const outcomeRef = useRef<HTMLDivElement>(null);
+  const rejectRef = useRef<HTMLDivElement>(null);
   useEffect(() => heading.current?.focus(), [data?.id]);
+  // After a decision the buttons are gone: move focus to what happened.
+  useEffect(() => {
+    if (outcome) outcomeRef.current?.focus();
+  }, [outcome]);
+  useEffect(() => {
+    if (rejecting)
+      rejectRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [rejecting]);
 
   if (error)
     return (
@@ -176,20 +189,22 @@ export function ProfileReview({
         </Notice>
       )}
       {decided && (
-        <Notice
-          tone={decided === 'approved' ? 'success' : 'info'}
-          role="status"
-        >
-          {decided === 'approved'
-            ? `Approved. The ${sectionNames[section]} is updated${
-                outcome && outcome.openRuns > 0
-                  ? '. Recalculate the open payroll before finalizing it.'
-                  : '.'
-              }`
-            : decided === 'rejected'
-              ? 'Not approved. The employee can see your reason.'
-              : 'The employee withdrew this change.'}
-        </Notice>
+        <div ref={outcomeRef} tabIndex={-1} className="review-outcome">
+          <Notice
+            tone={decided === 'approved' ? 'success' : 'info'}
+            role="status"
+          >
+            {decided === 'approved'
+              ? `Approved. The ${sectionNames[section]} is updated${
+                  outcome && outcome.openRuns > 0
+                    ? '. Recalculate the open payroll before finalizing it.'
+                    : '.'
+                }`
+              : decided === 'rejected'
+                ? 'Not approved. The employee can see your reason.'
+                : 'The employee withdrew this change, or their access ended.'}
+          </Notice>
+        </div>
       )}
       {!decided && data.ownRequest && (
         <Notice tone="info">
@@ -212,7 +227,7 @@ export function ProfileReview({
                 setFailure('');
                 void request<{ status: 'approved'; openRuns: number }>(
                   `${base}/profile-requests/${requestId}/approve`,
-                  { csrf, body: {} },
+                  { csrf, body: { expectedVersion: data.version } },
                 )
                   .then((result) => setOutcome(result))
                   .catch((problem: unknown) => setFailure(message(problem)))
@@ -223,43 +238,152 @@ export function ProfileReview({
             </Button>
           </PageActions>
           <div className="review-actions">
-            <Button variant="secondary" onClick={() => setRejecting(true)}>
+            <Button
+              variant="secondary"
+              data-reject-start=""
+              onClick={() => setRejecting(true)}
+            >
               Don’t approve…
             </Button>
           </div>
         </>
       )}
       {!decided && !data.ownRequest && rejecting && (
-        <Form
-          aria-label="Don’t approve this change"
-          submitLabel="Don’t approve"
-          busyLabel="Saving…"
-          secondary={
-            <Button variant="ghost" onClick={() => setRejecting(false)}>
-              Cancel
-            </Button>
-          }
-          action={async ({ note }) => {
-            const result = await request<{
-              status: 'rejected';
-              openRuns: number;
-            }>(`${base}/profile-requests/${requestId}/reject`, {
-              csrf,
-              body: { note: note ?? '' },
-            });
-            setRejecting(false);
-            setOutcome(result);
-          }}
-        >
-          <TextField
-            name="note"
-            label="Reason the employee will see"
-            hint="For example: the account name doesn’t match your name on record."
-            required
-            maxLength={500}
-          />
-        </Form>
+        <div ref={rejectRef}>
+          <Form
+            aria-label="Don’t approve this change"
+            submitLabel="Don’t approve"
+            busyLabel="Saving…"
+            secondary={
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setRejecting(false);
+                  window.requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLButtonElement>('[data-reject-start]')
+                      ?.focus(),
+                  );
+                }}
+              >
+                Cancel
+              </Button>
+            }
+            action={async ({ note }) => {
+              const result = await request<{
+                status: 'rejected';
+                openRuns: number;
+              }>(`${base}/profile-requests/${requestId}/reject`, {
+                csrf,
+                body: { note: note ?? '' },
+              });
+              setRejecting(false);
+              setOutcome(result);
+            }}
+          >
+            <TextField
+              name="note"
+              label="Reason the employee will see"
+              hint="For example: the account name doesn’t match your name on record."
+              required
+              maxLength={500}
+            />
+          </Form>
+        </div>
       )}
     </div>
+  );
+}
+
+function Values({
+  section,
+  values,
+}: {
+  section: ProfileSection;
+  values: SectionValues;
+}) {
+  return (
+    <dl className="detail-values">
+      {sectionFields[section]
+        .filter(
+          (field) =>
+            field.required || values[field.name] || section === 'contact',
+        )
+        .map((field) => (
+          <div key={field.name}>
+            <dt>{field.label.replace(' (optional)', '')}</dt>
+            <dd className={values[field.name] ? undefined : 'muted'}>
+              {values[field.name] || 'Not given'}
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+/**
+ * Contact details and next of kin on a person's profile, for holders of
+ * employee.sensitive.view. Shown on request, because each view is recorded
+ * in the audit log (ADR 0020). They change only through the employee's
+ * reviewed requests.
+ */
+export function EmployeeContactPanel({
+  base,
+  employeeId,
+}: {
+  base: string;
+  employeeId: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [data, setData] = useState<EmployeeContactDetails>();
+  const first = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (data) first.current?.focus();
+  }, [data]);
+  return (
+    <Section
+      title="Contact details and next of kin"
+      variant="plain"
+      description="Employees keep these up to date from My work, and you review each change. Opening them is recorded."
+    >
+      {error && (
+        <Notice tone="danger" role="alert">
+          {error}
+        </Notice>
+      )}
+      {data ? (
+        <div className="my-details">
+          <div className="detail-block">
+            <h3 ref={first} tabIndex={-1}>
+              {sectionTitles.contact}
+            </h3>
+            <Values section="contact" values={data.contact} />
+          </div>
+          <div className="detail-block">
+            <h3>{sectionTitles.next_of_kin}</h3>
+            <Values section="next_of_kin" values={data.nextOfKin} />
+          </div>
+        </div>
+      ) : (
+        <Button
+          variant="secondary"
+          busy={busy}
+          busyLabel="Opening…"
+          onClick={() => {
+            setBusy(true);
+            setError('');
+            void request<EmployeeContactDetails>(
+              `${base}/employees/${employeeId}/contact-details`,
+            )
+              .then(setData)
+              .catch((problem: unknown) => setError(message(problem)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Show contact details
+        </Button>
+      )}
+    </Section>
   );
 }

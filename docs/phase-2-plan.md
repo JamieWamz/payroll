@@ -38,7 +38,10 @@ _Status, 8 December 2026: built on `feature/employee-profile-requests`
 `20261224000000` (a later prefix was needed for ordering); only employees
 file requests, so HR edits on someone's behalf wait for P23; employees see
 the last four account digits with no reveal; the review queue sits at the
-top of People rather than on Overview._
+top of People rather than on Overview. Review fixes (ADR 0020): approval
+is version-checked, pending requests are withdrawn when the employee is
+archived or their login suspended, requests are capped at 10 per member a
+day, and HR reads contact details from the person's profile._
 
 ### What the employee can do
 

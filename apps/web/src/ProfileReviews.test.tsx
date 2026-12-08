@@ -7,7 +7,11 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProfileReview, ProfileReviewQueue } from './ProfileReviews';
+import {
+  EmployeeContactPanel,
+  ProfileReview,
+  ProfileReviewQueue,
+} from './ProfileReviews';
 import type { RequestDetail } from './profile-types';
 
 const json = (body: unknown, status = 200) =>
@@ -42,6 +46,7 @@ const detail = (overrides: Partial<RequestDetail> = {}): RequestDetail => ({
   },
   ownRequest: false,
   openRuns: 1,
+  version: 3,
   ...overrides,
 });
 
@@ -117,9 +122,13 @@ describe('Changes to review', () => {
     expect(
       await screen.findByText(/Recalculate the open payroll/),
     ).toBeInTheDocument();
-    expect(calls.map((call) => call.key)).toContain(
-      `POST ${base}/profile-requests/r1/approve`,
-    );
+    // Approves only the version the reviewer saw.
+    expect(
+      calls.find(
+        (call) => call.key === `POST ${base}/profile-requests/r1/approve`,
+      )?.body,
+    ).toEqual({ expectedVersion: 3 });
+    expect(screen.getByRole('status')).toHaveTextContent('Approved');
   });
 
   it('needs a reason before not approving', async () => {
@@ -166,5 +175,41 @@ describe('Changes to review', () => {
     expect(
       screen.queryByRole('button', { name: 'Approve change' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows HR an employee’s contact details only when asked', async () => {
+    const calls = serve({
+      [`GET ${base}/employees/e1/contact-details`]: () =>
+        json({
+          contact: {
+            phone: '+260 970 000 001',
+            personalEmail: '',
+            address: '',
+            town: 'Kafue',
+            province: '',
+          },
+          nextOfKin: {
+            kin1Name: 'Mwila Banda',
+            kin1Relationship: 'Sister',
+            kin1Phone: '+260 960 000 003',
+            kin2Name: '',
+            kin2Relationship: '',
+            kin2Phone: '',
+          },
+          version: 2,
+        }),
+    });
+    render(<EmployeeContactPanel base={base} employeeId="e1" />);
+    expect(calls).toEqual([]);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show contact details' }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Contact details' }),
+    ).toHaveFocus();
+    expect(screen.getByText('Mwila Banda')).toBeInTheDocument();
+    expect(calls.map((call) => call.key)).toEqual([
+      `GET ${base}/employees/e1/contact-details`,
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { message, request } from './api';
 import {
@@ -165,13 +165,33 @@ function DetailBlock({
   onChanged: (sent: boolean) => void;
 }) {
   const headingId = useId();
+  const blockRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Opening the form moves focus to its first field.
+  useEffect(() => {
+    if (editing)
+      blockRef.current?.querySelector<HTMLInputElement>('form input')?.focus();
+  }, [editing]);
+  // Sending or withdrawing removes the button that was used: the section
+  // heading takes focus, so the confirmation that follows is read next.
+  const changed = (justSent: boolean) => {
+    onChanged(justSent);
+    window.requestAnimationFrame(() => headingRef.current?.focus());
+  };
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState('');
   const title = sectionTitles[section];
   return (
-    <div className="detail-block" role="group" aria-labelledby={headingId}>
+    <div
+      ref={blockRef}
+      className="detail-block"
+      role="group"
+      aria-labelledby={headingId}
+    >
       <div className="detail-block-head">
-        <h3 id={headingId}>{title}</h3>
+        <h3 id={headingId} ref={headingRef} tabIndex={-1}>
+          {title}
+        </h3>
         {pending && (
           <StatusBadge tone="warning">{statusText.pending}</StatusBadge>
         )}
@@ -212,7 +232,7 @@ function DetailBlock({
                   body: {},
                 },
               )
-                .then(() => onChanged(false))
+                .then(() => changed(false))
                 .catch((failure: unknown) => setWithdrawError(message(failure)))
                 .finally(() => setWithdrawing(false));
             }}
@@ -251,7 +271,7 @@ function DetailBlock({
               csrf,
               body: { section, proposed: entered },
             });
-            onChanged(true);
+            changed(true);
           }}
         >
           {section === 'bank' && (

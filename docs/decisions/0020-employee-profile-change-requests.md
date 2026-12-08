@@ -43,7 +43,17 @@ to cut off the warnings.
    - **Decided requests:** a decided request never changes. A trigger
      enforces this, so it holds for the migrator role too.
    - **One at a time:** there is at most one pending request per employee
-     and section.
+     and section, and at most 10 requests per member in 24 hours (each one
+     emails the reviewers).
+   - **What the reviewer saw:** approval sends the version of the record
+     shown in the "Now" column, and is refused (409) if the record changed
+     since, for example by a direct payroll-details edit.
+   - **When access ends:** archiving the employee or suspending the login
+     that made a request (HR's **Disable login**, or Team) withdraws its
+     pending requests, and the function refuses to approve one for an
+     inactive employee or requester. A pending bank change from a hijacked
+     login therefore stops when HR disables that login (migration
+     `20261225000000`).
 4. **Bank changes are approved like any other change, with alerts.**
    - **Alerts:** the employee's sign-in address gets an email when a bank
      change is requested, approved or rejected, so a hijacked login is
@@ -55,18 +65,20 @@ to cut off the warnings.
      its version, and clears `bankCode`. The bank code belonged to the old
      bank, and payroll sets it again.
    - **Open runs:** a run that includes the employee and is calculated or
-     approved but not finalized goes stale. The input fingerprint changes,
+     approved, not cancelled and not finalized goes stale. The input fingerprint changes,
      so approval and finalization refuse it until it is recalculated. The
      review screen and the approve response say how many open runs are
      affected.
    - **Formats:** the bank fields are bank-neutral, with no bank-specific
-     validation beyond 5–20 digits (ADR 0019).
+     validation beyond 5–20 digits (ADR 0019). The database checks this,
+     the required bank fields and every field's length too.
 5. **Contact details and next of kin are personal data**, like NRC and bank
    details.
    - **Where they live:** `app.employee_contact_details`, one row per
      employee, with typed and length-limited columns.
    - **Who reads them:** the employee themselves, or holders of
-     `employee.sensitive.view`.
+     `employee.sensitive.view`, from **Show contact details** on the
+     person's profile.
    - **Audit:** HR viewing them (the contact-details route or a request's
      values) appends `employee.contact-details-viewed`. Viewing a bank
      request's values appends `employee.sensitive-viewed` (fields `bank`).

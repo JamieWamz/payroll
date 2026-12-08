@@ -41,6 +41,15 @@ export interface RequestDetail extends QueueItem {
   proposed: SectionValues;
   ownRequest: boolean;
   openRuns: number;
+  /** Version of the record the change applies to; sent back on approval. */
+  version: number;
+}
+
+/** GET /employees/:id/contact-details (HR, audited). */
+export interface EmployeeContactDetails {
+  contact: SectionValues;
+  nextOfKin: SectionValues;
+  version: number;
 }
 
 export const sectionTitles: Record<ProfileSection, string> = {

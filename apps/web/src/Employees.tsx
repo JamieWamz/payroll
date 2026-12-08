@@ -4,7 +4,11 @@ import { TextField } from './ui/Field';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { EmployeeImportWizard } from './EmployeeImportWizard';
-import { ProfileReview, ProfileReviewQueue } from './ProfileReviews';
+import {
+  EmployeeContactPanel,
+  ProfileReview,
+  ProfileReviewQueue,
+} from './ProfileReviews';
 import './ui/people.css';
 import { BackButton } from './ui/BackButton';
 import { Button } from './ui/Button';
@@ -50,10 +54,13 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
           const id = reviewing;
           setReviewing('');
           if (changed) setRevision((v) => v + 1);
+          // Back to the same row, or (once it has been decided and left
+          // the queue) to the page heading.
           window.requestAnimationFrame(() =>
-            document
-              .querySelector<HTMLButtonElement>(`[data-review="${id}"]`)
-              ?.focus(),
+            (
+              document.querySelector<HTMLElement>(`[data-review="${id}"]`) ??
+              document.querySelector<HTMLElement>('h1[tabindex]')
+            )?.focus(),
           );
         }}
       />
@@ -381,39 +388,44 @@ function EmployeeProfile({
         ))}
       </div>
       {tab === 'Personal' && (
-        <EntryForm
-          key={revision}
-          variant="plain"
-          columns
-          title="Personal information"
-          submit="Save changes"
-          fields={[
-            {
-              name: 'givenName',
-              label: 'First name',
-              defaultValue: e.givenName,
-            },
-            {
-              name: 'familyName',
-              label: 'Last name',
-              defaultValue: e.familyName,
-            },
-            {
-              name: 'employeeNumber',
-              label: 'Employee number',
-              defaultValue: e.employeeNumber,
-            },
-          ]}
-          action={async (values) => {
-            await request(`${base}/employees/${e.id}`, {
-              csrf,
-              method: 'PATCH',
-              body: { ...values, expectedVersion: e.version },
-            });
-            reload();
-            return 'Employee details saved.';
-          }}
-        />
+        <>
+          <EntryForm
+            key={revision}
+            variant="plain"
+            columns
+            title="Personal information"
+            submit="Save changes"
+            fields={[
+              {
+                name: 'givenName',
+                label: 'First name',
+                defaultValue: e.givenName,
+              },
+              {
+                name: 'familyName',
+                label: 'Last name',
+                defaultValue: e.familyName,
+              },
+              {
+                name: 'employeeNumber',
+                label: 'Employee number',
+                defaultValue: e.employeeNumber,
+              },
+            ]}
+            action={async (values) => {
+              await request(`${base}/employees/${e.id}`, {
+                csrf,
+                method: 'PATCH',
+                body: { ...values, expectedVersion: e.version },
+              });
+              reload();
+              return 'Employee details saved.';
+            }}
+          />
+          {permissions.includes('employee.sensitive.view') && (
+            <EmployeeContactPanel base={base} employeeId={e.id} />
+          )}
+        </>
       )}
       {tab === 'Employment' && (
         <>

@@ -97,6 +97,33 @@ async function currentValues(
   return section === 'contact' ? contactSection(row) : nextOfKinSection(row);
 }
 
+/**
+ * The version of the record a request would change: payroll details for
+ * bank changes, contact details otherwise; 0 when there is none yet.
+ */
+async function sectionVersion(
+  tx: TenantTransaction,
+  section: ProfileSection,
+  employeeId: string,
+): Promise<number> {
+  const table =
+    section === 'bank'
+      ? 'app.employee_payroll_details'
+      : 'app.employee_contact_details';
+  return (
+    (
+      await tx.query<{ version: number }>(
+        `SELECT version FROM ${table}
+         WHERE company_id = app.current_company_id() AND employee_id = $1`,
+        [employeeId],
+      )
+    ).rows[0]?.version ?? 0
+  );
+}
+
+/** At most this many requests per member in 24 hours (each emails HR). */
+const requestsPerDay = 10;
+
 /** In-app notification and email for each reviewer; ids and section only. */
 async function notifyReviewers(
   tx: TenantTransaction,
@@ -277,6 +304,20 @@ export const profileRequestRoutes: FastifyPluginAsync<{
             )
           ).rows[0]?.id;
           if (!employeeId) throw new ApiError(404, noLinkedEmployee);
+          const recent = (
+            await tx.query<{ count: number }>(
+              `SELECT count(*)::integer AS count FROM app.employee_profile_requests
+               WHERE company_id = app.current_company_id()
+                 AND requested_by_membership_id = $1
+                 AND created_at > statement_timestamp() - interval '24 hours'`,
+              [principal.membershipId],
+            )
+          ).rows[0]!.count;
+          if (recent >= requestsPerDay)
+            throw new ApiError(
+              429,
+              'You have sent a lot of changes today. Try again tomorrow, or ask HR.',
+            );
           try {
             await tx.query(
               `INSERT INTO app.employee_profile_requests
@@ -491,7 +532,8 @@ export const profileRequestRoutes: FastifyPluginAsync<{
                        ON run.company_id = line.company_id AND run.id = line.payroll_run_id
                      WHERE line.company_id = app.current_company_id()
                        AND line.employee_id = $1
-                       AND run.status IN ('calculated', 'approved')`,
+                       AND run.status IN ('calculated', 'approved')
+                       AND run.cancelled_at IS NULL`,
                     [row.employeeId],
                   )
                 ).rows[0]?.count ?? 0)
@@ -519,6 +561,7 @@ export const profileRequestRoutes: FastifyPluginAsync<{
                   )
                 ).rows[0]?.id,
             openRuns,
+            version: await sectionVersion(tx, row.section, row.employeeId),
           };
         },
       );
@@ -544,9 +587,11 @@ export const profileRequestRoutes: FastifyPluginAsync<{
                     .regex(/^[^\p{Cc}]*$/u),
                 })
                 .strict()
-            : emptyBody,
+            : z
+                .object({ expectedVersion: z.number().int().nonnegative() })
+                .strict(),
           request.body ?? {},
-        ) as { note?: string };
+        ) as { note?: string; expectedVersion?: number };
         const result = await authorize(
           request,
           companyId,
@@ -559,6 +604,36 @@ export const profileRequestRoutes: FastifyPluginAsync<{
               requested_by_membership_id: string;
               open_runs: number;
             };
+            if (body.expectedVersion !== undefined) {
+              // Approve only what the reviewer saw: the record must not have
+              // changed since they opened the request (same lock as the
+              // function and the payroll-details route).
+              const target = (
+                await tx.query<{ employeeId: string; section: ProfileSection }>(
+                  `SELECT employee_id AS "employeeId", section
+                   FROM app.employee_profile_requests
+                   WHERE company_id = app.current_company_id() AND id = $1`,
+                  [requestId],
+                )
+              ).rows[0];
+              if (target) {
+                await tx.query(
+                  'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+                  [`${companyId}:${target.employeeId}:details`],
+                );
+                if (
+                  (await sectionVersion(
+                    tx,
+                    target.section,
+                    target.employeeId,
+                  )) !== body.expectedVersion
+                )
+                  throw new ApiError(
+                    409,
+                    'These details changed after you opened the request. Reload and check the change again.',
+                  );
+              }
+            }
             try {
               decided = (
                 await tx.query<typeof decided>(
@@ -577,7 +652,7 @@ export const profileRequestRoutes: FastifyPluginAsync<{
               if (code === '55000')
                 throw new ApiError(
                   409,
-                  'This request has already been decided or withdrawn.',
+                  'This request can no longer be decided: it was decided or withdrawn, or the employee or their login is no longer active.',
                 );
               if (code === '22023')
                 throw new ApiError(400, 'Give a reason the employee will see.');
