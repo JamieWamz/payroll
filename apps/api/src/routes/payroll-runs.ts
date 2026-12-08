@@ -273,6 +273,12 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           permission: 'payroll.view',
         },
         async (tx) => {
+          // "Missing salaries" compares two uncorrelated sets, each read
+          // once and hashed (NOT IN, and an IN kept as a sub-plan by IS
+          // TRUE; both ids are NOT NULL). The correlated NOT EXISTS it
+          // replaces was planned as nested loops for a newly imported
+          // company (stale statistics) and passed the 5 s statement
+          // timeout at 300 employees (docs/workstreams/payroll-run-scale.md).
           const counts = (
             await tx.query<{
               employees: number;
@@ -281,7 +287,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               periods: number;
             }>(`SELECT
         (SELECT count(*)::int FROM app.employees WHERE company_id=app.current_company_id() AND status='active') AS employees,
-        (SELECT count(*)::int FROM app.employees e WHERE e.company_id=app.current_company_id() AND e.status='active' AND NOT EXISTS (SELECT 1 FROM app.employments j JOIN app.salaries s ON s.company_id=j.company_id AND s.employment_id=j.id WHERE j.company_id=e.company_id AND j.employee_id=e.id AND j.starts_on<=CURRENT_DATE AND (j.ends_on IS NULL OR j.ends_on>=CURRENT_DATE) AND s.starts_on<=CURRENT_DATE AND (s.ends_on IS NULL OR s.ends_on>=CURRENT_DATE))) AS "missingSalaries",
+        (SELECT count(*)::int FROM app.employees e WHERE e.company_id=app.current_company_id() AND e.status='active' AND e.id NOT IN (SELECT j.employee_id FROM app.employments j WHERE j.company_id=app.current_company_id() AND j.starts_on<=CURRENT_DATE AND (j.ends_on IS NULL OR j.ends_on>=CURRENT_DATE) AND (j.id IN (SELECT s.employment_id FROM app.salaries s WHERE s.company_id=app.current_company_id() AND s.starts_on<=CURRENT_DATE AND (s.ends_on IS NULL OR s.ends_on>=CURRENT_DATE))) IS TRUE)) AS "missingSalaries",
         (SELECT count(*)::int FROM app.statutory_configurations WHERE company_id=app.current_company_id() AND status='verified' AND effective_from<=CURRENT_DATE AND (effective_to IS NULL OR effective_to>=CURRENT_DATE)) AS "verifiedRules",
         (SELECT count(*)::int FROM app.payroll_periods WHERE company_id=app.current_company_id()) AS periods`)
           ).rows[0]!;

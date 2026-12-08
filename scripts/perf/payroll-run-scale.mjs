@@ -63,12 +63,14 @@ if (!url || !migrationUrl) {
 
 /**
  * Ceilings in seconds for a whole step, on the 2016 laptop described in
- * docs/performance.md, with other work sharing the machine. They are about
- * three times the batched times measured there, so noise does not fail them,
- * yet well under what one statement per employee would cost (the 2026-11-30
- * baseline was 14 ms per employee to calculate and 7 ms to approve or
- * finalize: 70 s and 35 s at 5,000). Calculation at 5,000 must also stay
- * under Nginx's 60 s proxy timeout with room to spare.
+ * docs/performance.md, with other work sharing the machine. Measured on
+ * 2026-12-08 at 5,000 employees: create 4.5 s, calculate 22.5 s, approve and
+ * finalize 6.3 s, register PDF 13 s, payslips PDF 11.5 s. The ceilings leave
+ * 1.1-3 times that for noise, yet sit far below what one statement per
+ * employee cost (2026-11-30 baseline: 14 ms per employee to calculate, 7 ms
+ * to approve or finalize; 70 s and 35 s at 5,000). Calculation at 5,000 must
+ * also stay well under Nginx's proxy timeout (60 s by default, 120 s as
+ * configured).
  */
 const ceilingSeconds = (employees) => {
   const per1000 = { create: 1, calculate: 6, approve: 4, finalize: 4 };
@@ -152,6 +154,10 @@ const profiler = profile ? profiledDatabase(baseDatabase) : null;
 const app = await buildApp({
   environment,
   database: profiler ? profiler.database : baseDatabase,
+  // PERF_LOG_LEVEL=error shows why a request failed (no request bodies).
+  logger: process.env.PERF_LOG_LEVEL
+    ? { level: process.env.PERF_LOG_LEVEL }
+    : false,
 });
 const operatorPool = new pg.Pool({ connectionString: migrationUrl, max: 1 });
 const { registerCompany, prepareRules, seedByImport } = createSeeder(
