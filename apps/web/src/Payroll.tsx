@@ -638,36 +638,42 @@ function PayrollRun({
             ...(showChange ? ['Change from last month'] : []),
             '',
           ]}
-          rows={data.employees.map((e) => {
-            const name = e.identity?.name ?? 'Employee';
-            return [
-              <span className="run-person">
-                <strong>{name}</strong>
-                <small>{e.identity?.employeeNumber}</small>
-              </span>,
-              currency(e.outcome?.grossPay),
-              currency(e.outcome?.paye),
-              currency(e.outcome?.napsa),
-              currency(e.outcome?.nhima),
-              currency(e.outcome?.otherDeductions),
-              <strong>{currency(e.outcome?.netPay)}</strong>,
-              ...(showChange
-                ? [
-                    netChange(e.outcome?.netPay, previousNet.get(e.id)) ??
-                      'New this month',
-                  ]
-                : []),
-              <button
-                type="button"
-                className="text-button"
-                disabled={!e.outcome}
-                aria-label={`Explain net pay for ${name}`}
-                onClick={() => setExplaining(e.id)}
-              >
-                Explain
-              </button>,
-            ];
-          })}
+          // Alphabetical by name, so a person is easy to find and the order
+          // is the same every time the run is opened.
+          rows={[...data.employees]
+            .sort((a, b) =>
+              (a.identity?.name ?? '').localeCompare(b.identity?.name ?? ''),
+            )
+            .map((e) => {
+              const name = e.identity?.name ?? 'Employee';
+              return [
+                <span className="run-person">
+                  <strong>{name}</strong>
+                  <small>{e.identity?.employeeNumber}</small>
+                </span>,
+                currency(e.outcome?.grossPay),
+                currency(e.outcome?.paye),
+                currency(e.outcome?.napsa),
+                currency(e.outcome?.nhima),
+                currency(e.outcome?.otherDeductions),
+                <strong>{currency(e.outcome?.netPay)}</strong>,
+                ...(showChange
+                  ? [
+                      netChange(e.outcome?.netPay, previousNet.get(e.id)) ??
+                        'New this month',
+                    ]
+                  : []),
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={!e.outcome}
+                  aria-label={`Explain net pay for ${name}`}
+                  onClick={() => setExplaining(e.id)}
+                >
+                  Explain
+                </button>,
+              ];
+            })}
         />
       </section>
 

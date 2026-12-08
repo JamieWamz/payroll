@@ -49,6 +49,18 @@ contents` on small screens, so its header, navigation and foot become the
 - **Status words are capitalised in the markup** ("Active", "Pending",
   "Revoked", "Draft", "Verified") instead of by CSS, so what is announced
   matches what is shown.
+- **App.test.tsx loads the lazy screens once up front** (`beforeAll`), so a
+  test's first `findBy*` no longer includes compiling the screen's module.
+- **The per-employee run table is sorted by name**, so people are easy to
+  find and the order is the same each time (the API order is by id, which
+  is random).
+- **Merged `feature/workforce-platform-next`** (8 December): the reports
+  workstream (payment buttons need `payments.export`, the proration "under
+  review" note, employer-cost report) and the dependency upgrade (vite
+  8.4.0, the 5-second Testing Library timeout in `src/test/setup.ts`). No
+  conflicts; the redesign keeps both: the Payment instructions button stays
+  behind `payments.export` in the restyled run view, and the proration note
+  shows inside the payroll page's settings region.
 - **MyWork.test.tsx waits on the real fetches, not on time.** The cause of
   its failures under load was Testing Library's 1-second default for
   `findBy*`: My Work fetches `/me`, renders, then fetches `/me/payslips`, and
@@ -143,4 +155,28 @@ those screens rely on. They can go once those screens move over.
 
 ## Open questions
 
+- P-new: an employee who can only reach My Work still gets a one-item
+  bottom bar on phones. The specs (and App.test) expect a "Main navigation"
+  with one "My Work" button; hiding the bar would need those changed.
+  Worth deciding whether a single-area person needs the bar at all.
+- P-new (carried from workstream C): the "Where you're signed in" list can
+  only say "This device" / "Another device".
+- P-new: the statutory rules screen shows a fixed 2026 rate summary table
+  (bands, rates, caps) in `Settings.tsx`; it is display text, not used in
+  calculation, but it should be built from the reference data rather than
+  typed in. Not changed here.
+
 ## Left undone
+
+- **Reports** (`Reports.tsx`, `Banking.tsx`, `FnbBatch.tsx`, `exports.tsx`):
+  not started, by the lead's instruction (cutoff reached before the
+  go-ahead). It already picks up the shell, tokens and the shared
+  `DataTable`, `EntryForm` and `Loading` look; its own cards, bank tabs and
+  resource rows are unchanged.
+- **Import wizard**: only its frame, heading, steps and error notice moved
+  to tokens; its row and column cards are the earlier design.
+- **Get set up** keeps its own layout inside the new shell.
+- Visual snapshots of the Team table vary by a few pixels between runs
+  because column widths follow the (masked) per-run email lengths; they
+  stay within the 1 % tolerance.
+- Legacy sheets: see "Legacy CSS" above for what remains and why.
