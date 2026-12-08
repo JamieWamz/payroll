@@ -1,0 +1,158 @@
+/* Profile details and change reviews (ADR 0020): ruled label and value
+   rows, like the payslip; one quiet block per section. */
+.my-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.detail-block:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.detail-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.detail-block h3 {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+.detail-block > .btn,
+.detail-pending > .btn {
+  align-self: flex-start;
+}
+@media (max-width: 767px) {
+  .detail-block > .btn,
+  .detail-pending > .btn {
+    align-self: stretch;
+  }
+}
+.detail-values {
+  margin: 0;
+}
+.detail-values > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 2fr) 3fr;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.detail-values > div:first-child {
+  border-top: 0;
+}
+@media (max-width: 479px) {
+  .detail-values > div {
+    grid-template-columns: 1fr;
+  }
+}
+.detail-values dt {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.detail-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.detail-pending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-card);
+}
+.detail-pending p {
+  margin: 0;
+}
+
+/* HR review: current and proposed values side by side. */
+.review-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.review-compare th,
+.review-compare td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.review-compare thead th {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+}
+.review-compare tbody th {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-small);
+}
+.review-compare .changed {
+  font-weight: var(--weight-strong);
+}
+.review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-list li {
+  border-top: 1px solid var(--border);
+}
+.review-list button {
+  display: flex;
+  width: 100%;
+  min-height: var(--target);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.review-list button:hover {
+  color: var(--accent);
+}
+.review-list small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+@media (max-width: 767px) {
+  .review-actions > .btn {
+    flex: 1 1 100%;
+  }
+}
+.detail-block h3:focus,
+.profile-review h2:focus,
+.review-outcome:focus {
+  outline: none;
+}
+.detail-block h3:focus-visible,
+.profile-review h2:focus-visible,
+.review-outcome:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

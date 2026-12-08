@@ -28,6 +28,7 @@ export const permissions = [
   'documents.upload',
   'documents.view',
   'self.profile.view',
+  'self.profile.edit',
   'self.payslips.view',
   'self.leave.request',
   'self.documents.view',
@@ -50,6 +51,7 @@ export type StandardRoleCode = (typeof roleCodes)[number];
 
 const selfService: readonly Permission[] = [
   'self.profile.view',
+  'self.profile.edit',
   'self.payslips.view',
   'self.leave.request',
   'self.documents.view',

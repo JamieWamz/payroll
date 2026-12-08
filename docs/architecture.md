@@ -304,6 +304,19 @@ employee view (`modules/payroll/application/employee-payslip.ts`) is built
 from the run's snapshots and leaves out employer contributions and identity
 numbers; the PDF reuses `payrollPdf` with `audience: 'employee'`.
 
+**Profile change requests** (`routes/profile-requests.ts`, ADR 0020):
+`GET …/me/profile` and `POST …/me/profile/requests` take the employee from
+the session; the RLS insert policy also requires it. HR's queue, detail,
+approve and reject routes sit under `…/profile-requests`. A change is applied
+only by the security-definer `app.decide_profile_request`; withdrawals go
+through `app.withdraw_profile_request`. The runtime role cannot UPDATE or
+DELETE requests and can only read contact details.
+`app.profile_change_reviewers` returns reviewer membership ids and
+`app.enqueue_member_email` queues the three profile emails without exposing
+addresses. Neither function appends audit events; the routes append the
+typed `employee.profile-change-*` and `employee.contact-details-viewed`
+events.
+
 **Account security.**
 
 - Password reset by email: single-use tokens stored as digests, a 30-minute

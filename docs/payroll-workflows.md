@@ -268,7 +268,7 @@ invitation. Accepting it links the new login to that employee record. To accept,
 (tell them separately; it is never in the email). Employees land on **My work**
 and see nothing about anyone else: the API refuses company routes, and RLS
 returns only their own rows (their payroll lines only once a run is
-finalized). Leave and documents in My work arrive in Phase 2.
+finalized). Leave and documents in My work arrive later in Phase 2.
 
 **Your payslips (My work).** An employee sees what they were last paid (net
 pay, gross pay and total deductions), every finalized month grouped by year,
@@ -286,6 +286,30 @@ approved runs never appear; a payslip shows up once its run is finalized.
 
 The employee always comes from the session. A login without an employee
 record (for example an Owner) gets an empty list.
+
+**Your details (My work).** Employees see their contact details, next of
+kin and the bank account their pay goes to (only the last four digits of the
+account number). **Suggest a change** sends a request to HR; nothing changes
+until a reviewer approves it, and the employee can withdraw it while it
+waits. HR (holders of `employee.edit`; bank changes also need access to
+bank details) finds **Changes to review** at the top of **People**, sees
+current and proposed values side by side, and approves or gives a reason
+for not approving. Nobody reviews their own change. A bank change emails the
+employee's sign-in address when it is requested and decided, and approving
+it means recalculating any payroll that includes them and isn't finalized.
+Former employees can still read their details but not suggest changes.
+Details: ADR 0020.
+
+| Route (under `/api/companies/:companyId`)       | Who                                      |
+| ----------------------------------------------- | ---------------------------------------- |
+| `GET /me/profile`                               | The employee: own details and requests   |
+| `POST /me/profile/requests`                     | The employee: suggest a change           |
+| `POST /me/profile/requests/:requestId/withdraw` | The employee: withdraw a pending change  |
+| `GET /profile-requests?status=pending`          | Reviewers: the queue                     |
+| `GET /profile-requests/:requestId`              | Reviewers: current and proposed, audited |
+| `POST /profile-requests/:requestId/approve`     | Reviewers                                |
+| `POST /profile-requests/:requestId/reject`      | Reviewers, with a reason                 |
+| `GET /employees/:employeeId/contact-details`    | `employee.sensitive.view`, audited       |
 
 **When someone leaves.** Archiving an employee keeps their login's read-only
 access to their own profile and past payslips. From the employee's profile, HR
@@ -313,7 +337,8 @@ wrong employee numbers end an employee invitation; send a new one.
   signed in, with **Sign out other devices**.
 
 **Notifications.** The bell shows unread notifications, for example when a
-payroll is approved or finalized. Emails are queued with the change that
+payroll is approved or finalized, when an employee asks to change their
+details, and when that change is decided. Emails are queued with the change that
 causes them and retried up to five times.
 
 ## 2026 monthly statutory starting point

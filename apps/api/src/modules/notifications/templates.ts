@@ -8,6 +8,9 @@ export const emailTemplates = [
   'password-changed',
   'mfa-enabled',
   'recovery-code-used',
+  'profile-change-requested',
+  'profile-change-decided',
+  'profile-bank-change-alert',
 ] as const;
 export type EmailTemplate = (typeof emailTemplates)[number];
 
@@ -56,6 +59,13 @@ function render(body: Body, context: TemplateContext): RenderedEmail {
   }<p>${escapeHtml(body.closing)}</p><p style="font-size:13px;color:#3D5A52">${escapeHtml(context.productName)}</p></body></html>`;
   return { subject: body.subject, text, html };
 }
+
+/** Plain names for profile sections; params carry the code only. */
+const sectionNames: Readonly<Record<string, string>> = {
+  contact: 'contact details',
+  next_of_kin: 'next of kin',
+  bank: 'bank account',
+};
 
 export function renderEmail(
   template: EmailTemplate,
@@ -129,6 +139,66 @@ export function renderEmail(
         },
         context,
       );
+    case 'profile-change-requested': {
+      const section = sectionNames[params['section'] ?? ''] ?? 'details';
+      return render(
+        {
+          subject: `Review a change to an employee’s ${section} on ${context.productName}`,
+          paragraphs: [
+            `Someone at ${company} asked to change their ${section}. You can review it in ${context.productName}.`,
+          ],
+          action: {
+            label: 'Review the change',
+            url: `${context.webOrigin}/`,
+          },
+          closing:
+            'You get this email because you can review changes to employee details.',
+        },
+        context,
+      );
+    }
+    case 'profile-change-decided': {
+      const section = sectionNames[params['section'] ?? ''] ?? 'details';
+      const approved = params['decision'] === 'approved';
+      return render(
+        {
+          subject: approved
+            ? `Your ${section} change on ${context.productName} was approved`
+            : `Your ${section} change on ${context.productName} was not approved`,
+          paragraphs: [
+            approved
+              ? `${company} approved your change to your ${section}. It is now on your record.`
+              : `${company} did not approve your change to your ${section}. Sign in to see the reason.`,
+          ],
+          action: { label: 'Open My Work', url: `${context.webOrigin}/` },
+          closing: 'If you didn’t ask for this change, tell HR now.',
+        },
+        context,
+      );
+    }
+    case 'profile-bank-change-alert': {
+      const event = params['event'];
+      return render(
+        {
+          subject:
+            event === 'approved'
+              ? `${context.productName}: your bank account for pay was changed`
+              : event === 'rejected'
+                ? `${context.productName}: a change to your bank account for pay was not approved`
+                : `${context.productName}: someone asked to change your bank account for pay`,
+          paragraphs: [
+            event === 'approved'
+              ? `${company} approved a change to the bank account your pay goes to. Your next pay goes to the new account.`
+              : event === 'rejected'
+                ? `${company} did not approve a change to the bank account your pay goes to. Your pay still goes to your current account.`
+                : `A change to the bank account your pay goes to was requested from your ${context.productName} login at ${company}. HR will review it.`,
+          ],
+          closing:
+            'If you didn’t ask for this, tell HR and reset your password now.',
+        },
+        context,
+      );
+    }
     case 'recovery-code-used':
       return render(
         {

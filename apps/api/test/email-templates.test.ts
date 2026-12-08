@@ -72,3 +72,44 @@ describe('email templates', () => {
     }
   });
 });
+
+describe('profile change emails', () => {
+  it('name the section and the decision, never personal values', () => {
+    const requested = renderEmail(
+      'profile-change-requested',
+      { section: 'next_of_kin', companyName: 'Kafue Fixture Ltd' },
+      undefined,
+      context,
+    );
+    expect(requested.subject).toContain('next of kin');
+    const rejected = renderEmail(
+      'profile-change-decided',
+      {
+        section: 'contact',
+        decision: 'rejected',
+        companyName: 'Kafue Fixture Ltd',
+      },
+      undefined,
+      context,
+    );
+    expect(rejected.subject).toContain('was not approved');
+    expect(rejected.text).toContain('Sign in to see the reason');
+  });
+
+  it('warn the employee about every bank change', () => {
+    for (const [event, words] of [
+      ['requested', 'someone asked to change'],
+      ['approved', 'was changed'],
+      ['rejected', 'was not approved'],
+    ] as const) {
+      const email = renderEmail(
+        'profile-bank-change-alert',
+        { event, companyName: 'Kafue Fixture Ltd' },
+        undefined,
+        context,
+      );
+      expect(email.subject).toContain(words);
+      expect(email.text).toContain('If you didn’t ask for this');
+    }
+  });
+});

@@ -72,6 +72,17 @@ permission to assess.
   preserve minimal incident evidence, and escalate privately for legal and
   incident-response assessment.
 
+## Employee bank-detail changes
+
+Changing where pay goes is the main payroll-diversion risk, so employees can
+only suggest a new bank account (ADR 0020). A reviewer with access to bank
+details approves it, never the person it is about or the person who asked.
+The employee's sign-in address is emailed when a bank change is requested,
+approved or rejected. Notifications and emails carry no account numbers or
+other personal values, and employees only ever see the last four digits.
+Reviewers should confirm a bank change with the employee by another route
+before approving it.
+
 ## API response headers
 
 The API sends this baseline on every response, including errors and 404s
