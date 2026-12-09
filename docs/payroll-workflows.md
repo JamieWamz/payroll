@@ -389,6 +389,19 @@ payroll is approved or finalized, when an employee asks to change their
 details, and when that change is decided. Emails are queued with the change that
 causes them and retried up to five times.
 
+## Leave
+
+**People → Leave** ([ADR 0026](decisions/0026-leave.md)) lists requests waiting for
+a decision. HR Managers, Managers, Administrators and Owners approve or decline
+them, never their own; approved leave can be cancelled with a reason. HR adds
+the company's leave types (paid or unpaid, days each year or no limit, earned at
+the start of the year or month by month) and adjusts a person's balance for
+carried-over or agreed days. Nothing is prefilled from the Employment Code Act
+until S11 is confirmed. Employees ask for leave, see balances and withdraw
+pending requests in **My Work**. Only Monday to Friday count; public holidays are
+not deducted. Leave does not change pay by itself: deduct unpaid leave as a
+one-off amount in the payroll.
+
 ## 2026 monthly statutory starting point
 
 **Statutory rules → Use 2026 rates** prefills a company draft for 1 January–31 December 2026. PAYE retains cumulative monthly bounds K5,100 / K7,100 / K9,200 and rates 0% / 20% / 30% / 37%. NAPSA remains 5% each of covered gross earnings, with the annual contribution cap increased to K1,861.80 each (earnings ceiling K37,236). NHIMA remains 1% each of basic salary, with no monetary cap. Only BASE_SALARY treatment is supplied; add and review every company allowance code.

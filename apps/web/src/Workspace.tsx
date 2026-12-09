@@ -63,6 +63,7 @@ const Notifications = lazy(() =>
 const AccountSecurity = lazy(() =>
   import('./AccountSecurity').then((m) => ({ default: m.AccountSecurity })),
 );
+const Leave = lazy(() => import('./Leave').then((m) => ({ default: m.Leave })));
 const MyWork = lazy(() =>
   import('./MyWork').then((m) => ({ default: m.MyWork })),
 );
@@ -74,6 +75,7 @@ const pages = [
   'Overview',
   'Setup',
   'People',
+  'Leave',
   'Payroll',
   'Payroll periods',
   'Reports',
@@ -102,7 +104,7 @@ const areas: readonly {
 }[] = [
   { key: 'My Work', pages: ['My Work'] },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
-  { key: 'People', pages: ['People'] },
+  { key: 'People', pages: ['People', 'Leave'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
   { key: 'Reports', pages: ['Reports', 'ZRA returns', 'Bank batches'] },
   {
@@ -129,6 +131,7 @@ const pageTitle: Readonly<Record<Page, string>> = {
   Overview: 'Overview',
   Setup: 'Get set up',
   People: 'People',
+  Leave: 'Leave',
   Payroll: 'Payroll runs',
   'Payroll periods': 'Pay schedule',
   Reports: 'Documents',
@@ -149,6 +152,7 @@ const permissionByPage: Readonly<Record<Page, string | null>> = {
   Overview: 'payroll.view',
   Setup: 'company.edit',
   People: 'employee.view',
+  Leave: 'leave.view',
   Payroll: 'payroll.view',
   'Payroll periods': 'payroll.view',
   Reports: 'reports.view',
@@ -667,6 +671,7 @@ function CompanyPage({
   if (page === 'Team') return <Team {...props} />;
   if (page === 'Setup') return <Setup {...props} navigate={navigate} />;
   if (page === 'People') return <Employees {...props} />;
+  if (page === 'Leave') return <Leave {...props} />;
   if (page === 'Payroll') return <Payroll {...props} navigate={navigate} />;
   if (page === 'Reports') return <Reports {...props} />;
   if (page === 'Settings') return <Settings {...props} />;
