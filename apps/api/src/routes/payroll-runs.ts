@@ -1,3 +1,4 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
 import {
   membersWithPermission,
   notifyMembers,
@@ -364,6 +365,7 @@ export async function runView(
 export const payrollRunRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/payroll-overview',
@@ -992,7 +994,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
             await tx.query(
               'SELECT company_id FROM app.company_payroll_policies WHERE company_id = app.current_company_id() FOR SHARE',
             );
-            const inputs = await prepareInputs(tx, run);
+            const inputs = await prepareInputs(tx, run, options.keyring);
             if (action !== 'calculate') {
               if (!body.confirmed)
                 throw new ApiError(

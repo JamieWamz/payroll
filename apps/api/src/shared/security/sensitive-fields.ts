@@ -98,3 +98,16 @@ export function openDetails(
   for (const field of indexedFields) delete details[`${field}Index`];
   return details;
 }
+
+/** A payroll input snapshot with its identifiers opened for a document. */
+export function openSnapshotIdentity<
+  T extends { identity: { details: object } },
+>(keyring: DataKeyring, input: T): T {
+  return {
+    ...input,
+    identity: {
+      ...input.identity,
+      details: openDetails(keyring, input.identity.details),
+    },
+  };
+}

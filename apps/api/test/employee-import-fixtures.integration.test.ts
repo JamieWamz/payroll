@@ -16,6 +16,9 @@ import { strToU8 } from 'fflate';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createDataKeyring } from '../src/shared/security/data-encryption.js';
+import { openDetails } from '../src/shared/security/sensitive-fields.js';
+
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
@@ -30,6 +33,9 @@ import {
 } from './fixtures/import/payroll-workbooks.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
+const testKeyring = createDataKeyring(
+  `test:${Buffer.alloc(32, 7).toString('base64')}`,
+);
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
 const run2000 = process.env.IMPORT_SCALE_2000 === '1';
@@ -224,7 +230,7 @@ describe.runIf(url && migrationUrl)(
         DATABASE_POOL_MAX: '1',
       });
       database = createPostgresDatabase(environment);
-      app = await buildApp({ environment, database });
+      app = await buildApp({ environment, database, keyring: testKeyring });
       pool = new Pool({ connectionString: migrationUrl });
     });
 
@@ -435,12 +441,11 @@ describe.runIf(url && migrationUrl)(
         employment: string;
         salary: string;
         amount: string;
-        nrc: string | null;
-        tpin: string | null;
+        details: Record<string, unknown> | null;
       }>(
         `SELECT e.employee_number AS number, m.starts_on::text AS employment,
            s.starts_on::text AS salary, s.amount_minor_units::text AS amount,
-           d.details->>'nrc' AS nrc, d.details->>'tpin' AS tpin
+           d.details
          FROM app.employees e
          JOIN app.employments m ON m.company_id = e.company_id AND m.employee_id = e.id
          JOIN app.salaries s ON s.company_id = e.company_id AND s.employment_id = m.id
@@ -448,7 +453,20 @@ describe.runIf(url && migrationUrl)(
          WHERE e.company_id = $1 ORDER BY e.employee_number`,
         [owner.companyId],
       );
-      const byNumber = new Map(stored.rows.map((r) => [r.number, r]));
+      // ADR 0029: NRC and TPIN are sealed; open them to compare.
+      const byNumber = new Map(
+        stored.rows.map(({ details, ...r }) => {
+          const opened = details ? openDetails(testKeyring, details) : {};
+          return [
+            r.number,
+            {
+              ...r,
+              nrc: (opened['nrc'] as string | undefined) || null,
+              tpin: (opened['tpin'] as string | undefined) || null,
+            },
+          ];
+        }),
+      );
       expect(byNumber.get('FX-0009')).toMatchObject({
         employment: '2026-03-15',
         salary: '2026-03-15',

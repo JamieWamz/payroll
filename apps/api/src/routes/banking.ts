@@ -1,3 +1,4 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -24,8 +25,12 @@ import { finalizedEntries } from './payroll-documents.js';
 import { parse, runParams } from './payroll-runs.js';
 import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 
-async function instructions(tx: TenantTransaction, runId: string) {
-  const data = await finalizedEntries(tx, runId);
+async function instructions(
+  tx: TenantTransaction,
+  runId: string,
+  keyring: DataKeyring,
+) {
+  const data = await finalizedEntries(tx, runId, keyring);
   return {
     code: data.code,
     items: data.entries.map(({ input, outcome }) => ({
@@ -41,6 +46,7 @@ async function instructions(tx: TenantTransaction, runId: string) {
 export const bankingRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/banking/catalog',
@@ -143,7 +149,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           permission: 'reports.view',
         },
         async (tx, principal) => {
-          const result = await instructions(tx, runId);
+          const result = await instructions(tx, runId, options.keyring);
           // Payment references and amounts for everyone in the run (no bank
           // account numbers): record who downloaded them.
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
@@ -191,7 +197,7 @@ export const bankingRoutes: FastifyPluginAsync<{
           requireCsrf: true,
         },
         async (tx) => {
-          const expected = await instructions(tx, runId);
+          const expected = await instructions(tx, runId, options.keyring);
           return {
             bank: body.bank,
             payrollCode: expected.code,

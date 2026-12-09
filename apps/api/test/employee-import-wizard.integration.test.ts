@@ -5,6 +5,9 @@ import { strToU8 } from 'fflate';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createDataKeyring } from '../src/shared/security/data-encryption.js';
+import { openDetails } from '../src/shared/security/sensitive-fields.js';
+
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createLoggerOptions } from '../src/config/logger.js';
@@ -18,6 +21,9 @@ import {
 import { testStatutoryConfiguration } from './helpers/test-statutory-configuration.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
+const testKeyring = createDataKeyring(
+  `test:${Buffer.alloc(32, 7).toString('base64')}`,
+);
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
 const xlsxType =
@@ -171,6 +177,7 @@ describe.runIf(url && migrationUrl)(
       app = await buildApp({
         environment,
         database: createPostgresDatabase(environment),
+        keyring: testKeyring,
         logger: { ...(createLoggerOptions(environment) || {}), stream: sink },
       });
       pool = new Pool({ connectionString: migrationUrl });
@@ -377,12 +384,14 @@ describe.runIf(url && migrationUrl)(
         starts: '2025-01-01',
         salary: '400000',
       });
-      expect(stored.rows[0]!.details).toMatchObject({
+      expect(openDetails(testKeyring, stored.rows[0]!.details)).toMatchObject({
         openingAsOf: '2024-12-31',
         openingTaxableIncome: '0.00',
         nrc: '100000/10/1',
       });
-      expect(stored.rows[1]!.details.accountNumber).toBe('0001234568');
+      expect(
+        openDetails(testKeyring, stored.rows[1]!.details)['accountNumber'],
+      ).toBe('0001234568');
 
       const audit = await pool.query<{ type: string; count: string }>(
         `SELECT event_type AS type, count(*)::text AS count FROM app.audit_events
@@ -474,7 +483,9 @@ describe.runIf(url && migrationUrl)(
        WHERE e.company_id = $1 AND e.employee_number = 'EMP-002'`,
         [owner.companyId],
       );
-      expect(details.rows[0]!.details.accountNumber).toBe('0001234568');
+      expect(
+        openDetails(testKeyring, details.rows[0]!.details)['accountNumber'],
+      ).toBe('0001234568');
     });
 
     it('undoes an update, restoring the previous values', async () => {

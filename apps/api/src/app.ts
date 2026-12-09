@@ -133,14 +133,24 @@ export async function buildApp({
   );
 
   registerRouteAccessGuard(app, { database, environment });
-  await app.register(bankingRoutes, { database, environment, prefix: '/api' });
+  await app.register(bankingRoutes, {
+    database,
+    environment,
+    keyring,
+    prefix: '/api',
+  });
   await app.register(teamRoutes, {
     database,
     environment,
     keyring,
     prefix: '/api',
   });
-  await app.register(meRoutes, { database, environment, prefix: '/api' });
+  await app.register(meRoutes, {
+    database,
+    environment,
+    keyring,
+    prefix: '/api',
+  });
   await app.register(employeeLoginRoutes, {
     database,
     environment,
@@ -155,6 +165,7 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   if (environment.NODE_ENV !== 'test') {
     startEmailOutbox(app, {
@@ -168,11 +179,13 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(employeeImportWizardRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(workspaceSetupRoutes, {
     database,
@@ -228,6 +241,7 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(payrollComparisonRoutes, {
     database,
@@ -253,11 +267,13 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(payrollDocumentRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(payrollPolicyRoutes, {
     database,

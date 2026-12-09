@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { TenantTransaction } from '../../../infrastructure/database.js';
 import { ApiError } from '../../../routes/api-error.js';
+import type { DataKeyring } from '../../../shared/security/data-encryption.js';
+import {
+  isSealed,
+  openDetails,
+  sealedFields,
+} from '../../../shared/security/sensitive-fields.js';
 import {
   employeePayrollDetailsSchema,
   type EmployeePayrollDetails,
@@ -385,6 +391,7 @@ export function assertMonthlyPeriod(run: Pick<PayrollRun, 'payrollPeriod'>) {
 export async function prepareInputs(
   tx: TenantTransaction,
   run: Readonly<PayrollRun>,
+  keyring: DataKeyring,
 ): Promise<PreparedInput[]> {
   assertMonthlyPeriod(run);
   const p = run.payrollPeriod;
@@ -636,9 +643,21 @@ export async function prepareInputs(
     label: string,
     sources: Awaited<ReturnType<typeof loadPreparationSources>>,
   ) {
-    const details = employeePayrollDetailsSchema.parse(
-      sources.details.get(employeeId) ?? {},
-    );
+    // ADR 0029: identifiers are validated in plain but kept in the snapshot
+    // exactly as stored (sealed), so preparing again gives the same
+    // fingerprint and the snapshot is protected at rest too.
+    const stored = (sources.details.get(employeeId) ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const details: EmployeePayrollDetails = {
+      ...employeePayrollDetailsSchema.parse(openDetails(keyring, stored)),
+      ...Object.fromEntries(
+        sealedFields
+          .filter((field) => isSealed(stored[field]))
+          .map((field) => [field, stored[field] as string]),
+      ),
+    };
     const history = sources.history.get(employeeId) ?? [];
     if (
       history.some((h) =>

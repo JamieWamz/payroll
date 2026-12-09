@@ -1,3 +1,5 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import { openSnapshotIdentity } from '../shared/security/sensitive-fields.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -39,6 +41,7 @@ export const payslipNotFound = 'Payslip not found.';
  */
 export async function loadOwnPayslipEntries(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   payslipId?: string,
 ): Promise<
   {
@@ -71,16 +74,17 @@ export async function loadOwnPayslipEntries(
   return rows.rows.map((row) => ({
     id: row.id,
     code: row.code,
-    input: decode<PreparedInput>(row.input),
+    input: openSnapshotIdentity(keyring, decode<PreparedInput>(row.input)),
     outcome: decode<PayrollCalculationOutcome>(row.outcome),
   }));
 }
 
 export async function loadOwnPayslips(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   payslipId?: string,
 ): Promise<EmployeePayslip[]> {
-  return (await loadOwnPayslipEntries(tx, payslipId)).map((entry) =>
+  return (await loadOwnPayslipEntries(tx, keyring, payslipId)).map((entry) =>
     toEmployeePayslip(entry.id, entry.input, entry.outcome),
   );
 }
@@ -102,6 +106,7 @@ interface OwnEmployee {
 export const meRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/me',
@@ -163,7 +168,10 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) => (await loadOwnPayslips(tx)).map(toEmployeePayslipSummary),
+        async (tx) =>
+          (await loadOwnPayslips(tx, options.keyring)).map(
+            toEmployeePayslipSummary,
+          ),
       );
       return reply.header('cache-control', 'no-store').send({ items });
     },
@@ -183,7 +191,8 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) => (await loadOwnPayslips(tx, payslipId))[0],
+        async (tx) =>
+          (await loadOwnPayslips(tx, options.keyring, payslipId))[0],
       );
       if (!payslip) throw new ApiError(404, payslipNotFound);
       return reply.header('cache-control', 'no-store').send(payslip);
@@ -205,7 +214,9 @@ export const meRoutes: FastifyPluginAsync<{
           permission: 'self.payslips.view',
         },
         async (tx, principal) => {
-          const found = (await loadOwnPayslipEntries(tx, payslipId))[0];
+          const found = (
+            await loadOwnPayslipEntries(tx, options.keyring, payslipId)
+          )[0];
           if (!found) throw new ApiError(404, payslipNotFound);
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
             eventType: 'payroll.document-downloaded',

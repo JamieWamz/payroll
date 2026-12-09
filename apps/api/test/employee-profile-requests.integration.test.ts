@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Pool, type PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createDataKeyring } from '../src/shared/security/data-encryption.js';
+import { openDetails } from '../src/shared/security/sensitive-fields.js';
+
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
@@ -13,6 +16,9 @@ import {
 } from './helpers/payroll-fixture.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
+const testKeyring = createDataKeyring(
+  `test:${Buffer.alloc(32, 7).toString('base64')}`,
+);
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
 
@@ -206,6 +212,7 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
     app = await buildApp({
       environment,
       database: createPostgresDatabase(environment),
+      keyring: testKeyring,
     });
     migrator = new Pool({ connectionString: migrationUrl, max: 1 });
     runtime = new Pool({ connectionString: url, max: 1 });
@@ -828,7 +835,7 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
         [companyA, e1],
       );
       expect(after.rows[0]!.version).toBe(before + 1);
-      expect(after.rows[0]!.details).toMatchObject({
+      expect(openDetails(testKeyring, after.rows[0]!.details)).toMatchObject({
         bankName: 'Second Fixture Bank',
         accountNumber: '5555666677',
         bankCode: '',
@@ -930,7 +937,9 @@ describe.runIf(url && migrationUrl)('employee profile change requests', () => {
       'SELECT details FROM app.employee_payroll_details WHERE company_id = $1 AND employee_id = $2',
       [companyA, e1],
     );
-    expect(details.rows[0]!.details['accountNumber']).toBe('5555666677');
+    expect(
+      openDetails(testKeyring, details.rows[0]!.details)['accountNumber'],
+    ).toBe('5555666677');
   });
 
   it('writes each step to the audit log with the section only', async () => {

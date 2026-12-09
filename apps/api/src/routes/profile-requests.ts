@@ -1,3 +1,9 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import {
+  openDetails,
+  openValue,
+  sealValue,
+} from '../shared/security/sensitive-fields.js';
 import { randomUUID } from 'node:crypto';
 
 import type { FastifyPluginAsync } from 'fastify';
@@ -75,24 +81,47 @@ async function readContactRow(
 
 async function readBankDetails(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   employeeId: string,
 ): Promise<Record<string, unknown> | undefined> {
-  return (
+  const stored = (
     await tx.query<{ details: Record<string, unknown> }>(
       `SELECT details FROM app.employee_payroll_details
        WHERE company_id = app.current_company_id() AND employee_id = $1`,
       [employeeId],
     )
   ).rows[0]?.details;
+  return stored === undefined ? undefined : openDetails(keyring, stored);
+}
+
+/** ADR 0029: a proposed bank account number is sealed at rest. */
+function openProposed<T extends { section: string; proposed: ProposedChange }>(
+  keyring: DataKeyring,
+  row: T,
+): T {
+  if (row.section !== 'bank') return row;
+  const proposed = row.proposed as unknown as Record<string, unknown>;
+  return {
+    ...row,
+    proposed: {
+      ...proposed,
+      accountNumber: openValue(
+        keyring,
+        'accountNumber',
+        proposed['accountNumber'],
+      ),
+    } as unknown as ProposedChange,
+  };
 }
 
 async function currentValues(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   section: ProfileSection,
   employeeId: string,
 ): Promise<ProposedChange> {
   if (section === 'bank')
-    return bankSection(await readBankDetails(tx, employeeId));
+    return bankSection(await readBankDetails(tx, keyring, employeeId));
   const row = await readContactRow(tx, employeeId);
   return section === 'contact' ? contactSection(row) : nextOfKinSection(row);
 }
@@ -205,6 +234,7 @@ function postgresCode(error: unknown): unknown {
 export const profileRequestRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   const authorize = <Result>(
     request: Parameters<typeof withAuthorizedCompanyTransaction>[1]['request'],
@@ -250,7 +280,9 @@ export const profileRequestRoutes: FastifyPluginAsync<{
           ).rows[0]?.id;
           if (!employeeId) return { linked: false as const };
           const row = await readContactRow(tx, employeeId);
-          const bank = bankSection(await readBankDetails(tx, employeeId));
+          const bank = bankSection(
+            await readBankDetails(tx, options.keyring, employeeId),
+          );
           const requests = (
             await tx.query<RequestRow>(
               `SELECT ${requestColumns} FROM app.employee_profile_requests AS r
@@ -259,7 +291,7 @@ export const profileRequestRoutes: FastifyPluginAsync<{
                ORDER BY r.created_at DESC, r.id
                LIMIT 20`,
             )
-          ).rows;
+          ).rows.map((r) => openProposed(options.keyring, r));
           return {
             linked: true as const,
             canSuggest: holds(principal, 'self.profile.edit'),
@@ -326,7 +358,28 @@ export const profileRequestRoutes: FastifyPluginAsync<{
               [
                 id,
                 body.section,
-                JSON.stringify(proposed.value),
+                JSON.stringify(
+                  body.section === 'bank'
+                    ? {
+                        ...(proposed.value as unknown as Record<
+                          string,
+                          unknown
+                        >),
+                        accountNumber: sealValue(
+                          options.keyring,
+                          'accountNumber',
+                          String(
+                            (
+                              proposed.value as unknown as Record<
+                                string,
+                                unknown
+                              >
+                            )['accountNumber'] ?? '',
+                          ),
+                        ),
+                      }
+                    : proposed.value,
+                ),
                 principal.membershipId,
               ],
             );
@@ -365,7 +418,7 @@ export const profileRequestRoutes: FastifyPluginAsync<{
               [id],
             )
           ).rows[0]!;
-          return ownRequestView(created);
+          return ownRequestView(openProposed(options.keyring, created));
         },
       );
       return reply.code(201).header('cache-control', 'no-store').send(result);
@@ -510,9 +563,14 @@ export const profileRequestRoutes: FastifyPluginAsync<{
                WHERE r.company_id = app.current_company_id() AND r.id = $1`,
               [requestId],
             )
-          ).rows[0];
+          ).rows.map((r) => openProposed(options.keyring, r))[0];
           if (!row) throw new ApiError(404, requestNotFound);
-          const current = await currentValues(tx, row.section, row.employeeId);
+          const current = await currentValues(
+            tx,
+            options.keyring,
+            row.section,
+            row.employeeId,
+          );
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
             eventType:
               row.section === 'bank'

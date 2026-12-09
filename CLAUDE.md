@@ -130,6 +130,8 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **Previous-payroll comparison** (ADR 0023, `routes/payroll-comparisons.ts`, `payroll/application/previous-payroll-comparison.ts`): an uploaded old-system payroll goes through the import readers and is compared, in exact ngwee, with a calculated run. It never changes payroll; the grid is cleared after 30 days by `app.purge_expired_payroll_comparisons()`.
 
+**Sealed identifiers** (ADR 0029, `shared/security/sensitive-fields.ts`): NRC, TPIN and account numbers are stored as `enc:v1:` ciphertext (with `nrcIndex`/`tpinIndex` blind indexes); always `sealDetails` before writing `employee_payroll_details.details` and `openDetails`/`openSnapshotIdentity` before using them. Snapshots keep them sealed.
+
 **Employee self routes** (`routes/me.ts`): `/companies/:companyId/me` and `/me/payslips` (list, detail, PDF) never take an employee id from the client. They filter on `app.current_employee_id()` and finalized runs explicitly as well as through RLS, because Owners and Administrators also hold `self.*`. Anything not the caller's own is the same 404. Employees never see employer contributions. Archived employees keep read-only payslip access until HR disables the login (`POST …/employees/:employeeId/login/disable`). Employees change contact details, next of kin and bank account only by request (`routes/profile-requests.ts`, ADR 0020); `app.decide_profile_request` is the only writer, and nobody reviews their own request.
 
 **Leave** (ADR 0026, `modules/leave/domain/leave.ts`, `routes/leave.ts`): half-day units, company-defined entitlements only (S11), no overlaps (trigger), nobody decides their own leave (route, RLS and trigger); approvers come from `app.leave_approvers`.
