@@ -42,7 +42,7 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
         (SELECT count(DISTINCT e.id)::int FROM app.employees e JOIN app.employments j ON j.company_id=e.company_id AND j.employee_id=e.id JOIN app.salaries s ON s.company_id=j.company_id AND s.employment_id=j.id WHERE e.company_id=app.current_company_id() AND e.status='active' AND s.ends_on IS NULL AND j.ends_on IS NULL) AS salaries,
         (SELECT count(*)::int FROM app.payroll_periods WHERE company_id=app.current_company_id() AND kind='regular') AS periods,
         (SELECT count(*)::int FROM app.statutory_configurations c WHERE c.company_id=app.current_company_id() AND c.status='verified' AND c.parameters->>'schemaVersion'='ZAMBIA-MONTHLY-1' AND EXISTS(SELECT 1 FROM app.payroll_periods p WHERE p.company_id=c.company_id AND p.kind='regular' AND c.effective_from<=p.starts_on AND (c.effective_to IS NULL OR c.effective_to>=p.ends_on))) AS rules,
-        (SELECT count(*)::int FROM app.payroll_runs WHERE company_id=app.current_company_id() AND status='finalized') AS finalized`)
+        (SELECT count(*)::int FROM app.payroll_runs WHERE company_id=app.current_company_id() AND status='finalized' AND reversed_at IS NULL) AS finalized`)
           ).rows[0]!;
           const steps = [
             {

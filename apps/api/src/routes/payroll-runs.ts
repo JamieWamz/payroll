@@ -75,6 +75,8 @@ interface RunRow {
   finalizedBy: string | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  reversedAt: Date | null;
+  reversalReason: string | null;
   version: string;
   code: string;
   startsOn: string;
@@ -97,7 +99,7 @@ export interface RunEmployeeRow {
   input: unknown;
   outcome: unknown;
 }
-const selectRun = `SELECT r.id, r.company_id AS "companyId", r.payroll_period_id AS "payrollPeriodId", r.statutory_configuration_id AS "statutoryConfigurationId", r.status, r.created_at AS "createdAt", r.created_by_membership_id AS "createdBy", r.calculated_at AS "calculatedAt", r.calculated_by_membership_id AS "calculatedBy", r.approved_at AS "approvedAt", r.approved_by_membership_id AS "approvedBy", r.finalized_at AS "finalizedAt", r.finalized_by_membership_id AS "finalizedBy", r.row_version::text AS version, r.cancelled_at AS "cancelledAt", r.cancellation_reason AS "cancellationReason", p.code, p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", p.payment_date::text AS "paymentDate", p.kind FROM app.payroll_runs r JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE r.company_id = app.current_company_id()`;
+const selectRun = `SELECT r.id, r.company_id AS "companyId", r.payroll_period_id AS "payrollPeriodId", r.statutory_configuration_id AS "statutoryConfigurationId", r.status, r.created_at AS "createdAt", r.created_by_membership_id AS "createdBy", r.calculated_at AS "calculatedAt", r.calculated_by_membership_id AS "calculatedBy", r.approved_at AS "approvedAt", r.approved_by_membership_id AS "approvedBy", r.finalized_at AS "finalizedAt", r.finalized_by_membership_id AS "finalizedBy", r.row_version::text AS version, r.cancelled_at AS "cancelledAt", r.cancellation_reason AS "cancellationReason", r.reversed_at AS "reversedAt", r.reversal_reason AS "reversalReason", p.code, p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", p.payment_date::text AS "paymentDate", p.kind FROM app.payroll_runs r JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE r.company_id = app.current_company_id()`;
 export async function loadRun(tx: TenantTransaction, id: string) {
   const record = (await tx.query<RunRow>(`${selectRun} AND r.id = $1`, [id]))
     .rows[0];
@@ -309,6 +311,7 @@ export async function runView(
        FROM app.payroll_runs r
        JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
        WHERE r.company_id = app.current_company_id() AND r.status = 'finalized'
+         AND r.reversed_at IS NULL
          AND r.cancelled_at IS NULL AND p.starts_on < $1::date
        ORDER BY p.starts_on DESC, r.id LIMIT 1`,
       [record.startsOn],
@@ -661,6 +664,108 @@ export const payrollRunRoutes: FastifyPluginAsync<{
         .status(201)
         .header('cache-control', 'no-store')
         .send({ id, status: 'draft', version: 1 });
+    },
+  );
+  // ADR 0025: reversing finalized payroll that was not filed or relied on by
+  // later payroll. The run and its snapshots stay exactly as finalized; the
+  // reversal is recorded on it and its period can be paid again.
+  app.post(
+    '/companies/:companyId/payroll-runs/:runId/reverse',
+    { config: { permission: 'payroll.reverse' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const body = parse(
+        z
+          .object({
+            expectedVersion: z.number().int().positive(),
+            reason: z.string().trim().min(10).max(500),
+            confirmed: z.literal(true),
+          })
+          .strict(),
+        request.body,
+      );
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.reverse',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          await tx.query(
+            'SELECT id FROM app.payroll_runs WHERE company_id = app.current_company_id() AND id = $1 FOR UPDATE',
+            [runId],
+          );
+          const { record } = await loadRun(tx, runId);
+          if (record.status !== 'finalized' || record.cancelledAt)
+            throw new ApiError(
+              409,
+              'Only finalized payroll can be reversed. Cancel a payroll that is not finalized instead.',
+            );
+          if (record.reversedAt)
+            throw new ApiError(409, 'This payroll has already been reversed.');
+          if (Number(record.version) !== body.expectedVersion)
+            throw new ApiError(
+              409,
+              'This payroll changed. Reload it and try again.',
+            );
+          const filed = (
+            await tx.query<{ authority: string }>(
+              `SELECT DISTINCT authority FROM app.payroll_filing_events
+               WHERE company_id = app.current_company_id() AND payroll_run_id = $1
+                 AND status IN ('submitted', 'accepted')
+               ORDER BY authority`,
+              [runId],
+            )
+          ).rows.map((r) => r.authority.toUpperCase());
+          if (filed.length)
+            throw new ApiError(
+              409,
+              `This payroll was recorded as filed with ${filed.join(', ')}, so it can't be reversed. Correct it in a later payroll with one-off amounts instead.`,
+            );
+          const later = (
+            await tx.query<{ code: string }>(
+              `SELECT DISTINCT p.code
+               FROM app.payroll_runs r
+               JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
+               WHERE r.company_id = app.current_company_id() AND r.id <> $1
+                 AND r.status = 'finalized' AND r.reversed_at IS NULL
+                 AND r.finalized_at > (SELECT finalized_at FROM app.payroll_runs WHERE company_id = app.current_company_id() AND id = $1)
+                 AND EXISTS (
+                   SELECT 1 FROM app.payroll_run_employees later_line
+                   JOIN app.payroll_run_employees this_line
+                     ON this_line.company_id = later_line.company_id
+                    AND this_line.employee_id = later_line.employee_id
+                    AND this_line.payroll_run_id = $1
+                   WHERE later_line.company_id = r.company_id AND later_line.payroll_run_id = r.id)
+               ORDER BY p.code LIMIT 5`,
+              [runId],
+            )
+          ).rows.map((r) => r.code);
+          if (later.length)
+            throw new ApiError(
+              409,
+              `Later payroll (${later.join(', ')}) was calculated on top of this one. Reverse the later payroll first, or correct this one in a later payroll.`,
+            );
+          await tx.query(
+            `UPDATE app.payroll_runs
+             SET reversed_at = statement_timestamp(), reversed_by_membership_id = $2,
+                 reversal_reason = $3, row_version = row_version + 1,
+                 updated_at = statement_timestamp()
+             WHERE company_id = app.current_company_id() AND id = $1`,
+            [runId, principal.membershipId, body.reason],
+          );
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.run-reversed',
+            targetType: 'payroll-run',
+            targetId: runId,
+          });
+          return runView(tx, runId);
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
     },
   );
   app.post(

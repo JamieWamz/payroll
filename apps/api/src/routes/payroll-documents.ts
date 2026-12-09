@@ -48,13 +48,20 @@ import { appendSuccessfulAuditEvent } from './audit.js';
 export async function finalizedEntries(
   tx: TenantTransaction,
   runId: string,
-  options: { bankDetails?: boolean } = {},
+  options: { bankDetails?: boolean; allowReversed?: boolean } = {},
 ) {
   const loaded = await loadRun(tx, runId);
   if (loaded.run.status !== 'finalized')
     throw new ApiError(
       409,
       'Finalize payroll before generating documents or filing records.',
+    );
+  // ADR 0025: a reversed run is kept as a record but is never paid, filed
+  // or sent as payslips again. Only its register stays downloadable.
+  if (loaded.record.reversedAt && options.allowReversed !== true)
+    throw new ApiError(
+      409,
+      'This payroll was reversed, so it can no longer be paid, filed or sent as payslips. Its payroll register stays available for your records.',
     );
   const entries: DocumentEntry[] = loaded.employees.map((e) => ({
     input: decode<PreparedInput>(e.input),
@@ -258,7 +265,9 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
         },
         async (tx, principal) => {
           // No bank details: none of these documents is a payment file.
-          const data = await finalizedEntries(tx, runId);
+          const data = await finalizedEntries(tx, runId, {
+            allowReversed: kind === 'register',
+          });
           if (query.employeeId)
             data.entries = data.entries.filter(
               (e) => e.input.employee.employeeId === query.employeeId,
@@ -574,7 +583,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
         async (tx, principal) => {
           const rows = (
             await tx.query<{ input: unknown; outcome: unknown }>(
-              `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
+              `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND r.reversed_at IS NULL AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
               [`${year}-01-01`, `${year + 1}-01-01`],
             )
           ).rows;

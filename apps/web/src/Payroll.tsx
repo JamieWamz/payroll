@@ -30,6 +30,7 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 function runStatus(run: Run): { label: string; kind: StatusKind } {
   if (run.cancelledAt) return { label: 'Cancelled', kind: 'info' };
+  if (run.reversedAt) return { label: 'Reversed', kind: 'info' };
   switch (run.status) {
     case 'draft':
       return { label: 'Draft', kind: 'info' };
@@ -546,6 +547,7 @@ function PayrollRun({
   );
   if (!data) return <Loading error={error} />;
   const finalized = data.status === 'finalized';
+  const reversed = !!data.reversedAt;
   const cancelled = !!data.cancelledAt;
   const calculated = data.status === 'calculated' && !cancelled;
   const approved = data.status === 'approved' && !cancelled;
@@ -823,8 +825,9 @@ function PayrollRun({
           <h3>Finalize {month} payroll</h3>
           <p>
             Finalizing locks these amounts permanently and makes payslips and
-            reports available. Finalized payroll can't be edited; a correction
-            would need a separate correction payroll, which isn't available yet.
+            reports available. Finalized payroll can't be edited. Correct it
+            later with one-off amounts in another payroll, or, if it was not
+            filed, an Owner or Administrator can reverse it.
           </p>
           {can('payroll.finalize') ? (
             <>
@@ -858,7 +861,60 @@ function PayrollRun({
         </div>
       )}
 
-      {finalized && (
+      {reversed && (
+        <div className="run-next">
+          <Notice title="Payroll reversed">
+            Reversed on {date(data.reversedAt!)}: {data.reversalReason}. It is
+            kept as a record and can't be paid, filed or sent as payslips. Run
+            this month again to pay the corrected amounts.
+          </Notice>
+          <ActionButton
+            action={() =>
+              download(`${path}/documents/register`, 'payroll-register.csv')
+            }
+          >
+            Payroll register CSV
+          </ActionButton>
+        </div>
+      )}
+
+      {finalized && !reversed && can('payroll.reverse') && (
+        <details className="run-more">
+          <summary>Reverse finalized payroll</summary>
+          <p>
+            Only for payroll that was not filed with ZRA, NAPSA or NHIMA and
+            that no later payroll builds on. Nothing is deleted: this payroll is
+            kept and marked reversed, and the month can be run again. If anyone
+            was paid, recover the money first.
+          </p>
+          <EntryForm
+            title="Reverse this payroll"
+            submit="Reverse payroll"
+            fields={[
+              {
+                name: 'reason',
+                label: 'Why is it being reversed? (at least 10 characters)',
+                maxLength: 500,
+              },
+            ]}
+            submitVariant="secondary"
+            action={async (values) => {
+              await request(`${path}/reverse`, {
+                csrf,
+                body: {
+                  expectedVersion: data.version,
+                  reason: values.reason,
+                  confirmed: true,
+                },
+              });
+              setRevision((v) => v + 1);
+              return 'Payroll reversed.';
+            }}
+          />
+        </details>
+      )}
+
+      {finalized && !reversed && (
         <div className="run-next">
           <Notice tone="success" title="Payroll finalized">
             Finalized on {date(data.finalizedAt!)}. Paying people and filing

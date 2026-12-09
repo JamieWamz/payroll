@@ -87,7 +87,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **DB roles.** `POSTGRES_USER` handles bootstrap only. `zampayroll_migrator` owns DDL, and its default privileges grant the runtime role SELECT/INSERT/UPDATE/DELETE plus function EXECUTE, so every migration must explicitly `REVOKE DELETE` (or revoke all and re-grant) on new tables and `REVOKE ALL ... FROM PUBLIC` on new functions. `zampayroll_app` is the restricted runtime and test role and can't create objects. Migration metadata lives in the `zampayroll_internal` schema, application objects in `app`. Review grants, including those to `PUBLIC`, in every migration.
 
-**Payroll run lifecycle** (ADR 0006 plus the approval migration): draft → calculated → approved → finalized, with cancellation (with a reason) allowed before finalization.
+**Payroll run lifecycle** (ADR 0006 plus the approval migration): draft → calculated → approved → finalized, with cancellation (with a reason) allowed before finalization. A finalized run can only be reversed (ADR 0025, `payroll.reverse`, Owner/Administrator, unfiled and not built on): the trigger accepts that one change, and reversed runs are excluded from tax history, payments, filing and payslips. One-off amounts and additional off-cycle runs are ADR 0024.
 
 - A run pins one period and one verified statutory configuration that covers the _whole_ period, and stores immutable employee input/result snapshots and normalized component lines.
 - Calculation batches are rejected unless there is exactly one result per selected employee, references match, and totals reconcile: gross = earnings; statutory = PAYE + NAPSA + NHIMA; net = gross − statutory − other deductions.

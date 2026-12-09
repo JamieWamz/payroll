@@ -201,3 +201,69 @@ describe('a large payroll run', () => {
     expect(runUrls.at(-1)).toContain('search=F-7');
   });
 });
+
+describe('reversing finalized payroll', () => {
+  const base = {
+    id: 'run-9',
+    code: 'FEB-2026',
+    kind: 'regular',
+    status: 'finalized',
+    startsOn: '2026-02-01',
+    endsOn: '2026-02-28',
+    paymentDate: '2026-02-27',
+    version: 6,
+    configurationVersion: 'TEST-2026',
+    finalizedAt: '2026-02-27T10:00:00Z',
+    cancelledAt: null,
+    cancellationReason: null,
+    calculatedAt: null,
+    approvedAt: null,
+    createdAt: '2026-02-15T10:00:00Z',
+    totals: {},
+    employeeCount: 0,
+    previousRun: null,
+    page: { offset: 0, limit: 50, search: '', sort: 'name', matching: 0 },
+    employees: [],
+  };
+  const open = async (run: Record<string, unknown>, permissions: string[]) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/payroll-runs?')) return json({ items: [run] });
+        if (url.includes('/payroll-runs/run-9?')) return json(run);
+        if (url.includes('/pay-inputs') || url.includes('/comparisons'))
+          return json({ items: [] });
+        return new Promise<Response>(() => undefined);
+      }),
+    );
+    render(<Payroll base="/companies/c" csrf="t" permissions={permissions} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open February 2026 payroll' }),
+    );
+  };
+
+  it('offers reversal only to people allowed to reverse', async () => {
+    await open(base, ['payroll.view', 'payroll.reverse']);
+    expect(await screen.findByText('Reverse finalized payroll')).toBeTruthy();
+    cleanup();
+    await open(base, ['payroll.view', 'payroll.finalize']);
+    await screen.findByText('Payroll finalized');
+    expect(screen.queryByText('Reverse finalized payroll')).toBeNull();
+  });
+
+  it('shows a reversed run as a record that cannot be paid', async () => {
+    await open(
+      {
+        ...base,
+        reversedAt: '2026-03-01T09:00:00Z',
+        reversalReason: 'Paid the wrong month by mistake',
+      },
+      ['payroll.view', 'payroll.reverse', 'payments.export'],
+    );
+    expect(await screen.findByText('Payroll reversed')).toBeTruthy();
+    expect(screen.getAllByText('Reversed').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Download payslips')).toBeNull();
+    expect(screen.queryByText('Payment instructions')).toBeNull();
+    expect(screen.queryByText('Reverse finalized payroll')).toBeNull();
+  });
+});

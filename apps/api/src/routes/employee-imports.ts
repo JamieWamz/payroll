@@ -321,7 +321,7 @@ async function loadExisting(
             FROM app.payroll_run_employees re
             JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id
             JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
-           WHERE re.company_id = e.company_id AND re.employee_id = e.id AND r.status = 'finalized') AS "lastFinalized"
+           WHERE re.company_id = e.company_id AND re.employee_id = e.id AND r.status = 'finalized' AND r.reversed_at IS NULL) AS "lastFinalized"
        FROM app.employees e
        LEFT JOIN app.employee_payroll_details d ON d.company_id = e.company_id AND d.employee_id = e.id
        LEFT JOIN LATERAL (

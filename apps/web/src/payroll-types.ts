@@ -15,6 +15,9 @@ export interface Run {
   finalizedAt: string | null;
   cancelledAt: string | null;
   cancellationReason: string | null;
+  /** Set when finalized payroll was reversed (ADR 0025). */
+  reversedAt?: string | null;
+  reversalReason?: string | null;
   calculatedAt: string | null;
   approvedAt: string | null;
   createdAt: string;

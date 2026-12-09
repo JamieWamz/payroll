@@ -40,6 +40,7 @@ export const auditEventTypes = [
   'payroll.run-approved',
   'payroll.run-calculated',
   'payroll.run-finalized',
+  'payroll.run-reversed',
   'payroll.period-created',
   'payroll.policy-updated',
   'payroll.run-cancelled',

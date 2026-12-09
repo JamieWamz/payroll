@@ -325,7 +325,7 @@ async function loadPreparationSources(
   const history = groupBy(
     (
       await tx.query<HistoryRow>(
-        `SELECT re.employee_id AS "employeeId", re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId", p.kind FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = ANY($1::uuid[]) AND r.status = 'finalized' AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY re.employee_id, p.payment_date, r.id`,
+        `SELECT re.employee_id AS "employeeId", re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId", p.kind FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = ANY($1::uuid[]) AND r.status = 'finalized' AND r.reversed_at IS NULL AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY re.employee_id, p.payment_date, r.id`,
         [employeeIds, `${year}-01-01`, `${Number(year) + 1}-01-01`],
       )
     ).rows,

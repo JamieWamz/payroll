@@ -34,8 +34,19 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
 
 Draft and calculated payroll can be cancelled with a reason. Evidence is retained
 and frozen, and another run can use that period. Finalized records cannot be
-cancelled, recalculated or overwritten. Corrections/reversals require a separate
-settlement design; do not mutate the database to simulate one.
+cancelled, recalculated or overwritten.
+
+**Correcting finalized payroll** ([ADR 0025](decisions/0025-reversing-finalized-payroll.md)):
+
+- If it was **not filed** and no later payroll builds on it, an Owner or
+  Administrator can open it and use **Reverse finalized payroll** with a reason.
+  Nothing is deleted: the run is kept and marked reversed, its register stays
+  downloadable, and it can no longer be paid, filed or sent as payslips. Run the
+  month again for the corrected amounts. Recover any money already paid first.
+- If it was **filed**, or a later month was calculated on top of it, it stays.
+  Correct the difference in the next payroll (or an additional payroll) with
+  one-off amounts: arrears as a payment, an overpayment as a deduction.
+  Cumulative PAYE then settles the tax.
 
 This orchestration supports regular, full calendar months paid during that month,
 and additional payrolls (below). Gratuity previews are not posted by the payroll

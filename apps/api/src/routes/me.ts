@@ -63,6 +63,7 @@ export async function loadOwnPayslipEntries(
      WHERE line.company_id = app.current_company_id()
        AND line.employee_id = app.current_employee_id()
        AND run.status = 'finalized'
+       AND run.reversed_at IS NULL
        AND ($1::uuid IS NULL OR line.id = $1::uuid)
      ORDER BY period.payment_date DESC, line.id`,
     [payslipId ?? null],
