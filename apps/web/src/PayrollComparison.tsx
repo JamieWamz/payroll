@@ -88,8 +88,8 @@ export function PayrollComparison({
   const data = opened.data;
 
   return (
-    <section className="run-next" aria-labelledby={`${ids}-title`}>
-      <h3 id={`${ids}-title`}>Compare with your previous payroll</h3>
+    <details className="run-more" open={!!current || undefined}>
+      <summary id={`${ids}-title`}>Compare with your previous payroll</summary>
       <p>
         Upload the payroll your old system produced for this month (Excel, CSV,
         Word or PDF). We match each person by employee number, or by name, and
@@ -149,7 +149,7 @@ export function PayrollComparison({
           onChanged={() => setRevision((v) => v + 1)}
         />
       )}
-    </section>
+    </details>
   );
 }
 

@@ -27,12 +27,15 @@ export function PayInputs({
   periodId,
   canEdit,
   onChanged,
+  defaultOpen = false,
 }: {
   base: string;
   csrf: string;
   periodId: string;
   canEdit: boolean;
   onChanged: () => void;
+  /** Open at first, for an additional payroll that pays only these. */
+  defaultOpen?: boolean;
 }) {
   const ids = useId();
   const root = `${base}/payroll-periods/${periodId}/pay-inputs`;
@@ -67,8 +70,14 @@ export function PayInputs({
   );
 
   return (
-    <section className="run-next" aria-labelledby={`${ids}-title`}>
-      <h3 id={`${ids}-title`}>One-off amounts</h3>
+    <details
+      className="run-more"
+      open={defaultOpen || (data?.items.length ?? 0) > 0 || undefined}
+    >
+      <summary id={`${ids}-title`}>
+        One-off amounts
+        {data?.items.length ? ` (${data.items.length})` : ''}
+      </summary>
       <p>
         A bonus, overtime, commission or a one-off deduction for this payroll
         only, paid in full. A payment code such as BONUS or OVERTIME needs its
@@ -215,6 +224,6 @@ export function PayInputs({
           </button>
         </form>
       )}
-    </section>
+    </details>
   );
 }

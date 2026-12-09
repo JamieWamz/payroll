@@ -761,25 +761,6 @@ function PayrollRun({
         )}
       </section>
 
-      {!cancelled && data.payrollPeriodId && (
-        <PayInputs
-          base={base}
-          csrf={csrf}
-          periodId={data.payrollPeriodId}
-          canEdit={!finalized && can('compensation.edit')}
-          onChanged={() => setRevision((v) => v + 1)}
-        />
-      )}
-
-      {!draft && !cancelled && (
-        <PayrollComparison
-          base={base}
-          csrf={csrf}
-          runId={runId}
-          canPrepare={can('payroll.create')}
-        />
-      )}
-
       {calculated && (
         <div className="run-next">
           <h3>Review and approve</h3>
@@ -979,6 +960,26 @@ function PayrollRun({
             </>
           )}
         </div>
+      )}
+
+      {!cancelled && data.payrollPeriodId && (
+        <PayInputs
+          base={base}
+          csrf={csrf}
+          periodId={data.payrollPeriodId}
+          canEdit={!finalized && can('compensation.edit')}
+          onChanged={() => setRevision((v) => v + 1)}
+          defaultOpen={draft && data.kind === 'off_cycle'}
+        />
+      )}
+
+      {!draft && !cancelled && (
+        <PayrollComparison
+          base={base}
+          csrf={csrf}
+          runId={runId}
+          canPrepare={can('payroll.create')}
+        />
       )}
 
       {cancelled && (
