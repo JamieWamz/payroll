@@ -1,5 +1,35 @@
 # Overnight log
 
+## Run 3 (9 December 2026): outstanding work execution
+
+The owner's brief: fix P36, P31 and P30, then payroll operations, self-service
+and HR, communications, security, statutory and banking, and production
+readiness, in that order; never publish to production without authorization.
+
+### Resume record (keep current)
+
+Branch `feature/payroll-fixes` (worktree `/home/jamie/payroll-worktrees/f`, DB
+`zampayroll_ws_f`), cut from `feature/workforce-platform-next`. End-to-end runs use
+a separate detached checkout, `/home/jamie/payroll-worktrees/e2e` (DB
+`zampayroll_ws_ee`), so edits never reload the server mid-test. Pre-commit gate:
+`tools/gate.sh <worktree> <api test files>` (stops on the first failure).
+
+Done, tested and pushed:
+
+1. P36: import undo refuses employees with their own records (8b00b46).
+2. P31: 409 "Payroll is busy" after a 4 s lock wait (6dd021f).
+3. P30: run view pages people on the server (f121df5).
+4. Previous-payroll comparison, ADR 0023 (0406539, test fix f85d345).
+5. Bonuses, overtime, one-off deductions and additional runs, ADR 0024 (2898cf4).
+6. Reversal of unfiled finalized payroll, ADR 0025 (154fd07).
+
+Next: full suite and end-to-end on this head, merge into
+`feature/workforce-platform-next`, then section 3 (leave, documents) on a new
+branch.
+
+External dependencies are listed in docs/open-questions.md (S1-S15, P2, P6,
+P7) and in docs/production-readiness.md.
+
 ## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
 
 ### Run 2 final summary (8 December 2026, updated 22:30)
