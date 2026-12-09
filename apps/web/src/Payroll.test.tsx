@@ -196,7 +196,8 @@ describe('a large payroll run', () => {
       target: { value: 'F-7' },
     });
     await screen.findByText('1–50 of 120');
-    expect(urls.at(-1)).toContain('offset=0');
-    expect(urls.at(-1)).toContain('search=F-7');
+    const runUrls = urls.filter((u) => u.includes('/payroll-runs/run-1?'));
+    expect(runUrls.at(-1)).toContain('offset=0');
+    expect(runUrls.at(-1)).toContain('search=F-7');
   });
 });
