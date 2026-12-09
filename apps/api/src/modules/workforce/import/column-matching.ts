@@ -171,7 +171,6 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'nhima member no',
     'nhimanumber',
     'nhis no',
-    'national health insurance no',
   ],
   email: ['email', 'email address', 'e mail', 'e mail address'],
   accountName: [
@@ -444,6 +443,19 @@ const confidence = (score: number): MatchConfidence =>
  * Suggests one field per column and one column per field, best score first.
  * `samples` holds each column's non-empty values below the header row.
  */
+/** True when the sampled values count up by one (1, 2, 3 or 1., 2., 3.). */
+function isRowCount(values: readonly SheetCell[]): boolean {
+  const numbers = values
+    .map((cell) => cell.v.trim().replace(/\.$/, ''))
+    .filter((text) => text !== '');
+  if (!numbers.length || !numbers.every((text) => /^\d{1,4}$/.test(text)))
+    return false;
+  return numbers.every(
+    (text, index) =>
+      index === 0 || Number(text) === Number(numbers[index - 1]) + 1,
+  );
+}
+
 export function suggestMapping(
   headers: readonly string[],
   samples: readonly (readonly SheetCell[])[],
@@ -467,6 +479,10 @@ export function suggestMapping(
       return;
     }
     const values = samples[column] ?? [];
+    // "S/No" is a row count only when it counts: 1, 2, 3… Some employers
+    // use it for a staff number, which must then be matched as usual.
+    if (notes[column] === 'row-number' && !isRowCount(values))
+      notes[column] = undefined;
     // A bare "NAPSA"/"NHIMA" header is usually the monthly deduction amount,
     // unless the column clearly holds membership numbers.
     if (/^(?:napsa|nhima)$/.test(normalized)) {

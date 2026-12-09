@@ -68,6 +68,10 @@ export function readDocxTables(xml: Uint8Array): ParsedSheet[] {
   /** Inside deleted or moved-away text, or an alternative rendering. */
   let skip = 0;
   let paragraphInCell = 0;
+  /** The current run is hidden text (w:vanish). */
+  let runHidden = false;
+  /** Content controls: whether each open one shows placeholder text. */
+  const placeholders: boolean[] = [];
 
   let rowMarks: Map<number, 'restart' | 'continue'> | undefined;
 
@@ -77,6 +81,19 @@ export function readDocxTables(xml: Uint8Array): ParsedSheet[] {
         skip++;
         return;
       }
+      // Hidden text and a content control's placeholder ("Click or tap
+      // here to enter text") are not part of the table's data.
+      if (name === 'r') runHidden = false;
+      else if (name === 'vanish')
+        runHidden = !/^(?:0|false|off)$/i.test(
+          attribute(attributes, 'val') ?? 'true',
+        );
+      else if (name === 'sdt') placeholders.push(false);
+      else if (name === 'showingPlcHdr' && placeholders.length)
+        placeholders[placeholders.length - 1] = !/^(?:0|false|off)$/i.test(
+          attribute(attributes, 'val') ?? 'true',
+        );
+      else if (name === 'sdtContent' && placeholders.at(-1)) skip++;
       if (name === 'tbl') {
         depth++;
         if (depth === 1) {
@@ -94,8 +111,9 @@ export function readDocxTables(xml: Uint8Array): ParsedSheet[] {
         return;
       }
       if (depth !== 1 || !table) {
-        if (depth > 1 && name === 'tc' && cellText) cellText.push(' ');
-        if (depth > 1 && name === 't' && !skip) inText = true;
+        if (depth > 1 && (name === 'tc' || name === 'p') && cellText)
+          cellText.push(' ');
+        if (depth > 1 && name === 't' && !skip && !runHidden) inText = true;
         if (depth > 1 && (name === 'tab' || name === 'br') && cellText)
           cellText.push(' ');
         return;
@@ -129,7 +147,7 @@ export function readDocxTables(xml: Uint8Array): ParsedSheet[] {
           if (cellText && paragraphInCell++ > 0) cellText.push(' ');
           break;
         case 't':
-          if (!skip) inText = true;
+          if (!skip && !runHidden) inText = true;
           break;
         case 'tab':
         case 'br':
@@ -146,6 +164,9 @@ export function readDocxTables(xml: Uint8Array): ParsedSheet[] {
         skip = Math.max(0, skip - 1);
         return;
       }
+      if (name === 'sdtContent' && placeholders.at(-1))
+        skip = Math.max(0, skip - 1);
+      if (name === 'sdt') placeholders.pop();
       if (name === 't') {
         inText = false;
         return;

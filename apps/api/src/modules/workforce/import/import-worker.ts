@@ -1,8 +1,8 @@
-import { parentPort } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 
 import { readDocxDocument } from './docx-reader.js';
 import { ImportFileError } from './limits.js';
-import { readPdfDocument } from './pdf-reader.js';
+import { pdfjs, readPdfDocument } from './pdf-reader.js';
 import type { ImportFileKind } from './workbook.js';
 import { readXlsxWorkbook } from './xlsx-reader.js';
 
@@ -31,4 +31,12 @@ parentPort?.once(
         }),
     );
   },
+);
+
+// Load the reader's code first (PDF.js for PDFs), then ask for the file, so
+// the parent's memory watchdog measures only the reading.
+const kind = (workerData as { kind?: ImportFileKind } | undefined)?.kind;
+(kind === 'pdf' ? pdfjs().then(() => undefined) : Promise.resolve()).then(
+  () => parentPort?.postMessage({ ready: true }),
+  () => parentPort?.postMessage({ ok: false, code: 'PDF_INVALID' }),
 );

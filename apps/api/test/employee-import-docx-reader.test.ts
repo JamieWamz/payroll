@@ -112,6 +112,36 @@ describe('Word (.docx) employee tables', () => {
     ]);
   });
 
+  it('skips hidden text and empty content-control placeholders', () => {
+    const workbook = readDocxDocument(
+      buildDocx({
+        tables: [
+          [
+            ['Names', 'Designation'],
+            [
+              {
+                runs: '<w:r><w:t>Chanda </w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>(do not print) </w:t></w:r><w:r><w:t>Banda</w:t></w:r>',
+              },
+              {
+                runs: '<w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent><w:r><w:t>Click or tap here to enter text.</w:t></w:r></w:sdtContent></w:sdt>',
+              },
+            ],
+            [
+              'Mutale Zulu',
+              {
+                runs: '<w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>Clerk</w:t></w:r></w:sdtContent></w:sdt>',
+              },
+            ],
+          ],
+        ],
+      }),
+    );
+    expect(values(workbook.sheets[0]!.rows).slice(1)).toEqual([
+      ['Chanda Banda', ''],
+      ['Mutale Zulu', 'Clerk'],
+    ]);
+  });
+
   it('keeps text of a nested table as text of its cell', () => {
     const workbook = readDocxDocument(
       buildDocx({
@@ -120,7 +150,10 @@ describe('Word (.docx) employee tables', () => {
             ['Names', 'Bank'],
             [
               'Chanda Banda',
-              { text: 'Fixture Bank', nested: [['Branch', '001']] },
+              {
+                text: 'Fixture Bank',
+                nested: [['Branch', '001'], ['Senior'], ['Clerk']],
+              },
             ],
           ],
         ],
@@ -129,7 +162,7 @@ describe('Word (.docx) employee tables', () => {
     expect(workbook.sheets).toHaveLength(1);
     expect(values(workbook.sheets[0]!.rows)[1]).toEqual([
       'Chanda Banda',
-      'Fixture Bank Branch 001',
+      'Fixture Bank Branch 001 Senior Clerk',
     ]);
   });
 

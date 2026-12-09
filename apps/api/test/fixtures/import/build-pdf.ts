@@ -17,6 +17,8 @@ export interface PdfTableOptions {
   readonly imageOnly?: boolean;
   /** Extra blank pages with one line of text, to test the page limit. */
   readonly pages?: number;
+  /** With `pages`: this many separate text pieces on each page. */
+  readonly piecesPerPage?: number;
 }
 
 export function buildPdf(options: PdfTableOptions): Promise<Uint8Array> {
@@ -43,6 +45,12 @@ export function buildPdf(options: PdfTableOptions): Promise<Uint8Array> {
       document.fontSize(10).text(`Page ${page + 1}`, 40, 40, {
         lineBreak: false,
       });
+      for (let piece = 1; piece < (options.piecesPerPage ?? 1); piece++)
+        document
+          .fontSize(4)
+          .text('x', 30 + (piece % 100) * 5, 60 + Math.floor(piece / 100) * 5, {
+            lineBreak: false,
+          });
     }
     document.end();
     return done;

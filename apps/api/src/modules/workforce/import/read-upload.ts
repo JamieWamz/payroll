@@ -46,6 +46,7 @@ export function readInWorker(
     const worker = new Worker(workerUrl, {
       // Development and tests run TypeScript sources through tsx.
       execArgv: runningFromSource ? ['--import', 'tsx'] : [],
+      workerData: { kind },
       env: {},
       stdout: true,
       stderr: true,
@@ -59,11 +60,28 @@ export function readInWorker(
       },
     });
     let settled = false;
+    // PDF.js decodes into memory the worker's heap limit does not cover, so
+    // the process itself is watched while a PDF is read. The baseline is
+    // taken once the worker has loaded its code, so the budget measures
+    // reading the file, not loading PDF.js.
+    let watchdog: NodeJS.Timeout | undefined;
+    const watch = () => {
+      if (kind !== 'pdf') return;
+      const baseline = process.memoryUsage.rss();
+      watchdog = setInterval(() => {
+        if (
+          process.memoryUsage.rss() - baseline >
+          importLimits.pdfProcessGrowthMb * 1024 * 1024
+        )
+          fail('TOO_COMPLEX');
+      }, importLimits.pdfMemoryCheckMs);
+    };
     const finish = (outcome: () => void) => {
       if (settled) return;
       settled = true;
       clearTimeout(startup);
       clearTimeout(parsing);
+      clearInterval(watchdog);
       activeParses--;
       if (kind === 'pdf') activePdfParses--;
       void worker.terminate();
@@ -76,19 +94,23 @@ export function readInWorker(
       () => fail('TIMEOUT'),
       importLimits.workerStartupTimeoutMs,
     );
-    worker.once('online', () => {
-      clearTimeout(startup);
-      parsing = setTimeout(
-        () => fail('TIMEOUT'),
-        kind === 'pdf'
-          ? importLimits.pdfWorkerTimeoutMs
-          : importLimits.workerTimeoutMs,
-      );
-      worker.postMessage({ kind, bytes });
+    // The worker says when its reader is loaded; then the file is sent.
+    worker.on('message', (reply: WorkerReply | { ready: true }) => {
+      if ('ready' in reply) {
+        clearTimeout(startup);
+        parsing = setTimeout(
+          () => fail('TIMEOUT'),
+          kind === 'pdf'
+            ? importLimits.pdfWorkerTimeoutMs
+            : importLimits.workerTimeoutMs,
+        );
+        watch();
+        worker.postMessage({ kind, bytes });
+        return;
+      }
+      if (reply.ok) finish(() => resolve(reply.workbook));
+      else fail(reply.code);
     });
-    worker.once('message', (reply: WorkerReply) =>
-      reply.ok ? finish(() => resolve(reply.workbook)) : fail(reply.code),
-    );
     worker.once('error', (error: NodeJS.ErrnoException) =>
       fail(
         error.code === 'ERR_WORKER_OUT_OF_MEMORY'

@@ -1,5 +1,6 @@
 import { isExactHeader, isKnownHeader } from './column-matching.js';
 import { ImportFileError, importLimits } from './limits.js';
+import { checkPdfStreams } from './pdf-budget.js';
 import type { ParsedWorkbook, SheetCell } from './workbook.js';
 
 /*
@@ -37,10 +38,17 @@ interface Segment {
   text: string;
 }
 
+/** One printed line: its height on the page (top is larger) and cells. */
+export interface Line {
+  readonly y: number;
+  readonly segments: Segment[];
+}
+
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 let library: Promise<PdfJs> | undefined;
 
-function pdfjs(): Promise<PdfJs> {
+/** Loads PDF.js once; the import worker calls it before reading (ADR 0022). */
+export function pdfjs(): Promise<PdfJs> {
   library ??= (async () => {
     const loaded = await import('pdfjs-dist/legacy/build/pdf.mjs');
     // Without a Worker global, PDF.js runs its parser in this thread (its
@@ -69,7 +77,7 @@ function splitPadded(piece: Piece): Piece[] {
 }
 
 /** Groups pieces into lines (top to bottom) and each line into segments. */
-export function linesOf(pieces: readonly Piece[]): Segment[][] {
+export function linesOf(pieces: readonly Piece[]): Line[] {
   // PDF.js adds space items that span the gap between columns; they carry
   // no text and would glue neighbouring columns together. Some PDFs draw a
   // whole row as one string padded with spaces: split it at runs of two or
@@ -110,7 +118,10 @@ export function linesOf(pieces: readonly Piece[]): Segment[][] {
     }
     for (const segment of segments)
       segment.text = segment.text.replace(/\s+/g, ' ').trim();
-    return segments.filter((segment) => segment.text !== '');
+    return {
+      y: line[0]!.y,
+      segments: segments.filter((segment) => segment.text !== ''),
+    };
   });
 }
 
@@ -210,30 +221,75 @@ function splitAcrossColumns(
 const headingScore = (line: readonly Segment[]) =>
   line.filter((segment) => isKnownHeader(segment.text)).length;
 
-/** The column a segment sits under: most overlap, else the nearest centre. */
-function columnOf(segment: Segment, columns: readonly Segment[]): number {
+const overlap = (a: Segment, b: Segment) =>
+  Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+
+/**
+ * The heading a span of data sits under. The heading it overlaps most;
+ * failing that, the last heading that starts at or before it (a
+ * right-aligned amount under a narrower, left-aligned heading); failing
+ * that, the first heading.
+ */
+function headingFor(span: Segment, columns: readonly Segment[]): number {
   let best = -1;
   let bestOverlap = 0;
   columns.forEach((column, index) => {
-    const overlap =
-      Math.min(column.x1, segment.x1) - Math.max(column.x0, segment.x0);
-    if (overlap > bestOverlap) {
-      bestOverlap = overlap;
+    const amount = overlap(column, span);
+    if (amount > bestOverlap) {
+      bestOverlap = amount;
       best = index;
     }
   });
   if (best >= 0) return best;
-  const centre = (segment.x0 + segment.x1) / 2;
-  let nearest = 0;
-  let distance = Infinity;
+  let started = 0;
   columns.forEach((column, index) => {
-    const d = Math.abs((column.x0 + column.x1) / 2 - centre);
-    if (d < distance) {
-      distance = d;
-      nearest = index;
-    }
+    if (column.x0 <= span.x0 + 1) started = index;
   });
-  return nearest;
+  return started;
+}
+
+/**
+ * Column blocks: the horizontal ranges the data itself occupies, separated
+ * by gaps that run through every data row. A block that overlaps exactly
+ * one heading, or none, belongs to one column; a block spanning several
+ * headings (some long value bridged two columns) is decided cell by cell.
+ */
+function placer(
+  data: readonly Segment[],
+  columns: readonly Segment[],
+): (segment: Segment) => number {
+  const blocks: Segment[] = [];
+  for (const segment of [...data].sort((a, b) => a.x0 - b.x0)) {
+    const last = blocks.at(-1);
+    if (last && segment.x0 <= last.x1 + 1.5)
+      last.x1 = Math.max(last.x1, segment.x1);
+    else blocks.push({ x0: segment.x0, x1: segment.x1, text: '' });
+  }
+  const blockColumn = blocks.map((block) => {
+    const touched = columns.filter((column) => overlap(column, block) > 0);
+    return touched.length > 1 ? -1 : headingFor(block, columns);
+  });
+  return (segment) => {
+    const index = blocks.findIndex(
+      (block) => segment.x0 >= block.x0 - 0.01 && segment.x1 <= block.x1 + 0.01,
+    );
+    const column = index >= 0 ? blockColumn[index]! : -1;
+    return column >= 0 ? column : headingFor(segment, columns);
+  };
+}
+
+/**
+ * Two values under one heading in one line. Text joins with a space (a
+ * name in two pieces); if either holds a digit they are kept apart with
+ * " | ", which cleaning rejects, so the row is flagged rather than, say,
+ * "12" and "500.00" becoming 12 500.00.
+ */
+function joinCell(before: string, after: string, wrapped = false): string {
+  if (!before) return after;
+  if (!after) return before;
+  return !wrapped && (/\d/.test(before) || /\d/.test(after))
+    ? `${before} | ${after}`
+    : `${before} ${after}`;
 }
 
 function cell(text: string): SheetCell | null {
@@ -244,9 +300,13 @@ function cell(text: string): SheetCell | null {
 }
 
 /** Rebuilds the table from the lines of every page, in order. */
-export function tableFromPages(pages: readonly Segment[][][]): ParsedWorkbook {
+export function tableFromPages(pages: readonly Line[][]): ParsedWorkbook {
   const all = pages.flatMap((lines, page) =>
-    lines.map((line) => ({ page, line: splitHeadings(line) })),
+    lines.map((line) => ({
+      page,
+      y: line.y,
+      line: splitHeadings(line.segments),
+    })),
   );
   let header: { index: number; score: number } | undefined;
   all.forEach(({ line }, index) => {
@@ -260,52 +320,95 @@ export function tableFromPages(pages: readonly Segment[][][]): ParsedWorkbook {
   const truncatedColumns = columns.length > importLimits.columns;
   columns = columns.slice(0, importLimits.columns);
   const headingText = columns.map((column) => column.text.toLowerCase());
+
+  // The data lines, without page numbers and repeated headings, with any
+  // cells PDF.js joined across a column's start cut apart.
+  const data = all
+    .slice(header.index + 1)
+    .filter(
+      ({ line }) =>
+        !(line.length === 1 && pageLine.test(line[0]!.text)) &&
+        !(
+          headingScore(line) >= Math.max(2, header!.score - 1) &&
+          line.filter((s) => headingText.includes(s.text.toLowerCase()))
+            .length >= Math.max(2, header!.score - 1)
+        ),
+    )
+    .map((entry) => ({
+      ...entry,
+      line: entry.line.flatMap((part) => splitAcrossColumns(part, columns)),
+    }));
+  const columnOf = placer(
+    data.flatMap(({ line }) => line),
+    columns,
+  );
+
+  const entries = data.map(({ page, y, line }) => {
+    const values: string[] = columns.map(() => '');
+    for (const segment of line) {
+      const index = columnOf(segment);
+      values[index] = joinCell(values[index]!, segment.text);
+    }
+    // A wrapped name or job title: nothing in the first column, no digits.
+    const wrapped =
+      values[0] === '' && values.every((value) => !/\d/.test(value));
+    return { page, y, values, wrapped };
+  });
+
+  // Each wrapped line joins the nearer row on its page: the row above (text
+  // aligned to the top of its cell) or the row below (aligned to the
+  // bottom, Excel's default). Never across a page.
+  const rowsOf = entries.map((entry) => (entry.wrapped ? undefined : entry));
+  const before = new Map<number, string[]>();
+  entries.forEach((entry, index) => {
+    if (!entry.wrapped) return;
+    let above = index - 1;
+    while (above >= 0 && entries[above]!.wrapped) above--;
+    let below = index + 1;
+    while (below < entries.length && entries[below]!.wrapped) below++;
+    const up =
+      above >= 0 && entries[above]!.page === entry.page
+        ? entries[above]!.y - entry.y
+        : Infinity;
+    const down =
+      below < entries.length && entries[below]!.page === entry.page
+        ? entry.y - entries[below]!.y
+        : Infinity;
+    if (up === Infinity && down === Infinity) {
+      rowsOf[index] = entry;
+      return;
+    }
+    if (down < up) {
+      const pending = before.get(below) ?? columns.map(() => '');
+      entry.values.forEach((value, column) => {
+        pending[column] = joinCell(pending[column]!, value, true);
+      });
+      before.set(below, pending);
+    } else {
+      const target = entries[above]!;
+      entry.values.forEach((value, column) => {
+        target.values[column] = joinCell(target.values[column]!, value, true);
+      });
+    }
+  });
+  before.forEach((pending, index) => {
+    const target = entries[index]!;
+    pending.forEach((value, column) => {
+      target.values[column] = joinCell(value, target.values[column]!, true);
+    });
+  });
+
   const rows: (SheetCell | null)[][] = [
     columns.map((column) => cell(column.text)),
   ];
   let truncatedRows = false;
-  let previous: string[] | undefined;
-  let previousRow = -1;
-
-  for (const { line } of all.slice(header.index + 1)) {
-    if (line.length === 1 && pageLine.test(line[0]!.text)) continue;
-    // A heading repeated at the top of a later page.
-    if (
-      headingScore(line) >= Math.max(2, header.score - 1) &&
-      line.filter((s) => headingText.includes(s.text.toLowerCase())).length >=
-        Math.max(2, header.score - 1)
-    )
-      continue;
-    const values: string[] = columns.map(() => '');
-    for (const segment of line.flatMap((part) =>
-      splitAcrossColumns(part, columns),
-    )) {
-      const index = columnOf(segment, columns);
-      values[index] = values[index]
-        ? `${values[index]} ${segment.text}`
-        : segment.text;
-    }
-    const wrapped =
-      previous !== undefined &&
-      values[0] === '' &&
-      values.every((value) => !/\d/.test(value));
-    if (wrapped && previous) {
-      values.forEach((value, index) => {
-        if (value)
-          previous![index] = previous![index]
-            ? `${previous![index]} ${value}`
-            : value;
-      });
-      rows[previousRow] = previous.map(cell);
-      continue;
-    }
+  for (const entry of rowsOf) {
+    if (!entry) continue;
     if (rows.length >= importLimits.storedRowsPerSheet) {
       truncatedRows = true;
       continue;
     }
-    previous = values;
-    previousRow = rows.length;
-    rows.push(values.map(cell));
+    rows.push(entry.values.map(cell));
   }
 
   return {
@@ -332,6 +435,7 @@ export async function readPdfDocument(
     throw new ImportFileError('FILE_TOO_LARGE');
   const start = new TextDecoder('latin1').decode(input.subarray(0, 1024));
   if (!start.includes('%PDF-')) throw new ImportFileError('NOT_PDF');
+  checkPdfStreams(input);
 
   const lib = await pdfjs();
   const task = lib.getDocument({
@@ -344,6 +448,11 @@ export async function readPdfDocument(
     disableRange: true,
     useWorkerFetch: false,
     isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    // No WebAssembly compiled from PDF input (PostScript functions, colour
+    // spaces), and no large images decoded: only text is needed.
+    useWasm: false,
+    maxImageSize: 1024 * 1024,
     verbosity: lib.VerbosityLevel.ERRORS,
   });
   try {
@@ -357,7 +466,7 @@ export async function readPdfDocument(
     }
     if (document.numPages > importLimits.pdfPages)
       throw new ImportFileError('PDF_TOO_MANY_PAGES');
-    const pages: Segment[][][] = [];
+    const pages: Line[][] = [];
     let items = 0;
     let text = false;
     for (let number = 1; number <= document.numPages; number++) {

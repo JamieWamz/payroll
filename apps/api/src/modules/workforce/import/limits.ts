@@ -33,6 +33,16 @@ export const importLimits = Object.freeze({
   pdfWorkerOldGenerationMb: 256,
   pdfWorkerTimeoutMs: 15_000,
   concurrentPdfParses: 1,
+  /** Flate data a PDF may inflate to, checked before PDF.js runs. */
+  pdfInflatedBytes: 40 * 1024 * 1024,
+  /**
+   * PDF.js keeps decoded data outside the V8 heap, which the worker limit
+   * does not cover. While a PDF is read, the API process may grow by at
+   * most this much before the worker is stopped. Measured: a 30-page,
+   * 300-employee PDF grows it by 86 MB on the first read (ADR 0022).
+   */
+  pdfProcessGrowthMb: 256,
+  pdfMemoryCheckMs: 20,
   concurrentParses: 2,
   fileNameCharacters: 160,
   fixes: 2000,

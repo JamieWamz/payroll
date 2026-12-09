@@ -353,7 +353,7 @@ describe('column matching', () => {
       ['S/No', 'Serial No.', 'No.', 'Names'],
       [
         ['1', '2'],
-        ['1', '2'],
+        ['1.', '2.'],
         ['K-001', 'K-002'],
         ['A B', 'C D'],
       ],
@@ -361,6 +361,17 @@ describe('column matching', () => {
     expect(result.notes.slice(0, 2)).toEqual(['row-number', 'row-number']);
     expect(result.suggestions.slice(0, 2)).toEqual([undefined, undefined]);
     expect(result.notes[2]).toBeUndefined();
+  });
+
+  it('treats "S/No" holding staff numbers as a column to match', () => {
+    const result = suggest(['S/No', 'Names'], [['CF-014', 'CF-002'], ['A B']]);
+    expect(result.notes[0]).toBeUndefined();
+  });
+
+  it('does not read "National Health Insurance" as the NHIMA number', () => {
+    expect(
+      suggest(['National Health Insurance']).suggestions[0]?.field,
+    ).not.toBe('nhimaNumber');
   });
 
   it('never auto-maps gross, net, allowance or deduction amount columns', () => {

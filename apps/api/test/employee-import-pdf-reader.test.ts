@@ -1,4 +1,12 @@
+import { Zlib, zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
+
+import { cleanMoney } from '../src/modules/workforce/import/cleaning.js';
+import { checkPdfStreams } from '../src/modules/workforce/import/pdf-budget.js';
+import {
+  readInWorker,
+  readUpload,
+} from '../src/modules/workforce/import/read-upload.js';
 
 import {
   ImportFileError,
@@ -108,6 +116,62 @@ describe('rebuilding a table from positioned text', () => {
     const table = values(tableFromPages([lines]).sheets[0]!.rows);
     expect(table[0]).toEqual(['Man No', 'TPIN', 'Bank', 'A/C No']);
     expect(table[1]).toEqual(['K-001', '1000000001', 'Fixture', '10000001']);
+  });
+
+  it('joins a name wrapped above its row (bottom-aligned cells) to that row', () => {
+    const lines = linesOf([
+      ...heading(700),
+      piece(40, 686, 'K-001'),
+      piece(100, 686, 'Mutale Zulu'),
+      // Excel's default bottom alignment: the first line of K-002's name
+      // prints above the line that holds K-002.
+      piece(100, 674, 'Mulenga'),
+      piece(40, 664, 'K-002'),
+      piece(100, 664, 'Banda'),
+    ]);
+    expect(values(tableFromPages([lines]).sheets[0]!.rows).slice(1)).toEqual([
+      ['K-001', 'Mutale Zulu', '', '', ''],
+      ['K-002', 'Mulenga Banda', '', '', ''],
+    ]);
+  });
+
+  it('never joins two amounts under one heading into one number', () => {
+    // PDF.js joined the headings "Grade" and "Basic Pay": one column.
+    const lines = linesOf([
+      piece(40, 700, 'Man No'),
+      { x: 100, y: 700, width: 70, height: 9, text: 'Grade Basic Pay' },
+      piece(40, 686, 'K-001'),
+      piece(100, 686, '12'),
+      piece(140, 686, '500.00'),
+    ]);
+    const [, row] = values(tableFromPages([lines]).sheets[0]!.rows);
+    expect(row).toEqual(['K-001', '12 | 500.00']);
+    // Cleaning refuses it, so the row is flagged for a person to fix.
+    const cleaned = cleanMoney({ v: row![1]! }, { allowZero: false });
+    expect(cleaned.value).toBeUndefined();
+    expect(cleaned.issues.length).toBeGreaterThan(0);
+  });
+
+  it('keeps right-aligned amounts under their own narrower headings', () => {
+    const lines = linesOf([
+      piece(40, 700, 'Man No'),
+      piece(300, 700, 'Basic Pay', 45),
+      piece(400, 700, 'Housing', 35),
+      piece(480, 700, 'NAPSA No', 40),
+      piece(40, 686, 'K-001'),
+      piece(360, 686, '950.00', 30),
+      piece(445, 686, '1,200.00', 30),
+      piece(480, 686, 'N-1', 15),
+      piece(40, 672, 'K-002'),
+      piece(345, 672, '12,500.00', 45),
+      piece(455, 672, '800.00', 20),
+      piece(480, 672, 'N-2', 15),
+    ]);
+    expect(values(tableFromPages([lines]).sheets[0]!.rows)).toEqual([
+      ['Man No', 'Basic Pay', 'Housing', 'NAPSA No'],
+      ['K-001', '950.00', '1,200.00', 'N-1'],
+      ['K-002', '12,500.00', '800.00', 'N-2'],
+    ]);
   });
 
   it('skips repeated headings and page numbers across pages', () => {
@@ -278,4 +342,115 @@ describe('Word and PDF files in the import worker', () => {
     expect(elapsed).toBeLessThan(importLimits.pdfWorkerTimeoutMs);
     console.info(`300-row PDF read in the worker in ${Math.round(elapsed)} ms`);
   }, 60_000);
+});
+
+describe('PDF limits and hostile files', () => {
+  /** A minimal PDF whose page content stream is `stream` with `filter`. */
+  const minimalPdf = (stream: string | Uint8Array, filter: string) => {
+    const data =
+      typeof stream === 'string' ? new TextEncoder().encode(stream) : stream;
+    const head = `%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length ${data.length} /Filter ${filter} >>
+stream
+`;
+    const tail =
+      '\nendstream\nendobj\ntrailer\n<< /Size 5 /Root 1 0 R >>\n%%EOF\n';
+    const bytes = new Uint8Array(head.length + data.length + tail.length);
+    bytes.set(new TextEncoder().encode(head));
+    bytes.set(data, head.length);
+    bytes.set(new TextEncoder().encode(tail), head.length + data.length);
+    return bytes;
+  };
+
+  /** zlib data that inflates to `megabytes` MB of spaces, made in chunks. */
+  const spaces = (megabytes: number) => {
+    const parts: Uint8Array[] = [];
+    const compressor = new Zlib({ level: 9 }, (chunk) => parts.push(chunk));
+    const block = new Uint8Array(1024 * 1024).fill(0x20);
+    for (let i = 0; i < megabytes; i++)
+      compressor.push(block, i === megabytes - 1);
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      out.set(part, at);
+      at += part.length;
+    }
+    return out;
+  };
+
+  it('refuses a Flate stream that inflates past the budget, before PDF.js', async () => {
+    const megabytes = importLimits.pdfInflatedBytes / 1024 / 1024 + 1;
+    const bomb = minimalPdf(spaces(megabytes), '/FlateDecode');
+    expect(bomb.length).toBeLessThan(200 * 1024);
+    expect(() => checkPdfStreams(bomb)).toThrow(ImportFileError);
+    expect(await failure(() => readPdfDocument(bomb))).toBe('TOO_COMPLEX');
+    // Just under the budget is read normally.
+    expect(() =>
+      checkPdfStreams(minimalPdf(spaces(megabytes - 2), '/FlateDecode')),
+    ).not.toThrow();
+    expect(
+      await failure(() =>
+        readPdfDocument(minimalPdf(zlibSync(new Uint8Array(8)), '/LZWDecode')),
+      ),
+    ).toBe('TOO_COMPLEX');
+  });
+
+  it('stops the worker when a hidden bomb grows the process', async () => {
+    // Flate behind ASCIIHex: the pre-check cannot see it; the watchdog can.
+    const hex = Buffer.from(spaces(600)).toString('hex') + '>';
+    const bomb = minimalPdf(hex, '[/ASCIIHexDecode /FlateDecode]');
+    expect(() => checkPdfStreams(bomb)).not.toThrow();
+    const before = process.memoryUsage.rss();
+    expect(await failure(() => readInWorker(bomb, 'pdf'))).toBe('TOO_COMPLEX');
+    // The process grew by at most the budget plus one check's worth.
+    expect(process.memoryUsage.rss() - before).toBeLessThan(
+      (importLimits.pdfProcessGrowthMb + 128) * 1024 * 1024,
+    );
+  }, 60_000);
+
+  it('reads one PDF at a time', async () => {
+    const bytes = await buildPdf({
+      headings,
+      columnX,
+      rows: [['K-001', 'Chanda Banda', 'Clerk', '9500', 'N-1']],
+    });
+    const first = readUpload(bytes, 'pdf');
+    expect(await failure(() => readUpload(bytes, 'pdf'))).toBe('BUSY');
+    expect((await first).kind).toBe('pdf');
+    expect((await readUpload(bytes, 'pdf')).kind).toBe('pdf');
+  }, 60_000);
+
+  it('accepts 30 pages and stops at the text-piece limit', async () => {
+    expect(
+      await failure(async () =>
+        readPdfDocument(
+          await buildPdf({
+            headings,
+            columnX,
+            rows: [],
+            pages: importLimits.pdfPages,
+          }),
+        ),
+      ),
+    ).toBe('PDF_NO_TABLE');
+    const perPage = Math.ceil((importLimits.pdfTextItems + 1) / 20);
+    const many = await buildPdf({
+      headings,
+      columnX,
+      rows: [],
+      pages: 20,
+      piecesPerPage: perPage,
+    });
+    expect(await failure(() => readPdfDocument(many))).toBe('TOO_COMPLEX');
+  }, 120_000);
 });

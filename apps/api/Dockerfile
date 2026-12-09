@@ -34,7 +34,12 @@ WORKDIR /workspace
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
+# PDF.js pulls in @napi-rs/canvas (native Skia) as an optional package and
+# loads it on first use. Reading text does not need it (ADR 0022), so it is
+# removed rather than loaded into the API. Other optional packages (argon2's
+# native builds) stay, so --omit=optional cannot be used.
 RUN npm ci --omit=dev --workspace @zampayroll/api \
+  && rm -rf node_modules/@napi-rs/canvas node_modules/@napi-rs/canvas-* \
   && npm cache clean --force
 
 COPY --chown=node:node brand.config.json ./
