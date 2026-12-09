@@ -14,6 +14,7 @@ export const notificationKinds = [
   'leave.rejected',
   'leave.cancelled',
   'payslip.ready',
+  'document.shared',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

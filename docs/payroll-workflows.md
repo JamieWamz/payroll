@@ -402,6 +402,15 @@ pending requests in **My Work**. Only Monday to Friday count; public holidays ar
 not deducted. Leave does not change pay by itself: deduct unpaid leave as a
 one-off amount in the payroll.
 
+## Employee documents
+
+**People → (person) → Documents** keeps PDF, PNG or JPEG files up to 5 MB with the
+record ([ADR 0027](decisions/0027-employee-documents.md)). HR chooses whether the
+employee sees a document in **My Work** and can ask them to confirm they read it.
+Files are checked by content, PDFs with scripts or attachments are refused, and
+downloads are always attachments; no virus scanner is connected. Removing a
+document deletes the file and keeps a note of it.
+
 ## 2026 monthly statutory starting point
 
 **Statutory rules → Use 2026 rates** prefills a company draft for 1 January–31 December 2026. PAYE retains cumulative monthly bounds K5,100 / K7,100 / K9,200 and rates 0% / 20% / 30% / 37%. NAPSA remains 5% each of covered gross earnings, with the annual contribution cap increased to K1,861.80 each (earnings ceiling K37,236). NHIMA remains 1% each of basic salary, with no monetary cap. Only BASE_SALARY treatment is supplied; add and review every company allowance code.

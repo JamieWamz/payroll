@@ -45,6 +45,8 @@ export function notificationText(item: NotificationItem): string {
       return 'Your leave request was not approved. See the reason in My Work.';
     case 'leave.cancelled':
       return 'Leave that was approved for you was cancelled. See the reason in My Work.';
+    case 'document.shared':
+      return 'HR shared a document with you. Open it in My Work.';
     case 'payslip.ready':
       return `Your ${month === 'A' ? '' : `${month} `}payslip is ready in My Work.`;
     default:

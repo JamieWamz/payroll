@@ -4,6 +4,7 @@ import { TextField } from './ui/Field';
 import { request, download } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { EmployeeImportWizard } from './EmployeeImportWizard';
+import { EmployeeDocuments } from './Documents';
 import {
   EmployeeContactPanel,
   ProfileReview,
@@ -376,6 +377,7 @@ function EmployeeProfile({
           'Compensation',
           'Tax & banking',
           'Payroll history',
+          ...(permissions.includes('documents.view') ? ['Documents'] : []),
         ].map((t) => (
           <button
             role="tab"
@@ -536,6 +538,14 @@ function EmployeeProfile({
       )}
       {tab === 'Tax & banking' && (
         <EmployeeDetails base={base} csrf={csrf} employeeId={e.id} />
+      )}
+      {tab === 'Documents' && (
+        <EmployeeDocuments
+          base={base}
+          csrf={csrf}
+          employeeId={e.id}
+          canUpload={permissions.includes('documents.upload')}
+        />
       )}
       {tab === 'Payroll history' && (
         <EmployeeHistory base={base} employeeId={e.id} />

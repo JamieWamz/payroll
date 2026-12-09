@@ -1,6 +1,7 @@
 import { brand } from './brand';
 import { Loading } from './components';
 import { MyDetails } from './MyDetails';
+import { MyDocuments } from './Documents';
 import { MyLeave } from './MyLeave';
 import { MyPayslips } from './MyPayslips';
 import { EmptyState, Notice } from './ui/Feedback';
@@ -44,6 +45,9 @@ export function MyWork({ base, csrf }: CompanyProps) {
       )}
       {data.permissions.includes('self.leave.request') && (
         <MyLeave base={base} csrf={csrf} />
+      )}
+      {data.permissions.includes('self.documents.view') && (
+        <MyDocuments base={base} csrf={csrf} />
       )}
       {data.permissions.includes('self.profile.view') && (
         <MyDetails base={base} csrf={csrf} />
