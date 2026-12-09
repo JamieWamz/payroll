@@ -16,6 +16,8 @@ const { values, positionals } = parseArgs({
     operator: { type: 'string' },
     out: { type: 'string' },
     id: { type: 'string' },
+    reference: { type: 'string' },
+    confirm: { type: 'string' },
   },
 });
 const required = (name: keyof typeof values) => {
@@ -37,7 +39,7 @@ async function main() {
   try {
     if (positionals.length !== 1)
       throw new Error(
-        'Use create, list or revoke. See docs/invite-only-access.md.',
+        'Use create, list, revoke or reset-two-step. See docs/invite-only-access.md and docs/runbook.md.',
       );
     if (positionals[0] === 'create') {
       const origin = process.env.WEB_ORIGIN;
@@ -91,9 +93,27 @@ async function main() {
         CASE WHEN status='pending' AND expires_at<=statement_timestamp() THEN 'expired' ELSE status END AS status,
         expires_at,issued_by FROM app.workspace_invitations ORDER BY created_at DESC LIMIT 100`);
       console.table(result.rows);
+    } else if (positionals[0] === 'reset-two-step') {
+      // ADR 0030: only after the identity check in docs/runbook.md section 8.
+      if (values.confirm !== 'identity-checked')
+        throw new Error(
+          'Add --confirm identity-checked once the identity check in docs/runbook.md section 8 is complete and recorded.',
+        );
+      const result = (
+        await pool.query<{
+          result: { ok: boolean; sessionsRevoked?: number; companies?: number };
+        }>('SELECT app.operator_reset_two_step($1, $2) AS result', [
+          required('email'),
+          required('reference'),
+        ])
+      ).rows[0]!.result;
+      if (!result.ok) throw new Error('No account uses that email address.');
+      console.info(
+        `Two-step sign-in reset. Sessions revoked: ${result.sessionsRevoked}. Companies notified in their audit log: ${result.companies}. The person was emailed.`,
+      );
     } else
       throw new Error(
-        'Use create, list or revoke. See docs/invite-only-access.md.',
+        'Use create, list, revoke or reset-two-step. See docs/invite-only-access.md and docs/runbook.md.',
       );
   } finally {
     await pool.end();

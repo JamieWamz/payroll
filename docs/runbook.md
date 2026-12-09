@@ -162,7 +162,7 @@ keys that may still be needed for decryption. To rotate:
 If a key is **compromised**, rotate as above, then ask every user with a TOTP
 credential under the old key id to set it up again, and revoke their sessions
 (section 4). Removing a key without that makes those users' two-step sign-in
-fail, and the only recovery today is a database operator (P7).
+fail; those users recover through section 8.
 
 ## 4. Revoking sessions in an incident
 
@@ -261,3 +261,30 @@ FROM app.email_outbox WHERE status <> 'sent' ORDER BY created_at LIMIT 20;
 - **Outer OCI Nginx**: its own access log, by default with client IP and full
   URL; configure its format and rotation on the VM.
 - **Audit trail**: `app.audit_events` in the database, not in logs.
+
+## 8. Two-step sign-in recovery (ADR 0030)
+
+Use this only when someone has lost both their authenticator and their
+recovery codes. Never reset on the strength of an email or a phone call alone.
+
+1. **Open a case** in the support log with a reference such as
+   `CASE-2026-0042`. Record what was checked, not the documents themselves.
+2. **Check identity**:
+   - a video call with the person showing their NRC, matching the name on
+     the account;
+   - a call-back to the company's phone number on record (not one the caller
+     gives you);
+   - for an **Owner**, also a second company signatory on the call, or the
+     company's PACRA registration naming them as director.
+3. **Reset** from the operator machine with the operator connection:
+   ```sh
+   npm run access:workspace --workspace @zampayroll/api -- reset-two-step \
+     --email person@example.com --reference CASE-2026-0042 --confirm identity-checked
+   ```
+   It removes the two-step credential, uses up old recovery codes, signs the
+   person out everywhere, writes the case reference to their companies' audit
+   logs and emails them.
+4. **Tell the person** to sign in and set up two-step sign-in again at once,
+   and to store the new recovery codes safely. If they also lost the password,
+   they use **Forgot password** first.
+5. Close the case.

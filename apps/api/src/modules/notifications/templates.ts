@@ -14,6 +14,7 @@ export const emailTemplates = [
   'leave-requested',
   'leave-decided',
   'payslip-ready',
+  'two-step-reset',
 ] as const;
 export type EmailTemplate = (typeof emailTemplates)[number];
 
@@ -214,6 +215,20 @@ export function renderEmail(
         context,
       );
     }
+    case 'two-step-reset':
+      return render(
+        {
+          subject: `Your ${context.productName} two-step sign-in was reset`,
+          paragraphs: [
+            'After an identity check, our support team reset two-step sign-in on your account and signed you out everywhere.',
+            'Next time you sign in, set up your authenticator app again and keep your new recovery codes somewhere safe.',
+          ],
+          action: { label: 'Sign in', url: `${context.webOrigin}/` },
+          closing:
+            'If you did not ask for this, reset your password now and contact us immediately.',
+        },
+        context,
+      );
     case 'payslip-ready':
       return render(
         {
