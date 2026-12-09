@@ -33,6 +33,8 @@ export const auditEventTypes = [
   'payroll.comparison-updated',
   'payroll.comparison-uploaded',
   'payroll.details-updated',
+  'payroll.pay-input-added',
+  'payroll.pay-input-removed',
   'payroll.document-downloaded',
   'payroll.filing-recorded',
   'payroll.run-approved',

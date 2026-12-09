@@ -18,6 +18,9 @@ export interface Run {
   calculatedAt: string | null;
   approvedAt: string | null;
   createdAt: string;
+  /** 'off_cycle' is an additional payroll for one-off amounts (ADR 0024). */
+  kind?: string;
+  payrollPeriodId?: string;
 }
 export interface Outcome {
   grossPay: Money;

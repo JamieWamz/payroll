@@ -7,6 +7,7 @@ import { DataList } from './ui/DataList';
 import { EmptyState, Notice } from './ui/Feedback';
 import { PageActions } from './ui/Layout';
 import { ExplainNetPay } from './ExplainNetPay';
+import { PayInputs } from './PayInputs';
 import { PayrollComparison } from './PayrollComparison';
 import { ProrationSetting } from './ProrationSetting';
 import {
@@ -219,8 +220,9 @@ function PreparePayroll({
   done: (id: string) => void;
 }) {
   const formId = useId();
+  // Monthly periods and additional (off-cycle) ones for bonuses (ADR 0024).
   const periods = useRemote<{ items: Period[] }>(
-    `${base}/payroll-periods?kind=regular&limit=100`,
+    `${base}/payroll-periods?limit=100`,
   );
   const configurations = useRemote<{ items: Configuration[] }>(
     `${base}/statutory-configurations?status=verified&limit=100`,
@@ -249,10 +251,7 @@ function PreparePayroll({
   const open = useMemo(
     () =>
       (periods.data?.items ?? [])
-        .filter(
-          (p) =>
-            p.kind === 'regular' && !taken.has(`${p.startsOn}:${p.endsOn}`),
-        )
+        .filter((p) => !taken.has(`${p.startsOn}:${p.endsOn}`))
         .sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
     [periods.data, taken],
   );
@@ -269,8 +268,13 @@ function PreparePayroll({
     covering.find((c) => c.id === configurationId) ?? covering[0];
   // Everyone active is included by default (derived, not stored) until the
   // person changes the selection.
+  // An additional payroll pays only one-off amounts, so nobody is chosen
+  // until the person picks who gets one.
+  const additional = period?.kind === 'off_cycle';
   const [picked, setPicked] = useState<Set<string> | null>(null);
-  const chosen = picked ?? new Set((staff.data?.items ?? []).map((e) => e.id));
+  const chosen =
+    picked ??
+    new Set(additional ? [] : (staff.data?.items ?? []).map((e) => e.id));
   const setChosen = (update: (current: Set<string>) => Set<string>) =>
     setPicked(update(chosen));
   const [busy, setBusy] = useState(false);
@@ -283,7 +287,9 @@ function PreparePayroll({
     <section className="run" aria-labelledby={`${formId}-title`}>
       <BackButton onClick={cancel}>Back to payroll runs</BackButton>
       <h2 id={`${formId}-title`} className="run-title">
-        {period ? `${monthName(period.startsOn)} payroll` : 'Run payroll'}
+        {period
+          ? `${monthName(period.startsOn)}${additional ? ' additional' : ''} payroll`
+          : 'Run payroll'}
       </h2>
       <Stepper current={0} />
       {loading ? (
@@ -336,17 +342,22 @@ function PreparePayroll({
               onChange={(e) => {
                 setPeriodId(e.target.value);
                 setConfigurationId('');
+                setPicked(null);
               }}
             >
               {open.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {monthName(p.startsOn)}, paid {longDate(p.paymentDate)}
+                  {p.kind === 'off_cycle'
+                    ? `Additional payroll ${p.code}`
+                    : monthName(p.startsOn)}
+                  , paid {longDate(p.paymentDate)}
                 </option>
               ))}
             </select>
             <small>
-              Payroll covers the whole month. People who start or leave during
-              it are paid for the days worked.
+              {additional
+                ? "An additional payroll pays only one-off amounts, such as a bonus or overtime, after the month's regular payroll is finalized. Choose who gets one, then add the amounts on the next screen."
+                : 'Payroll covers the whole month. People who start or leave during it are paid for the days worked.'}
             </small>
           </div>
 
@@ -548,7 +559,10 @@ function PayrollRun({
         : approved
           ? 3
           : 5;
-  const month = monthName(data.startsOn);
+  const month =
+    data.kind === 'off_cycle'
+      ? `${monthName(data.startsOn)} additional`
+      : monthName(data.startsOn);
   const explained = data.employees.find((e) => e.id === explaining);
   const showChange = !!data.previousRun && data.status !== 'draft';
   const shownTo = Math.min(data.page.offset + runPageSize, data.page.matching);
@@ -744,6 +758,16 @@ function PayrollRun({
           </div>
         )}
       </section>
+
+      {!cancelled && data.payrollPeriodId && (
+        <PayInputs
+          base={base}
+          csrf={csrf}
+          periodId={data.payrollPeriodId}
+          canEdit={!finalized && can('compensation.edit')}
+          onChanged={() => setRevision((v) => v + 1)}
+        />
+      )}
 
       {!draft && !cancelled && (
         <PayrollComparison

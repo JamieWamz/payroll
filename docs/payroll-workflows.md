@@ -37,9 +37,23 @@ and frozen, and another run can use that period. Finalized records cannot be
 cancelled, recalculated or overwritten. Corrections/reversals require a separate
 settlement design; do not mutate the database to simulate one.
 
-This orchestration supports regular, full calendar months paid during that month.
-Off-cycle periods and gratuity previews remain available, but are not posted by
-the monthly payroll orchestrator. Missing cumulative history is still rejected.
+This orchestration supports regular, full calendar months paid during that month,
+and additional payrolls (below). Gratuity previews are not posted by the payroll
+orchestrator. Missing cumulative history is still rejected.
+
+### Bonuses, overtime and other one-off amounts
+
+On a run that is not finalized, **One-off amounts** adds a payment (for example
+BONUS or OVERTIME) or a deduction for one person in this payroll only, paid in
+full ([ADR 0024](decisions/0024-one-off-pay-and-additional-runs.md)). A payment
+code needs its PAYE, NAPSA and NHIMA treatment in the verified statutory rules;
+calculate again after any change. Amounts freeze when the run is finalized.
+
+To pay a bonus after the month's payroll is finalized, add an **Off-cycle**
+period inside that month in **Payroll periods**, then **Run payroll** and choose
+it as an additional payroll. Pick who gets an amount, add the amounts, and
+calculate: PAYE is cumulative with the regular run and NAPSA respects the monthly
+cap. Arrears that ZRA spreads back over earlier months (S6) are not supported.
 
 ## Compare with your previous payroll
 
