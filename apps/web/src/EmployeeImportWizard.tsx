@@ -82,8 +82,16 @@ export function EmployeeImportWizard({
       );
       return;
     }
-    if (!/\.(xlsx|csv)$/i.test(file.name)) {
-      setError('Choose an Excel workbook (.xlsx) or a CSV file.');
+    if (/\.(doc|docm|dot|dotm)$/i.test(file.name)) {
+      setError(
+        'This is an older or macro-enabled Word file. In Word choose File → Save As → Word Document (.docx), then upload that file.',
+      );
+      return;
+    }
+    if (!/\.(xlsx|csv|docx|pdf)$/i.test(file.name)) {
+      setError(
+        'Choose an Excel workbook (.xlsx), a CSV file, a Word document (.docx) or a PDF.',
+      );
       return;
     }
     if (file.size > maxBytes) {
@@ -148,9 +156,9 @@ export function EmployeeImportWizard({
     <section className="import-wizard" aria-labelledby="import-wizard-title">
       <div className="section-heading">
         <div>
-          <h2 id="import-wizard-title">Import employees from Excel</h2>
+          <h2 id="import-wizard-title">Import employees</h2>
           <p>
-            Bring your staff list across from your current payroll spreadsheet.
+            Bring your staff list across from Excel, CSV, a Word table or a PDF.
             Nothing is saved until the last step.
           </p>
         </div>
@@ -259,6 +267,16 @@ export function EmployeeImportWizard({
   );
 }
 
+/** A PDF has no real table: its rows are rebuilt from text positions. */
+function PdfNotice() {
+  return (
+    <Notice tone="warning" title="Read from a PDF">
+      A PDF has no real table, so we rebuilt the rows from where the text sits.
+      Check every row against the PDF before importing.
+    </Notice>
+  );
+}
+
 function Actions({ children }: { children: ReactNode }) {
   return <div className="wizard-actions">{children}</div>;
 }
@@ -288,14 +306,14 @@ function UploadStep({
   return (
     <div className="wizard-panel">
       <label className="import-drop">
-        <strong>Choose your Excel workbook or CSV file</strong>
+        <strong>Choose your staff list</strong>
         <span className="muted">
-          Up to 5 MB and 300 employees. Use the sheet you already keep for
-          payroll; we will find the columns.
+          Excel (.xlsx), CSV, Word (.docx) or PDF, up to 5 MB and 300 employees.
+          Use the list you already keep for payroll; we will find the columns.
         </span>
         <input
           type="file"
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+          accept=".xlsx,.csv,.docx,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
           disabled={busy}
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -309,6 +327,10 @@ function UploadStep({
         <li>
           Formulas are read as the values Excel last saved. Nothing in the file
           is run.
+        </li>
+        <li>
+          From Word we read the tables; from a PDF, the text laid out as a
+          table. A scanned PDF has no text to read.
         </li>
         <li>
           Amounts like K 12,500.00 and dates like 01/03/2024 or 1 Mar 2024 are
@@ -387,7 +409,12 @@ function SheetStep({ draft, busy, update, next, back }: StepProps) {
   const { state, sheets, sheetPreview } = draft;
   return (
     <div className="wizard-panel">
-      <h3>Which sheet has your employees?</h3>
+      <h3>
+        {draft.kind === 'docx'
+          ? 'Which table has your employees?'
+          : 'Which sheet has your employees?'}
+      </h3>
+      {draft.kind === 'pdf' && <PdfNotice />}
       <p className="muted">
         We chose <strong>{sheets[state.sheet]?.name}</strong> in{' '}
         {draft.fileName}.
@@ -836,6 +863,7 @@ function ReviewStep({
   return (
     <div className="wizard-panel">
       <h3>Review employees</h3>
+      {draft.kind === 'pdf' && <PdfNotice />}
       <p className="import-summary" role="status">
         {counts.create} to add · {counts.update} to update · {counts.skip}{' '}
         skipped · {counts.needsFixing} need fixing

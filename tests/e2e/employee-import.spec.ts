@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
+import { buildDocx } from '../../apps/api/test/fixtures/import/build-documents.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -81,7 +82,7 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     await page.getByRole('button', { name: 'People', exact: true }).click();
     await page.getByRole('button', { name: 'Import employees' }).click();
     await expect(
-      page.getByRole('heading', { name: 'Import employees from Excel' }),
+      page.getByRole('heading', { name: 'Import employees' }),
     ).toBeVisible();
 
     await page.locator('input[type="file"]').setInputFiles({
@@ -235,6 +236,115 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
       path: testInfo.outputPath('import-done-desktop.png'),
       fullPage: true,
     });
+    expect(errors).toEqual([]);
+  } finally {
+    if (companyId) await cleanUpCompany(companyId, [userId]);
+  }
+});
+
+test('imports a staff table from a Word document on a 360px phone', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    !process.env['TEST_DATABASE_MIGRATION_URL'],
+    'A migration connection is required to clean up synthetic test data.',
+  );
+  const marker = `import-docx-${randomUUID().slice(0, 8)}`;
+  let companyId = '';
+  let userId = '';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('https://images.unsplash.com/**', (route) => route.abort());
+  try {
+    await page.goto('/');
+    const registration = await page.request.post('/api/auth/register', {
+      data: {
+        companyCode: marker,
+        companyName: 'Chisamba Fixture Farm',
+        displayName: 'Import Tester',
+        email: `${marker}@example.com`,
+        password: 'Correct horse battery staple 2026!',
+      },
+    });
+    expect(registration.status(), await registration.text()).toBe(201);
+    const session = (await registration.json()) as {
+      companies: { id: string }[];
+      user: { id: string };
+      csrfToken: string;
+    };
+    companyId = session.companies[0]!.id;
+    userId = session.user.id;
+    await enrolTwoStepByApi(page.request, session.csrfToken);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.reload();
+    await page.getByRole('button', { name: 'People', exact: true }).click();
+    await page.getByRole('button', { name: 'Import employees' }).click();
+
+    // A Word letter with a heading table first, then the staff table.
+    const staff = [
+      [
+        'S/No',
+        'Man No',
+        'Names in Full',
+        'Designation',
+        'Date Engaged',
+        'Basic (K)',
+      ],
+      ['1', 'CF-001', 'Chanda Banda', 'Farm hand', '1 Mar 2024', '4,500.00'],
+      ['2', 'CF-002', 'Mutale Zulu', 'Clerk', '15 Jun 2023', '6,250.00'],
+      ['3', 'CF-003', 'Bwalya Tembo', 'Driver', '2 Jan 2025', '5,000.00'],
+    ];
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'Staff list.docx',
+      mimeType:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from(
+        buildDocx({
+          tables: [[['To', 'Chisamba Fixture Farm payroll']], staff],
+        }),
+      ),
+    });
+    await expect(
+      page.getByRole('heading', { name: 'Which table has your employees?' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Table 2', { exact: false }).first(),
+    ).toBeVisible();
+    expect(await noHorizontalScroll(page)).toBe(true);
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Match your columns' }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel('Field for column C (Names in Full)'),
+    ).toHaveValue('fullName');
+    await expect(page.getByLabel('Field for column F (Basic (K))')).toHaveValue(
+      'salary',
+    );
+    await expect(page.getByLabel('Field for column A (S/No)')).toHaveValue('');
+    await expect(
+      page.getByText(/A row count, not an employee number/),
+    ).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('import-docx-columns-360.png'),
+      fullPage: true,
+    });
+    await page.getByRole('button', { name: 'Save and continue' }).click();
+
+    await page.getByLabel('First payroll month').fill('2026-01');
+    await page.getByRole('button', { name: 'Review employees' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'to add' }),
+    ).toContainText('3 to add');
+    await page.getByRole('button', { name: 'Continue to import' }).click();
+    await page
+      .getByLabel('I reviewed these employees and salary amounts.')
+      .check();
+    await page.getByRole('button', { name: 'Import 3 employees' }).click();
+    await expect(page.getByText(/Imported: 3 added/)).toBeVisible();
+    expect(await noHorizontalScroll(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     if (companyId) await cleanUpCompany(companyId, [userId]);

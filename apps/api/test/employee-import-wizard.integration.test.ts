@@ -9,7 +9,12 @@ import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createLoggerOptions } from '../src/config/logger.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
-import { messyPayrollWorkbook } from './fixtures/import/build-workbooks.js';
+import { buildDocx } from './fixtures/import/build-documents.js';
+import { buildPdf } from './fixtures/import/build-pdf.js';
+import {
+  buildXlsx,
+  messyPayrollWorkbook,
+} from './fixtures/import/build-workbooks.js';
 import { testStatutoryConfiguration } from './helpers/test-statutory-configuration.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
@@ -602,6 +607,154 @@ describe.runIf(url && migrationUrl)(
       again = await patch(other, again, { firstPayrollMonth: '2025-01' });
       expect(again.preview.counts.create).toBe(4);
       expect((await commit(other, again)).statusCode).toBe(201);
+    });
+
+    it('reads the same staff list from Excel, Word and PDF into the same fields', async () => {
+      // ADR 0022: whatever the file type, the columns land on the same
+      // system fields and the rows read the same.
+      const third = await register(`${marker}-c`);
+      const headings = [
+        'S/No',
+        'Man No',
+        'Names in Full',
+        'Designation',
+        'Date Engaged',
+        'Basic (K)',
+        'NRC No',
+        'TPIN',
+        'Bank',
+        'Bank A/C No',
+      ];
+      const people = [
+        [
+          '1',
+          'KF-001',
+          'Chanda Banda',
+          'Farm hand',
+          '1 Mar 2024',
+          '4,500.00',
+          '111111/11/1',
+          '1000000001',
+          'Fixture Bank',
+          '10000001',
+        ],
+        [
+          '2',
+          'KF-002',
+          'Mutale Zulu',
+          'Clerk',
+          '15 Jun 2023',
+          '6,250.00',
+          '222222/22/1',
+          '1000000002',
+          'Fixture Bank',
+          '10000002',
+        ],
+        [
+          '3',
+          'KF-003',
+          'Bwalya Tembo',
+          'Driver',
+          '2 Jan 2025',
+          '5,000.00',
+          '333333/33/1',
+          '1000000003',
+          'Fixture Bank',
+          '10000003',
+        ],
+      ];
+      const files: [string, string, string, Uint8Array][] = [
+        [
+          'xlsx',
+          xlsxType,
+          'Staff.xlsx',
+          buildXlsx({
+            sheets: [{ name: 'Staff', rows: [headings, ...people] }],
+          }),
+        ],
+        [
+          'docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'Staff.docx',
+          buildDocx({ tables: [[headings, ...people]] }),
+        ],
+        [
+          'pdf',
+          'application/pdf',
+          'Staff.pdf',
+          await buildPdf({
+            headings,
+            columnX: [30, 62, 105, 180, 235, 300, 345, 405, 460, 515],
+            rows: people,
+          }),
+        ],
+      ];
+      const drafts: DraftResponse[] = [];
+      for (const [, type, name, bytes] of files) {
+        const response = await upload(third, bytes, type, name);
+        expect(response.statusCode, `${name}: ${response.body}`).toBe(201);
+        drafts.push(
+          await patch(third, response.json<DraftResponse>(), {
+            firstPayrollMonth: '2026-01',
+          }),
+        );
+      }
+      const fields = drafts.map((draft) =>
+        draft.preview.columns.map((column) => column.field),
+      );
+      expect(fields[0]).toEqual([
+        null,
+        'employeeNumber',
+        'fullName',
+        'positionTitle',
+        'startsOn',
+        'salary',
+        'nrc',
+        'tpin',
+        'bankName',
+        'accountNumber',
+      ]);
+      expect(fields[1]).toEqual(fields[0]);
+      expect(fields[2]).toEqual(fields[0]);
+      const rows = drafts.map((draft) =>
+        draft.preview.rows.map((row) => [row.status, row.values]),
+      );
+      expect(rows[0]).toHaveLength(3);
+      expect(rows[1]).toEqual(rows[0]);
+      expect(rows[2]).toEqual(rows[0]);
+
+      // Commit the PDF's rows, undo them, then commit the Word document's.
+      const fromPdf = await commit(third, drafts[2]!);
+      expect(fromPdf.statusCode, fromPdf.body).toBe(201);
+      expect(fromPdf.json()).toMatchObject({ created: 3 });
+      const batch = fromPdf.json<{ batchId: string; version: number }>();
+      const undo = await call(
+        third,
+        'POST',
+        `/employee-import-batches/${batch.batchId}/undo`,
+        { expectedVersion: batch.version },
+      );
+      expect(undo.statusCode, undo.body).toBe(200);
+      // The Word draft is still open: refresh its preview and commit it.
+      const fromWord = await commit(
+        third,
+        await patch(third, drafts[1]!, { firstPayrollMonth: '2026-01' }),
+      );
+      expect(fromWord.statusCode, fromWord.body).toBe(201);
+      const stored = await pool.query<{
+        number: string;
+        given: string;
+        family: string;
+      }>(
+        `SELECT employee_number AS number, given_name AS given, family_name AS family
+         FROM app.employees WHERE company_id = $1 ORDER BY employee_number`,
+        [third.companyId],
+      );
+      expect(stored.rows).toEqual([
+        { number: 'KF-001', given: 'Chanda', family: 'Banda' },
+        { number: 'KF-002', given: 'Mutale', family: 'Zulu' },
+        { number: 'KF-003', given: 'Bwalya', family: 'Tembo' },
+      ]);
     });
 
     it('keeps salaries, NRCs and account numbers out of logs', () => {

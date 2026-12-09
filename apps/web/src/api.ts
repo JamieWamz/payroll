@@ -75,16 +75,20 @@ export async function uploadFile<T>(
   file: File,
   csrf: string,
 ): Promise<T> {
-  const csv = /\.csv$/i.test(file.name);
+  const type = /\.csv$/i.test(file.name)
+    ? 'text/csv'
+    : /\.docx$/i.test(file.name)
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : /\.pdf$/i.test(file.name)
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const response = await fetch(`/api${path}`, {
     method: 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
     headers: {
       accept: 'application/json',
-      'content-type': csv
-        ? 'text/csv'
-        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'content-type': type,
       'x-csrf-token': csrf,
       'x-import-file-name': encodeURIComponent(file.name.slice(0, 160)),
     },

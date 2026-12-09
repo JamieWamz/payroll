@@ -83,7 +83,7 @@ export interface PreviewColumn {
     confidence: 'high' | 'medium' | 'low';
     reason: 'saved' | 'exact' | 'similar' | 'typo' | 'content';
   };
-  note?: 'gross' | 'net' | 'allowance' | 'deduction-amount';
+  note?: 'gross' | 'net' | 'allowance' | 'deduction-amount' | 'row-number';
   samples: string[];
 }
 
@@ -122,7 +122,7 @@ export interface Draft {
   draftId: string;
   revision: number;
   fileName: string;
-  kind: 'xlsx' | 'csv';
+  kind: 'xlsx' | 'csv' | 'docx' | 'pdf';
   sheets: { index: number; name: string; hidden: boolean; rows: number }[];
   sheetPreview: string[][];
   state: ImportState;
@@ -232,6 +232,7 @@ export const noteText: Readonly<
     'Allowances are not imported yet. Add them in each employee profile.',
   'deduction-amount':
     'Monthly deduction amounts are calculated by ZamPayroll, so they are not imported.',
+  'row-number': 'A row count, not an employee number, so it is not imported.',
 };
 
 export const statusText: Readonly<Record<PreviewRow['status'], string>> = {

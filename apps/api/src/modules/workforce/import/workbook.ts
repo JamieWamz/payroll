@@ -33,8 +33,11 @@ export interface ParsedSheet {
   readonly merges: MergeRange[];
 }
 
+/** Every file type the import wizard reads (ADR 0015, ADR 0022). */
+export type ImportFileKind = 'xlsx' | 'csv' | 'docx' | 'pdf';
+
 export interface ParsedWorkbook {
-  readonly kind: 'xlsx' | 'csv';
+  readonly kind: ImportFileKind;
   readonly date1904: boolean;
   readonly sheets: ParsedSheet[];
 }

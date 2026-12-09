@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
@@ -64,6 +64,16 @@ describe.runIf(url && migrationUrl)('notifications and email outbox', () => {
     expect(response.statusCode, response.body).toBe(201);
     return response.json<{ id: string; token: string }>();
   }
+
+  // Other test files leave unsent email in the shared test database (the API
+  // never drains it under NODE_ENV=test). Push it out of the way, so each
+  // drain here claims only this file's messages.
+  beforeEach(async () => {
+    await migrator.query(
+      `UPDATE app.email_outbox SET next_attempt_at = statement_timestamp() + interval '1 day'
+       WHERE status IN ('pending', 'sending')`,
+    );
+  });
 
   beforeAll(async () => {
     app = await buildApp({

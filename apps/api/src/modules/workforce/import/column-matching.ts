@@ -11,7 +11,8 @@ export interface ColumnSuggestion {
   readonly score: number;
 }
 
-export type ColumnNote = 'gross' | 'net' | 'allowance' | 'deduction-amount';
+export type ColumnNote =
+  'gross' | 'net' | 'allowance' | 'deduction-amount' | 'row-number';
 
 /** Lowercase, punctuation-free header text with "number" forms unified. */
 export function normalizeHeader(header: string): string {
@@ -43,6 +44,9 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'personnel no',
     'pf no',
     'works no',
+    'payroll id',
+    'employee ref',
+    'staff ref',
     'employeenumber',
     'empno',
     'manno',
@@ -58,6 +62,14 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'name of employee',
     'employee',
     'employee full name',
+    // Word and PDF staff lists (ADR 0022).
+    'names in full',
+    'full names of employee',
+    'surname and other names',
+    'surname and first name',
+    'surname and first names',
+    'name of staff',
+    'staff names',
   ],
   givenName: [
     'first name',
@@ -103,6 +115,8 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'startson',
     'commencement date',
     'date of appointment',
+    'date of first appointment',
+    'first appointment date',
     'appointment date',
     'date of joining',
     'start',
@@ -156,6 +170,7 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'nhima membership no',
     'nhima member no',
     'nhimanumber',
+    'nhis no',
   ],
   email: ['email', 'email address', 'e mail', 'e mail address'],
   accountName: [
@@ -225,6 +240,9 @@ const synonyms: Readonly<Record<ImportField, readonly string[]>> = {
 };
 
 const ignoredHeaders: readonly [RegExp, ColumnNote][] = [
+  // A running count of rows ("S/No", "Serial No"), common in Word and PDF
+  // lists. A bare "No" or "#" is not ignored: it may be the employee number.
+  [/^(?:s no|sno|serial no|item no)$/, 'row-number'],
   [/^(?:total )?gross(?: pay| salary| earnings| income| amount)?$/, 'gross'],
   [/^(?:total )?net(?: pay| salary| amount| earnings)?$/, 'net'],
   [
@@ -321,6 +339,18 @@ function headerScore(
   return results;
 }
 
+/**
+ * True only when a header is exactly one of the known names (after units
+ * such as "(K)" are dropped), or a known non-imported column. Used to split
+ * headings a PDF joined together (ADR 0022).
+ */
+export function isExactHeader(header: string): boolean {
+  return (
+    headerScore(normalizeHeader(header)).some((r) => r.reason === 'exact') ||
+    ignoredColumnNote(header) !== undefined
+  );
+}
+
 /** True when a header names any import field or a known non-imported column. */
 export function isKnownHeader(header: string): boolean {
   const normalized = normalizeHeader(header);
@@ -413,6 +443,19 @@ const confidence = (score: number): MatchConfidence =>
  * Suggests one field per column and one column per field, best score first.
  * `samples` holds each column's non-empty values below the header row.
  */
+/** True when the sampled values count up by one (1, 2, 3 or 1., 2., 3.). */
+function isRowCount(values: readonly SheetCell[]): boolean {
+  const numbers = values
+    .map((cell) => cell.v.trim().replace(/\.$/, ''))
+    .filter((text) => text !== '');
+  if (!numbers.length || !numbers.every((text) => /^\d{1,4}$/.test(text)))
+    return false;
+  return numbers.every(
+    (text, index) =>
+      index === 0 || Number(text) === Number(numbers[index - 1]) + 1,
+  );
+}
+
 export function suggestMapping(
   headers: readonly string[],
   samples: readonly (readonly SheetCell[])[],
@@ -436,6 +479,10 @@ export function suggestMapping(
       return;
     }
     const values = samples[column] ?? [];
+    // "S/No" is a row count only when it counts: 1, 2, 3… Some employers
+    // use it for a staff number, which must then be matched as usual.
+    if (notes[column] === 'row-number' && !isRowCount(values))
+      notes[column] = undefined;
     // A bare "NAPSA"/"NHIMA" header is usually the monthly deduction amount,
     // unless the column clearly holds membership numbers.
     if (/^(?:napsa|nhima)$/.test(normalized)) {
