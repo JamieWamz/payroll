@@ -35,6 +35,7 @@ import {
   type EmailSender,
 } from './modules/notifications/email-sender.js';
 import { startEmailOutbox } from './modules/notifications/outbox.js';
+import { startRetention } from './modules/operations/retention.js';
 import { registerRouteAccessGuard } from './routes/route-access.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
 import { employeeImportWizardRoutes } from './routes/employee-imports.js';
@@ -174,6 +175,7 @@ export async function buildApp({
       keyring,
       sender: emailSender ?? createEmailSender(environment),
     });
+    startRetention(app, database);
   }
   await app.register(employeeImportRoutes, {
     database,

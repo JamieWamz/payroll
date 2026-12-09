@@ -19,6 +19,7 @@ export const auditEventTypes = [
   'compensation.salary-created',
   'compensation.salary-ended',
   'employee.contact-details-viewed',
+  'employee.data-exported',
   'employee.document-acknowledged',
   'employee.document-downloaded',
   'employee.document-removed',

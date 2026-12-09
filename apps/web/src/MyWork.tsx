@@ -1,5 +1,6 @@
+import { download } from './api';
 import { brand } from './brand';
-import { Loading } from './components';
+import { ActionButton, Loading } from './components';
 import { MyDetails } from './MyDetails';
 import { MyDocuments } from './Documents';
 import { MyLeave } from './MyLeave';
@@ -33,6 +34,11 @@ export function MyWork({ base, csrf }: CompanyProps) {
           Hello, {employee.givenName} {employee.familyName}
         </h2>
         <p>Employee number {employee.employeeNumber}</p>
+        <ActionButton
+          action={() => download(`${base}/me/data-export`, 'my-data.json')}
+        >
+          Download my data
+        </ActionButton>
       </div>
       {employee.status !== 'active' && (
         <Notice tone="info">

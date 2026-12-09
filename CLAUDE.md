@@ -125,7 +125,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - `.xlsx`, `.docx` and `.pdf` are parsed server-side in a resource-limited worker (`read-upload.ts` → `import-worker.ts` → `xlsx-reader.ts` / `docx-reader.ts`, sharing the ZIP and XML handling in `ooxml-package.ts` (fflate and saxes), or `pdf-reader.ts` with pinned PDF.js). Limits live in `limits.ts`. Never add a parser that evaluates formulas, runs scripts or expands DTDs. PDF tables are rebuilt from text positions, so PDF imports must be checked row by row.
 - Cleaning (`cleaning.ts`) must list every automatic change and must never round or guess money.
 - `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
-- `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.
+- `app.revert_employee_import()` and `app.apply_retention()` (ADR 0031) are the **only** sanctioned runtime hard deletes. Don't add others without an ADR.
 - The legacy CSV endpoint `POST /employee-import` must keep working unchanged.
 
 **Previous-payroll comparison** (ADR 0023, `routes/payroll-comparisons.ts`, `payroll/application/previous-payroll-comparison.ts`): an uploaded old-system payroll goes through the import readers and is compared, in exact ngwee, with a calculated run. It never changes payroll; the grid is cleared after 30 days by `app.purge_expired_payroll_comparisons()`.

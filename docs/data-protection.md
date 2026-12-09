@@ -116,9 +116,20 @@ application's audit trail; see `docs/runbook.md`.
 
 ## 5. Proposed retention defaults (for the owner and a lawyer)
 
-The runtime database role has no `DELETE` privilege and the only sanctioned
-runtime hard delete is the import undo (ADR 0015). Any purge below therefore
-needs a reviewed security-definer function or an operator job, and an ADR.
+**In force since 9 December 2026 (ADR 0031):** `app.apply_retention()` runs
+daily and applies the notification, email outbox, session, password reset and
+recovery code periods below. The other rows remain proposals for the owner and
+a lawyer. The runtime role still has no `DELETE` privilege; the retention
+function and the import undo are the only sanctioned runtime deletes.
+
+**Right of access:** employees download their own data from My Work →
+**Download my data** (audited). **Correction:** through reviewed requests (ADR 0020) or HR; finalized payslips are corrected forward or reversed (ADR 0025),
+never edited.
+
+**Breach response:** follow runbook section 4 (revoke sessions) and section 3
+(rotate keys); record what happened, which companies and people are affected
+and when it was found. The notification duty and timeline to the Data
+Protection Commissioner and to the people affected are open question P18.
 Payroll records themselves are not in this table: how long finalized payroll,
 payslips and the identifiers in their snapshots must be kept (tax and
 employment record-keeping duties) is for the lawyer and accountant, and the
