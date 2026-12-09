@@ -41,6 +41,19 @@ This orchestration supports regular, full calendar months paid during that month
 Off-cycle periods and gratuity previews remain available, but are not posted by
 the monthly payroll orchestrator. Missing cumulative history is still rejected.
 
+## Compare with your previous payroll
+
+Open a calculated, approved or finalized run and use **Compare with your
+previous payroll** ([ADR 0023](decisions/0023-previous-payroll-comparison.md)).
+Upload the payroll your old system produced for the same month (Excel, CSV,
+Word or PDF). Each person is matched by employee number, or by a unique name,
+and gross pay, PAYE, NAPSA, NHIMA, net pay and basic salary are compared to
+the ngwee. The list starts with the people to check; **Download Excel report**
+or **Download CSV** gives every line with totals. Change the columns if a
+heading was not recognised. Only Payroll Managers, Administrators and Owners
+upload; anyone who can see payroll can view and download. The uploaded file is
+cleared after 30 days.
+
 ## Partial months: starters, leavers and pay changes
 
 People who start or leave during the month, and salaries, allowances or

@@ -87,7 +87,7 @@ interface DraftRecord {
   expired: boolean;
 }
 
-const uploadContentTypes = [
+export const uploadContentTypes = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/pdf',
@@ -194,7 +194,7 @@ export function zambiaToday(now = new Date()): string {
   );
 }
 
-function sanitizeFileName(
+export function sanitizeFileName(
   header: unknown,
   kind: ImportFileKind | undefined,
 ): string {
@@ -254,7 +254,7 @@ function authorize<Result>(
   );
 }
 
-function fileError(error: unknown, kind?: ImportFileKind): never {
+export function fileError(error: unknown, kind?: ImportFileKind): never {
   if (error instanceof ImportFileError) {
     const status =
       error.code === 'FILE_TOO_LARGE' ? 413 : error.code === 'BUSY' ? 503 : 422;

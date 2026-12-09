@@ -9,7 +9,7 @@ import { testStatutoryConfiguration } from './test-statutory-configuration.js';
  * test-statutory-configuration.ts, never defaults.
  */
 export type ApiCall = (
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   path: string,
   payload?: Record<string, unknown>,
 ) => Promise<{

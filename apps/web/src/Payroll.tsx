@@ -7,6 +7,7 @@ import { DataList } from './ui/DataList';
 import { EmptyState, Notice } from './ui/Feedback';
 import { PageActions } from './ui/Layout';
 import { ExplainNetPay } from './ExplainNetPay';
+import { PayrollComparison } from './PayrollComparison';
 import { ProrationSetting } from './ProrationSetting';
 import {
   currency,
@@ -743,6 +744,15 @@ function PayrollRun({
           </div>
         )}
       </section>
+
+      {!draft && !cancelled && (
+        <PayrollComparison
+          base={base}
+          csrf={csrf}
+          runId={runId}
+          canPrepare={can('payroll.create')}
+        />
+      )}
 
       {calculated && (
         <div className="run-next">
