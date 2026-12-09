@@ -65,6 +65,8 @@ export const auditEventTypes = [
   'team.employee-invited',
   'team.invitation-created',
   'team.invitation-revoked',
+  'team.member-access-limited',
+  'team.member-access-unlimited',
   'team.member-active',
   'team.member-suspended',
   'workforce.employee-created',

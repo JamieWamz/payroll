@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { request } from './api';
 import { ActionButton, Loading } from './components';
 import { useRemote } from './useRemote';
@@ -27,6 +27,8 @@ interface TeamData {
     status: string;
     version: number;
     roles: string[];
+    /** ADR 0032: temporary access ends at this time. */
+    accessExpiresAt?: string | null;
   }[];
   invitations: {
     id: string;
@@ -58,6 +60,8 @@ function Status({ value }: { value: string }) {
 
 export function Team({ base, csrf, permissions = [] }: CompanyProps) {
   const [revision, setRevision] = useState(0);
+  // ISO time the page opened, to tell ended temporary access apart.
+  const [openedAt] = useState(() => new Date().toISOString());
   const canGrantAdmins = permissions.includes('users.manage-admins');
   const grantable = (role: string) =>
     canGrantAdmins || !ownerGrantedRoles.includes(role);
@@ -199,7 +203,19 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
                 {
                   key: 'access',
                   header: 'Access',
-                  cell: (m) => <Status value={m.status} />,
+                  cell: (m) => (
+                    <>
+                      <Status value={m.status} />
+                      {m.accessExpiresAt && (
+                        <small>
+                          {' '}
+                          {m.accessExpiresAt > openedAt
+                            ? `until ${date(m.accessExpiresAt.slice(0, 10))}`
+                            : 'temporary access ended'}
+                        </small>
+                      )}
+                    </>
+                  ),
                 },
                 {
                   key: 'actions',
@@ -213,25 +229,43 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
                     ) : m.id === data.currentMembershipId ? (
                       <small>Your membership</small>
                     ) : (
-                      <ActionButton
-                        className="text-button"
-                        action={async () => {
-                          await request(`${base}/team/members/${m.id}`, {
-                            csrf,
-                            method: 'PATCH',
-                            body: {
-                              expectedVersion: m.version,
-                              status:
-                                m.status === 'active' ? 'suspended' : 'active',
-                            },
-                          });
-                          setRevision((v) => v + 1);
-                        }}
-                      >
-                        {m.status === 'active'
-                          ? 'Suspend access'
-                          : 'Restore access'}
-                      </ActionButton>
+                      <span className="run-documents">
+                        <ActionButton
+                          className="text-button"
+                          action={async () => {
+                            await request(`${base}/team/members/${m.id}`, {
+                              csrf,
+                              method: 'PATCH',
+                              body: {
+                                expectedVersion: m.version,
+                                status:
+                                  m.status === 'active'
+                                    ? 'suspended'
+                                    : 'active',
+                              },
+                            });
+                            setRevision((v) => v + 1);
+                          }}
+                        >
+                          {m.status === 'active'
+                            ? 'Suspend access'
+                            : 'Restore access'}
+                        </ActionButton>
+                        <TemporaryAccess
+                          member={m}
+                          onSave={async (accessEndsOn) => {
+                            await request(`${base}/team/members/${m.id}`, {
+                              csrf,
+                              method: 'PATCH',
+                              body: {
+                                expectedVersion: m.version,
+                                accessEndsOn,
+                              },
+                            });
+                            setRevision((v) => v + 1);
+                          }}
+                        />
+                      </span>
                     ),
                 },
               ]}
@@ -346,5 +380,55 @@ function RolePicker({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * Time-limited access for an implementation partner (ADR 0032): ends by
+ * itself on the chosen day, at most 30 days ahead.
+ */
+function TemporaryAccess({
+  member,
+  onSave,
+}: {
+  member: TeamData['members'][number];
+  onSave: (accessEndsOn: string | null) => Promise<void>;
+}) {
+  const ids = useId();
+  const [endsOn, setEndsOn] = useState('');
+  // Read the clock once, not on every render.
+  const [range] = useState(() => {
+    const now = Date.now();
+    return {
+      min: new Date(now + 86_400_000).toISOString().slice(0, 10),
+      max: new Date(now + 30 * 86_400_000).toISOString().slice(0, 10),
+    };
+  });
+  const { min, max } = range;
+  return (
+    <details>
+      <summary>Temporary access</summary>
+      <label htmlFor={`${ids}-ends`}>Access ends on</label>
+      <input
+        id={`${ids}-ends`}
+        type="date"
+        min={min}
+        max={max}
+        value={endsOn}
+        onChange={(e) => setEndsOn(e.target.value)}
+      />
+      <ActionButton
+        className="text-button"
+        disabled={!endsOn}
+        action={() => onSave(endsOn)}
+      >
+        Limit access
+      </ActionButton>
+      {member.accessExpiresAt && (
+        <ActionButton className="text-button" action={() => onSave(null)}>
+          Remove the limit
+        </ActionButton>
+      )}
+    </details>
   );
 }

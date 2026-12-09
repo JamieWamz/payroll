@@ -84,7 +84,12 @@ export const teamRoutes: FastifyPluginAsync<{
           currentMembershipId: principal.membershipId,
           members: (
             await tx.query(
-              'SELECT id,display_name AS "displayName",email,status,version::int,role_codes AS roles FROM app.list_company_team() ORDER BY display_name,id',
+              `SELECT t.id, t.display_name AS "displayName", t.email, t.status, t.version::int,
+                      t.role_codes AS roles, m.access_expires_at AS "accessExpiresAt"
+               FROM app.list_company_team() AS t
+               LEFT JOIN app.company_memberships AS m
+                 ON m.company_id = app.current_company_id() AND m.id = t.id
+               ORDER BY t.display_name, t.id`,
             )
           ).rows,
           invitations: (
@@ -207,9 +212,20 @@ export const teamRoutes: FastifyPluginAsync<{
         z
           .object({
             expectedVersion: z.number().int().positive(),
-            status: z.enum(['active', 'suspended']),
+            status: z.enum(['active', 'suspended']).optional(),
+            // ADR 0032: temporary access ends at the start of this day
+            // (Lusaka time), at most 30 days ahead; null removes the limit.
+            accessEndsOn: z
+              .string()
+              .regex(/^\d{4}-\d{2}-\d{2}$/u)
+              .nullable()
+              .optional(),
           })
-          .strict(),
+          .strict()
+          .refine(
+            (b) => b.status !== undefined || b.accessEndsOn !== undefined,
+            { message: 'Nothing to change' },
+          ),
         request.body,
       );
       await withAuthorizedCompanyTransaction(
@@ -241,20 +257,58 @@ export const teamRoutes: FastifyPluginAsync<{
             )
           )
             throw new ApiError(403, adminGrantMessage);
+          let accessExpiresAt: string | null | undefined;
+          if (body.accessEndsOn !== undefined && body.accessEndsOn !== null) {
+            const ends = new Date(`${body.accessEndsOn}T00:00:00+02:00`);
+            const days = (ends.getTime() - Date.now()) / 86_400_000;
+            const real =
+              new Date(`${body.accessEndsOn}T00:00:00Z`)
+                .toISOString()
+                .slice(0, 10) === body.accessEndsOn;
+            if (!real || days <= 0 || days > 31)
+              throw new ApiError(
+                400,
+                'Temporary access must end between tomorrow and 30 days from today.',
+              );
+            accessExpiresAt = ends.toISOString();
+          } else accessExpiresAt = body.accessEndsOn;
           const updated = await tx.query(
-            'UPDATE app.company_memberships SET status=$1,version=version+1,updated_at=statement_timestamp() WHERE company_id=app.current_company_id() AND id=$2 AND version=$3 RETURNING id',
-            [body.status, id, body.expectedVersion],
+            `UPDATE app.company_memberships
+             SET status = COALESCE($1, status),
+                 access_expires_at = CASE WHEN $4::boolean THEN $5::timestamptz ELSE access_expires_at END,
+                 version = version + 1, updated_at = statement_timestamp()
+             WHERE company_id = app.current_company_id() AND id = $2 AND version = $3 RETURNING id`,
+            [
+              body.status ?? null,
+              id,
+              body.expectedVersion,
+              accessExpiresAt !== undefined,
+              accessExpiresAt ?? null,
+            ],
           );
           if (!updated.rows.length)
             throw new ApiError(
               409,
               'Membership has changed. Refresh the team list.',
             );
-          await appendSuccessfulAuditEvent(tx, principal, request.id, {
-            eventType: `team.member-${body.status}`,
-            targetType: 'membership',
-            targetId: id,
-          });
+          if (body.status)
+            await appendSuccessfulAuditEvent(tx, principal, request.id, {
+              eventType: `team.member-${body.status}`,
+              targetType: 'membership',
+              targetId: id,
+            });
+          if (accessExpiresAt !== undefined)
+            await appendSuccessfulAuditEvent(tx, principal, request.id, {
+              eventType:
+                accessExpiresAt === null
+                  ? 'team.member-access-unlimited'
+                  : 'team.member-access-limited',
+              targetType: 'membership',
+              targetId: id,
+              ...(body.accessEndsOn
+                ? { metadata: { ends_on: body.accessEndsOn } }
+                : {}),
+            });
         },
       );
       return reply.status(204).send();

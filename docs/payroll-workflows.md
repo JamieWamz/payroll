@@ -393,6 +393,15 @@ payroll is approved or finalized, when an employee asks to change their
 details, and when that change is decided. Emails are queued with the change that
 causes them and retried up to five times.
 
+## Temporary access for an implementation partner
+
+To let someone set the company up remotely, invite them in **Team** with the
+role the work needs, then open **Temporary access** on their row and choose the
+day access ends (at most 30 days ahead). Access stops by itself on that day; you
+can suspend them earlier or remove the limit
+([ADR 0032](decisions/0032-temporary-access.md)). Everything they do is in the
+audit log under their own name.
+
 ## Leave
 
 **People → Leave** ([ADR 0026](decisions/0026-leave.md)) lists requests waiting for
