@@ -11,6 +11,9 @@ export const emailTemplates = [
   'profile-change-requested',
   'profile-change-decided',
   'profile-bank-change-alert',
+  'leave-requested',
+  'leave-decided',
+  'payslip-ready',
 ] as const;
 export type EmailTemplate = (typeof emailTemplates)[number];
 
@@ -176,6 +179,54 @@ export function renderEmail(
         context,
       );
     }
+    case 'leave-requested':
+      return render(
+        {
+          subject: `Review a leave request on ${context.productName}`,
+          paragraphs: [
+            `Someone at ${company} asked for leave. You can review it in ${context.productName}.`,
+          ],
+          action: { label: 'Review leave', url: `${context.webOrigin}/` },
+          closing: 'You get this email because you can approve leave.',
+        },
+        context,
+      );
+    case 'leave-decided': {
+      const decision = params['decision'];
+      return render(
+        {
+          subject:
+            decision === 'approved'
+              ? `Your leave on ${context.productName} was approved`
+              : decision === 'cancelled'
+                ? `Your approved leave on ${context.productName} was cancelled`
+                : `Your leave request on ${context.productName} was not approved`,
+          paragraphs: [
+            decision === 'approved'
+              ? `${company} approved your leave request.`
+              : decision === 'cancelled'
+                ? `${company} cancelled leave it had approved. Sign in to see the reason.`
+                : `${company} did not approve your leave request. Sign in to see the reason.`,
+          ],
+          action: { label: 'Open My Work', url: `${context.webOrigin}/` },
+          closing: 'Questions about your leave go to HR.',
+        },
+        context,
+      );
+    }
+    case 'payslip-ready':
+      return render(
+        {
+          subject: `Your payslip from ${company} is ready`,
+          paragraphs: [
+            `${company} has finalized payroll${params['period'] ? ` for ${params['period']}` : ''}. Your payslip is ready in ${context.productName}.`,
+            'For your privacy, pay details are not sent by email. Sign in to view or download your payslip.',
+          ],
+          action: { label: 'View your payslip', url: `${context.webOrigin}/` },
+          closing: 'If you think something is wrong with your pay, tell HR.',
+        },
+        context,
+      );
     case 'profile-bank-change-alert': {
       const event = params['event'];
       return render(

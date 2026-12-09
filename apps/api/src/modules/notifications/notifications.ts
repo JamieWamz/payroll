@@ -9,6 +9,11 @@ export const notificationKinds = [
   'profile.change-requested',
   'profile.change-approved',
   'profile.change-rejected',
+  'leave.requested',
+  'leave.approved',
+  'leave.rejected',
+  'leave.cancelled',
+  'payslip.ready',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

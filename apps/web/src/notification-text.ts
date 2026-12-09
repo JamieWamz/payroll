@@ -37,6 +37,16 @@ export function notificationText(item: NotificationItem): string {
       return `Your change to your ${profileSectionName(item.params['section'])} was approved.`;
     case 'profile.change-rejected':
       return `Your change to your ${profileSectionName(item.params['section'])} was not approved. See the reason in My Work.`;
+    case 'leave.requested':
+      return 'Someone asked for leave. Review it in Leave.';
+    case 'leave.approved':
+      return 'Your leave request was approved.';
+    case 'leave.rejected':
+      return 'Your leave request was not approved. See the reason in My Work.';
+    case 'leave.cancelled':
+      return 'Leave that was approved for you was cancelled. See the reason in My Work.';
+    case 'payslip.ready':
+      return `Your ${month === 'A' ? '' : `${month} `}payslip is ready in My Work.`;
     default:
       return 'You have a new update.';
   }

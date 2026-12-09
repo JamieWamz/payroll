@@ -41,6 +41,7 @@ import { employeeImportWizardRoutes } from './routes/employee-imports.js';
 import { workspaceSetupRoutes } from './routes/workspace-setup.js';
 import { healthRoutes } from './routes/health.js';
 import { payrollPeriodRoutes } from './routes/payroll-periods.js';
+import { leaveRoutes } from './routes/leave.js';
 import { payInputRoutes } from './routes/pay-inputs.js';
 import { payrollComparisonRoutes } from './routes/payroll-comparisons.js';
 import { payrollRunRoutes } from './routes/payroll-runs.js';
@@ -233,6 +234,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(payInputRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(leaveRoutes, {
     database,
     environment,
     prefix: '/api',
