@@ -141,7 +141,7 @@ export function Overview({
               <span className="last-payroll-amount">
                 {currency(finalized.totals.netPay)}
               </span>{' '}
-              net pay to {people(finalized.employees.length)} for{' '}
+              net pay to {people(finalized.employeeCount)} for{' '}
               {monthName(finalized.startsOn)}, paid on{' '}
               {longDate(finalized.paymentDate)}.
             </p>

@@ -41,7 +41,19 @@ export interface Proration {
     prorated: boolean;
   }[];
 }
-export interface RunDetail extends Run {
+export interface RunSummary extends Run {
+  totals: Record<string, Money>;
+  employeeCount: number;
+}
+export interface RunDetail extends RunSummary {
+  previousRun: { id: string; startsOn: string } | null;
+  page: {
+    offset: number;
+    limit: number;
+    search: string;
+    sort: 'name' | 'number' | 'net-pay';
+    matching: number;
+  };
   employees: {
     id: string;
     identity: {
@@ -51,8 +63,9 @@ export interface RunDetail extends Run {
     } | null;
     outcome: Outcome | null;
     proration?: Proration | null;
+    /** Net pay in the previous finalized run; null if not in it. */
+    previousNetPay?: Money | null;
   }[];
-  totals: Record<string, Money>;
 }
 export interface Employee {
   id: string;

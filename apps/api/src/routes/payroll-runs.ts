@@ -222,12 +222,32 @@ export function totals(outcomes: PayrollCalculationOutcome[]) {
     ),
   };
 }
-export async function runView(tx: TenantTransaction, id: string) {
+/**
+ * One page of a run's people (P30). Totals always cover the whole run; the
+ * employee list is filtered, sorted and cut on the server, so a 5,000-person
+ * run no longer sends every person's figures at once.
+ */
+export const runPageSchema = z
+  .object({
+    offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    search: z.string().trim().max(100).default(''),
+    sort: z.enum(['name', 'number', 'net-pay']).default('name'),
+  })
+  .strict();
+export type RunPage = z.infer<typeof runPageSchema>;
+export const defaultRunPage: RunPage = runPageSchema.parse({});
+
+export async function runView(
+  tx: TenantTransaction,
+  id: string,
+  page: RunPage | { limit: 0 } = defaultRunPage,
+) {
   const { record, employees, run } = await loadRun(tx, id);
   const outcomes: PayrollCalculationOutcome[] = [];
-  const items = employees.map((e) => {
-    // Only the parts shown are decoded, each once: the rest of the input
-    // snapshot (the pinned statutory configuration) is the bulk of it.
+  const people = employees.map((e) => {
+    // Only the parts shown are decoded: the rest of the input snapshot (the
+    // pinned statutory configuration) is the bulk of it.
     const input = e.input as Partial<Record<'identity' | 'proration', unknown>>;
     const identity = input.identity as
       | Pick<
@@ -239,12 +259,88 @@ export async function runView(tx: TenantTransaction, id: string) {
       ? decode<PayrollCalculationOutcome>(e.outcome)
       : null;
     if (outcome) outcomes.push(outcome);
-    return {
-      id: e.employeeId,
+    return { row: e, input, identity, outcome };
+  });
+  const base = {
+    ...record,
+    version: Number(record.version),
+    configurationVersion: run.statutoryConfigurationVersion,
+    totals: totals(outcomes),
+    employeeCount: employees.length,
+  };
+  if (page.limit === 0) return base;
+  const { offset, limit, search, sort } = page as RunPage;
+  const needle = search.toLocaleLowerCase('en');
+  const matching = people.filter(
+    (p) =>
+      needle === '' ||
+      `${p.identity?.name ?? ''} ${p.identity?.employeeNumber ?? ''}`
+        .toLocaleLowerCase('en')
+        .includes(needle),
+  );
+  const byName = (a: (typeof people)[number], b: (typeof people)[number]) =>
+    (a.identity?.name ?? '').localeCompare(b.identity?.name ?? '', 'en') ||
+    (a.identity?.employeeNumber ?? '').localeCompare(
+      b.identity?.employeeNumber ?? '',
+      'en',
+    );
+  matching.sort((a, b) => {
+    if (sort === 'number')
+      return (
+        (a.identity?.employeeNumber ?? '').localeCompare(
+          b.identity?.employeeNumber ?? '',
+          'en',
+          { numeric: true },
+        ) || byName(a, b)
+      );
+    if (sort === 'net-pay') {
+      const left = a.outcome?.netPay.minorUnits ?? -1n;
+      const right = b.outcome?.netPay.minorUnits ?? -1n;
+      return left === right ? byName(a, b) : left > right ? -1 : 1;
+    }
+    return byName(a, b);
+  });
+  const slice = matching.slice(offset, offset + limit);
+
+  // Net pay in the latest earlier finalized run, for this page only.
+  const previousRun = (
+    await tx.query<{ id: string; startsOn: string }>(
+      `SELECT r.id, p.starts_on::text AS "startsOn"
+       FROM app.payroll_runs r
+       JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
+       WHERE r.company_id = app.current_company_id() AND r.status = 'finalized'
+         AND r.cancelled_at IS NULL AND p.starts_on < $1::date
+       ORDER BY p.starts_on DESC, r.id LIMIT 1`,
+      [record.startsOn],
+    )
+  ).rows[0];
+  const previousNet = new Map<string, ReturnType<typeof serializeMoney>>();
+  if (previousRun && slice.length > 0) {
+    const rows = (
+      await tx.query<{ employeeId: string; outcome: unknown }>(
+        `SELECT employee_id AS "employeeId", result_snapshot AS outcome
+         FROM app.payroll_run_employees
+         WHERE company_id = app.current_company_id() AND payroll_run_id = $1
+           AND employee_id = ANY($2::uuid[]) AND result_snapshot IS NOT NULL`,
+        [previousRun.id, slice.map((p) => p.row.employeeId)],
+      )
+    ).rows;
+    for (const r of rows)
+      previousNet.set(
+        r.employeeId,
+        serializeMoney(decode<PayrollCalculationOutcome>(r.outcome).netPay),
+      );
+  }
+
+  return {
+    ...base,
+    previousRun: previousRun ?? null,
+    page: { offset, limit, search, sort, matching: matching.length },
+    employees: slice.map(({ row, input, identity, outcome }) => ({
+      id: row.employeeId,
       // Name, number and position only. The snapshot also holds NRC, tax
       // and bank details, which payroll.view alone must not reveal (P12);
       // documents and the employee profile give them to those allowed.
-      // Identity holds no money, so the raw snapshot is read without decode.
       identity: identity
         ? {
             name: identity.name,
@@ -256,14 +352,10 @@ export async function runView(tx: TenantTransaction, id: string) {
       proration: input.proration
         ? serializeOutcome(decode<object>(input.proration))
         : null,
-    };
-  });
-  return {
-    ...record,
-    version: Number(record.version),
-    configurationVersion: run.statutoryConfigurationVersion,
-    employees: items,
-    totals: totals(outcomes),
+      previousNetPay: previousRun
+        ? (previousNet.get(row.employeeId) ?? null)
+        : undefined,
+    })),
   };
 }
 export const payrollRunRoutes: FastifyPluginAsync<{
@@ -310,7 +402,9 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               `${selectRun} AND r.cancelled_at IS NULL ORDER BY p.starts_on DESC,r.id LIMIT 6`,
             )
           ).rows;
-          const latest = runs[0] ? await runView(tx, runs[0].id) : null;
+          const latest = runs[0]
+            ? await runView(tx, runs[0].id, { limit: 0 })
+            : null;
           return { counts, runs, latest };
         },
       );
@@ -360,6 +454,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
     { config: { permission: 'payroll.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
+      const page = parse(runPageSchema, request.query);
       const result = await withAuthorizedCompanyTransaction(
         options.database,
         {
@@ -368,7 +463,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           request,
           permission: 'payroll.view',
         },
-        (tx) => runView(tx, runId),
+        (tx) => runView(tx, runId, page),
       );
       return reply.header('cache-control', 'no-store').send(result);
     },

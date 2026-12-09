@@ -72,7 +72,6 @@ export function Payroll({
         base={base}
         csrf={csrf}
         runId={selected}
-        runs={data?.items ?? []}
         can={can}
         navigate={navigate}
         back={() => {
@@ -504,17 +503,18 @@ function netChange(current: Money | undefined, previous: Money | undefined) {
   return `${diff > 0n ? '+' : '−'} ${text}`;
 }
 
+/** People per page on the run screen; the API allows up to 200. */
+const runPageSize = 50;
+
 function PayrollRun({
   base,
   csrf,
   runId,
-  runs,
   can,
   back,
   navigate,
 }: CompanyProps & {
   runId: string;
-  runs: Run[];
   can: (permission: string) => boolean;
   back: () => void;
   navigate: Navigate;
@@ -522,20 +522,15 @@ function PayrollRun({
   const [revision, setRevision] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [explaining, setExplaining] = useState('');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<RunDetail['page']['sort']>('name');
+  const [offset, setOffset] = useState(0);
+  const ids = useId();
   const path = `${base}/payroll-runs/${runId}`;
-  const { data, error } = useRemote<RunDetail>(path, revision);
-  const previousRun = data
-    ? runs
-        .filter(
-          (r) =>
-            r.status === 'finalized' &&
-            !r.cancelledAt &&
-            r.startsOn < data.startsOn,
-        )
-        .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0]
-    : undefined;
-  const previous = useRemote<RunDetail>(
-    previousRun ? `${base}/payroll-runs/${previousRun.id}` : '',
+  // One page of people at a time (P30); totals always cover the whole run.
+  const { data, error } = useRemote<RunDetail>(
+    `${path}?limit=${runPageSize}&offset=${offset}&sort=${sort}&search=${encodeURIComponent(search)}`,
+    revision,
   );
   if (!data) return <Loading error={error} />;
   const finalized = data.status === 'finalized';
@@ -554,10 +549,8 @@ function PayrollRun({
           : 5;
   const month = monthName(data.startsOn);
   const explained = data.employees.find((e) => e.id === explaining);
-  const previousNet = new Map(
-    (previous.data?.employees ?? []).map((e) => [e.id, e.outcome?.netPay]),
-  );
-  const showChange = !!previous.data && data.status !== 'draft';
+  const showChange = !!data.previousRun && data.status !== 'draft';
+  const shownTo = Math.min(data.page.offset + runPageSize, data.page.matching);
   const total = (key: string) => currency(data.totals[key]);
 
   return (
@@ -570,7 +563,7 @@ function PayrollRun({
         <RunStatus run={data} />
       </div>
       <p className="run-meta">
-        Paid on {longDate(data.paymentDate)} to {people(data.employees.length)}.
+        Paid on {longDate(data.paymentDate)} to {people(data.employeeCount)}.
       </p>
       {!cancelled && <Stepper current={current} />}
 
@@ -638,6 +631,38 @@ function PayrollRun({
 
       <section className="run-people-list" aria-labelledby="run-people-title">
         <h3 id="run-people-title">People</h3>
+        {data.employeeCount > runPageSize && (
+          <div className="toolbar">
+            <div className="field toolbar-search">
+              <label htmlFor={`${ids}-search`}>Find a person</label>
+              <input
+                id={`${ids}-search`}
+                type="search"
+                placeholder="Name or employee number"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setOffset(0);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${ids}-sort`}>Sort by</label>
+              <select
+                id={`${ids}-sort`}
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value as RunDetail['page']['sort']);
+                  setOffset(0);
+                }}
+              >
+                <option value="name">Name</option>
+                <option value="number">Employee number</option>
+                <option value="net-pay">Net pay, highest first</option>
+              </select>
+            </div>
+          </div>
+        )}
         <DataTable
           caption={`People in ${month} payroll`}
           // Phones: person, net pay, change and Explain; the rest is in Explain.
@@ -654,43 +679,69 @@ function PayrollRun({
             ...(showChange ? ['Change from last month'] : []),
             '',
           ]}
-          // Alphabetical by name, so a person is easy to find and the order
-          // is the same every time the run is opened.
-          rows={[...data.employees]
-            .sort((a, b) =>
-              (a.identity?.name ?? '').localeCompare(b.identity?.name ?? ''),
-            )
-            .map((e) => {
-              const name = e.identity?.name ?? 'Employee';
-              return [
-                <span className="run-person">
-                  <strong>{name}</strong>
-                  <small>{e.identity?.employeeNumber}</small>
-                </span>,
-                currency(e.outcome?.grossPay),
-                currency(e.outcome?.paye),
-                currency(e.outcome?.napsa),
-                currency(e.outcome?.nhima),
-                currency(e.outcome?.otherDeductions),
-                <strong>{currency(e.outcome?.netPay)}</strong>,
-                ...(showChange
-                  ? [
-                      netChange(e.outcome?.netPay, previousNet.get(e.id)) ??
-                        'New this month',
-                    ]
-                  : []),
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={!e.outcome}
-                  aria-label={`Explain net pay for ${name}`}
-                  onClick={() => setExplaining(e.id)}
-                >
-                  Explain
-                </button>,
-              ];
-            })}
+          // The server sorts (alphabetical by name unless chosen otherwise),
+          // so the order is the same every time the run is opened.
+          rows={data.employees.map((e) => {
+            const name = e.identity?.name ?? 'Employee';
+            return [
+              <span className="run-person">
+                <strong>{name}</strong>
+                <small>{e.identity?.employeeNumber}</small>
+              </span>,
+              currency(e.outcome?.grossPay),
+              currency(e.outcome?.paye),
+              currency(e.outcome?.napsa),
+              currency(e.outcome?.nhima),
+              currency(e.outcome?.otherDeductions),
+              <strong>{currency(e.outcome?.netPay)}</strong>,
+              ...(showChange
+                ? [
+                    netChange(
+                      e.outcome?.netPay,
+                      e.previousNetPay ?? undefined,
+                    ) ?? 'New this month',
+                  ]
+                : []),
+              <button
+                type="button"
+                className="text-button"
+                disabled={!e.outcome}
+                aria-label={`Explain net pay for ${name}`}
+                onClick={() => setExplaining(e.id)}
+              >
+                Explain
+              </button>,
+            ];
+          })}
         />
+        {data.page.matching === 0 && data.page.search !== '' && (
+          <p className="muted">
+            No one in this payroll matches "{data.page.search}".
+          </p>
+        )}
+        {data.page.matching > runPageSize && (
+          <div className="pagination">
+            <span>
+              {data.page.offset + 1}–{shownTo} of {data.page.matching}
+            </span>
+            <div className="pagination-buttons">
+              <Button
+                variant="secondary"
+                disabled={data.page.offset === 0}
+                onClick={() => setOffset((v) => Math.max(0, v - runPageSize))}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={shownTo >= data.page.matching}
+                onClick={() => setOffset((v) => v + runPageSize)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
 
       {calculated && (

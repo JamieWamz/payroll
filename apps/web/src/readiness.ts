@@ -1,6 +1,6 @@
 // Overview readiness: one primary action and a checklist, derived only from
 // facts the API returns (docs/ui-redesign.md §1.5, §6.1). Never a percentage.
-import type { Run, RunDetail } from './payroll-types';
+import type { Run, RunSummary } from './payroll-types';
 
 export interface OverviewData {
   counts: {
@@ -10,7 +10,7 @@ export interface OverviewData {
     periods: number;
   };
   runs: Run[];
-  latest: RunDetail | null;
+  latest: RunSummary | null;
 }
 
 export interface SetupData {
@@ -187,7 +187,7 @@ export function primaryAction(
       ? {
           label: `Calculate ${month(active)} payroll`,
           page: 'Payroll',
-          detail: `${people(active.employees.length)} selected.`,
+          detail: `${people(active.employeeCount)} selected.`,
         }
       : {
           label: `${month(active)} payroll is being prepared`,

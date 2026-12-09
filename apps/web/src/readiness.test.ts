@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Run, RunDetail } from './payroll-types';
+import type { Run, RunSummary } from './payroll-types';
 import {
   nextOpenPeriod,
   primaryAction,
@@ -28,7 +28,7 @@ const run = (
   month: string,
   status: Run['status'],
   cancelled = false,
-): RunDetail => ({
+): RunSummary => ({
   id: `run-${month}`,
   code: month,
   status,
@@ -43,7 +43,7 @@ const run = (
   calculatedAt: null,
   approvedAt: null,
   createdAt: '2025-01-15T10:00:00Z',
-  employees: [{ id: 'e1', identity: null, outcome: null }],
+  employeeCount: 1,
   totals: { netPay: money('1000.00') },
 });
 const overview = (overrides: Partial<OverviewData> = {}): OverviewData => ({
