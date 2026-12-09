@@ -189,6 +189,39 @@ describe.runIf(
       },
     ]);
 
+    // P31: while another payroll step holds the company's payroll lock, a
+    // write waits briefly and then answers 409 "payroll is busy".
+    const holder = await requireMigrationPool().connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [`${primary.companyId}:payroll`],
+      );
+      const started = Date.now();
+      const busy = await createPeriod(primary, {
+        code: 'NOV-2026',
+        endsOn: '2026-11-30',
+        paymentDate: '2026-11-25',
+        startsOn: '2026-11-01',
+      });
+      expect(busy.statusCode, busy.body).toBe(409);
+      expect(busy.json<{ message: string }>().message).toContain(
+        'Payroll is busy',
+      );
+      expect(Date.now() - started).toBeGreaterThanOrEqual(3_500);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+    const afterBusy = await createPeriod(primary, {
+      code: 'NOV-2026',
+      endsOn: '2026-11-30',
+      paymentDate: '2026-11-25',
+      startsOn: '2026-11-01',
+    });
+    expect(afterBusy.statusCode, afterBusy.body).toBe(201);
+
     await reassignRole(
       requireMigrationPool(),
       primary.companyId,

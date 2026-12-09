@@ -130,13 +130,49 @@ export async function withAuthorizedCompanyTransaction<Result>(
     // Serialize company mutations with payroll calculation/finalization. This also
     // covers new compensation rows, which row locks alone cannot protect.
     if (options.requireCsrf === true && options.checkOnly !== true) {
-      await transaction.query(
-        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-        [`${companyId}:payroll`],
-      );
+      await acquireCompanyPayrollLock(transaction, companyId);
     }
     return operation(transaction, principal);
   });
+}
+
+/**
+ * How long a company write waits for another payroll step (a calculation can
+ * take about 20 s at 5,000 employees) before answering "payroll is busy".
+ * It stays below the default statement timeout so the wait ends as a clear
+ * 409, never as a cancelled statement (P31).
+ */
+export const payrollLockWaitMs = 4_000;
+
+export const payrollBusyMessage =
+  'Payroll is busy with another step for this company. Try again in a moment.';
+
+async function acquireCompanyPayrollLock(
+  transaction: TenantTransaction,
+  companyId: string,
+): Promise<void> {
+  try {
+    // set_config(..., true) is SET LOCAL: it ends with the transaction.
+    await transaction.query(
+      "SELECT pg_catalog.set_config('lock_timeout', $1, true)",
+      [`${payrollLockWaitMs}ms`],
+    );
+    await transaction.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [`${companyId}:payroll`],
+    );
+    // Later row locks keep the server's normal behaviour.
+    await transaction.query(
+      "SELECT pg_catalog.set_config('lock_timeout', '0', true)",
+    );
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    // 55P03 lock_not_available; 57014 query_canceled (statement timeout).
+    if (code === '55P03' || code === '57014') {
+      throw new ApiError(409, payrollBusyMessage);
+    }
+    throw error;
+  }
 }
 
 function validateCsrf(request: FastifyRequest, digest: string): void {
