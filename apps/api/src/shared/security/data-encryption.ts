@@ -1,4 +1,9 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  hkdfSync,
+  randomBytes,
+} from 'node:crypto';
 
 /**
  * AES-256-GCM encryption for small secrets at rest (ADR 0016): TOTP secrets
@@ -11,6 +16,11 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
  */
 export interface DataKeyring {
   readonly currentKeyId: string;
+  /**
+   * HMAC keys for blind indexes (ADR 0029), one per configured key, current
+   * first. Derived with HKDF, so an index never reveals an encryption key.
+   */
+  readonly indexKeys: readonly Buffer[];
   encrypt(plaintext: string, purpose: string): string;
   decrypt(ciphertext: string, purpose: string): string;
 }
@@ -48,8 +58,23 @@ export function createDataKeyring(
     keys.set(parsed.id, parsed.key);
   }
 
+  const indexKeys = Object.freeze(
+    [...keys.values()].map((key) =>
+      Buffer.from(
+        hkdfSync(
+          'sha256',
+          key,
+          Buffer.alloc(0),
+          'zampayroll blind index v1',
+          32,
+        ),
+      ),
+    ),
+  );
+
   return Object.freeze({
     currentKeyId: primary.id,
+    indexKeys,
     encrypt(plaintext: string, purpose: string): string {
       const iv = randomBytes(12);
       const cipher = createCipheriv('aes-256-gcm', primary.key, iv);

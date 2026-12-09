@@ -28,7 +28,11 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
 6. Finalize after confirming review. Source changes invalidate the review and
    require recalculation. Missing employee or employer statutory identifiers block
    finalization. Company mutations share a transaction lock with finalization.
-7. Generate payslips, payroll registers, statutory working schedules and payment
+7. Finalizing tells everyone with a login, in the app and by email, that their
+   payslip is ready ([ADR 0028](decisions/0028-payslip-notices.md)); the email
+   has no pay figures. **Payslip notices** on the run shows who was told and
+   sends again where email failed or once someone has joined.
+8. Generate payslips, payroll registers, statutory working schedules and payment
    instructions from the finalized record. Subsequent employee edits do not alter
    those documents. PDF fonts are bundled with the API, including its Docker image.
 

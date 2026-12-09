@@ -8,6 +8,7 @@ import { EmptyState, Notice } from './ui/Feedback';
 import { PageActions } from './ui/Layout';
 import { ExplainNetPay } from './ExplainNetPay';
 import { PayInputs } from './PayInputs';
+import { PayslipDelivery } from './PayslipDelivery';
 import { PayrollComparison } from './PayrollComparison';
 import { ProrationSetting } from './ProrationSetting';
 import {
@@ -960,6 +961,14 @@ function PayrollRun({
             </>
           )}
         </div>
+      )}
+
+      {finalized && !reversed && (
+        <PayslipDelivery
+          path={path}
+          csrf={csrf}
+          canResend={can('payroll.finalize')}
+        />
       )}
 
       {!cancelled && data.payrollPeriodId && (

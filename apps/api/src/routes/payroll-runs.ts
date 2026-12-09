@@ -666,6 +666,100 @@ export const payrollRunRoutes: FastifyPluginAsync<{
         .send({ id, status: 'draft', version: 1 });
     },
   );
+  // ADR 0028: who was told their payslip is ready, and how the email went.
+  app.get(
+    '/companies/:companyId/payroll-runs/:runId/payslip-deliveries',
+    { config: { permission: 'payroll.view' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.view',
+        },
+        async (tx) => {
+          const items = (
+            await tx.query<{
+              employeeId: string;
+              employeeNumber: string;
+              name: string;
+              hasLogin: boolean;
+              emailStatus: string;
+              attempts: number;
+              lastErrorCode: string | null;
+              sentAt: Date | null;
+              resentCount: number;
+            }>(
+              `SELECT s.employee_id AS "employeeId", e.employee_number AS "employeeNumber",
+                      e.given_name || ' ' || e.family_name AS name, s.has_login AS "hasLogin",
+                      s.email_status AS "emailStatus", s.attempts, s.last_error_code AS "lastErrorCode",
+                      s.sent_at AS "sentAt", s.resent_count AS "resentCount"
+               FROM app.payslip_delivery_status($1) AS s
+               JOIN app.employees e ON e.company_id = app.current_company_id() AND e.id = s.employee_id
+               ORDER BY CASE s.email_status WHEN 'failed' THEN 0 WHEN 'no-login' THEN 1 ELSE 2 END,
+                        e.family_name, e.given_name, e.employee_number`,
+              [runId],
+            )
+          ).rows;
+          const counts: Record<string, number> = {};
+          for (const item of items)
+            counts[item.emailStatus] = (counts[item.emailStatus] ?? 0) + 1;
+          return { counts, items: items.slice(0, 500), total: items.length };
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+  app.post(
+    '/companies/:companyId/payroll-runs/:runId/payslip-deliveries/resend',
+    { config: { permission: 'payroll.finalize' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.finalize',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          let queued: number;
+          try {
+            await tx.query('SAVEPOINT resend');
+            queued = (
+              await tx.query<{ queued: number }>(
+                'SELECT app.resend_payslip_notices($1) AS queued',
+                [runId],
+              )
+            ).rows[0]!.queued;
+            await tx.query('RELEASE SAVEPOINT resend');
+          } catch (error) {
+            await tx.query('ROLLBACK TO SAVEPOINT resend');
+            if ((error as { code?: string }).code === '55000')
+              throw new ApiError(
+                409,
+                'Payslip notices are sent only for finalized payroll that was not reversed.',
+              );
+            throw error;
+          }
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.payslip-notices-resent',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: { queued: String(queued) },
+          });
+          return { queued };
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+
   // ADR 0025: reversing finalized payroll that was not filed or relied on by
   // later payroll. The run and its snapshots stay exactly as finalized; the
   // reversal is recorded on it and its period can be paid again.
@@ -959,6 +1053,9 @@ export const payrollRunRoutes: FastifyPluginAsync<{
                 runId,
                 principal.membershipId,
               );
+              // ADR 0028: tell each person with a login that their payslip
+              // is ready, in the same transaction (one set-based statement).
+              await tx.query('SELECT app.queue_payslip_notices($1)', [runId]);
             } else if (action === 'approve') {
               approvePayrollRun(
                 run,

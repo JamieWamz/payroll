@@ -59,6 +59,13 @@ describe.runIf(url && migrationUrl)(
       try {
         await client.query('BEGIN');
         for (const table of [
+          'payslip_deliveries',
+          'payroll_comparisons',
+          'payroll_pay_inputs',
+          'leave_requests',
+          'leave_adjustments',
+          'leave_types',
+          'employee_documents',
           'email_outbox',
           'notifications',
           'company_invitations',

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -204,9 +205,12 @@ describe('Changes to review', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Show contact details' }),
     );
-    expect(
-      await screen.findByRole('heading', { name: 'Contact details' }),
-    ).toHaveFocus();
+    // Focus moves after the panel renders; wait for it rather than
+    // checking at the first paint (flaky under load).
+    const heading = await screen.findByRole('heading', {
+      name: 'Contact details',
+    });
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByText('Mwila Banda')).toBeInTheDocument();
     expect(calls.map((call) => call.key)).toEqual([
       `GET ${base}/employees/e1/contact-details`,

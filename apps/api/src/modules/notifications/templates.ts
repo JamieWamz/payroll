@@ -217,7 +217,7 @@ export function renderEmail(
     case 'payslip-ready':
       return render(
         {
-          subject: `Your payslip from ${company} is ready`,
+          subject: `Your payslip from ${company} is ready on ${context.productName}`,
           paragraphs: [
             `${company} has finalized payroll${params['period'] ? ` for ${params['period']}` : ''}. Your payslip is ready in ${context.productName}.`,
             'For your privacy, pay details are not sent by email. Sign in to view or download your payslip.',
