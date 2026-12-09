@@ -536,6 +536,8 @@ const blockedMessages: Readonly<Record<string, string>> = {
   'in-payroll': 'Undo is no longer available because payroll already includes',
   changed:
     "Undo isn't available because these employees were changed after the import:",
+  linked:
+    "Undo isn't available because these employees now have a login, an invitation or details of their own. Archive them instead:",
 };
 
 export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
@@ -1093,7 +1095,18 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                JOIN app.payroll_run_employees re ON re.company_id = i.company_id AND re.employee_id = i.employee_id
                JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id
                WHERE i.company_id = b.company_id AND i.batch_id = b.id
-                 AND (i.action = 'created' OR r.created_at >= b.committed_at))) AS "undoAvailable"
+                 AND (i.action = 'created' OR r.created_at >= b.committed_at))
+             AND NOT EXISTS (
+               SELECT 1 FROM app.employee_import_batch_items i
+               WHERE i.company_id = b.company_id AND i.batch_id = b.id AND i.action = 'created'
+                 AND (EXISTS (SELECT 1 FROM app.company_memberships m
+                              WHERE m.company_id = i.company_id AND m.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.company_invitations v
+                              WHERE v.company_id = i.company_id AND v.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.employee_contact_details c
+                              WHERE c.company_id = i.company_id AND c.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.employee_profile_requests q
+                              WHERE q.company_id = i.company_id AND q.employee_id = i.employee_id)))) AS "undoAvailable"
            FROM app.employee_import_batches b
            WHERE b.company_id = app.current_company_id()
            ORDER BY b.committed_at DESC LIMIT 20`,
@@ -1225,9 +1238,14 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                 'This import changed. Reload before undoing it.',
               );
             const list = (outcome.employees ?? []).slice(0, 10).join(', ');
+            if (outcome.reason === 'linked' && list === '')
+              throw new ApiError(
+                409,
+                "Undo isn't available because records added since the import refer to these employees. Archive them instead.",
+              );
             throw new ApiError(
               409,
-              `${blockedMessages[outcome.reason ?? 'changed']} ${list}.`,
+              `${blockedMessages[outcome.reason ?? 'changed'] ?? blockedMessages.changed} ${list}.`,
             );
           }
           await appendSuccessfulAuditEvent(tx, principal, request.id, {

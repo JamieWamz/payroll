@@ -192,6 +192,7 @@ describe.runIf(url && migrationUrl)(
           'payroll_run_employees',
           'payroll_runs',
           'employee_payroll_details',
+          'employee_contact_details',
           'company_payroll_settings',
           'compensation_components',
           'salaries',
@@ -607,6 +608,68 @@ describe.runIf(url && migrationUrl)(
       again = await patch(other, again, { firstPayrollMonth: '2025-01' });
       expect(again.preview.counts.create).toBe(4);
       expect((await commit(other, again)).statusCode).toBe(201);
+    });
+
+    it('refuses to undo when an imported employee now has their own records (P36)', async () => {
+      // The second company's last test left one committed create batch.
+      const fourth = other;
+      const latest = (await call(fourth, 'GET', '/employee-import-batches'))
+        .json<{
+          batches: {
+            id: string;
+            status: string;
+            version: number;
+            created: number;
+          }[];
+        }>()
+        .batches.find((b) => b.status === 'committed')!;
+      const batch = { batchId: latest.id, version: latest.version };
+      const employee = (
+        await pool.query<{ id: string; number: string }>(
+          `SELECT id, employee_number AS number FROM app.employees
+           WHERE company_id = $1 ORDER BY employee_number LIMIT 1`,
+          [fourth.companyId],
+        )
+      ).rows[0]!;
+      await pool.query(
+        `INSERT INTO app.employee_contact_details (company_id, employee_id, phone)
+         VALUES ($1, $2, '+260970000000')`,
+        [fourth.companyId, employee.id],
+      );
+
+      const history = (
+        await call(fourth, 'GET', '/employee-import-batches')
+      ).json<{ batches: { id: string; undoAvailable: boolean }[] }>();
+      expect(
+        history.batches.find((b) => b.id === batch.batchId)?.undoAvailable,
+      ).toBe(false);
+      const blocked = await call(
+        fourth,
+        'POST',
+        `/employee-import-batches/${batch.batchId}/undo`,
+        { expectedVersion: batch.version },
+      );
+      expect(blocked.statusCode, blocked.body).toBe(409);
+      const message = blocked.json<{ message: string }>().message;
+      expect(message).toContain('now have a login');
+      expect(message).toContain(employee.number);
+      // Nothing was removed and the batch is still committed.
+      expect(
+        (
+          await pool.query(
+            'SELECT 1 FROM app.employees WHERE company_id = $1',
+            [fourth.companyId],
+          )
+        ).rowCount,
+      ).toBe(latest.created);
+      expect(
+        (
+          await pool.query<{ status: string }>(
+            'SELECT status FROM app.employee_import_batches WHERE id = $1',
+            [batch.batchId],
+          )
+        ).rows[0]!.status,
+      ).toBe('committed');
     });
 
     it('reads the same staff list from Excel, Word and PDF into the same fields', async () => {
