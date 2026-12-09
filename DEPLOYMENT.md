@@ -238,3 +238,59 @@ Before every staging or production release:
 Schema migrations are forward-only operationally: take a backup first and use
 a reviewed forward corrective migration if an application rollback is needed.
 Only roll back an image when its schema compatibility has been confirmed.
+
+## Domain, HTTPS and email (before the first customer)
+
+These need the owner's accounts and credentials; nothing here has been done
+for a live environment yet.
+
+1. **Domain.** Register the product domain and create `A` records for
+   `app.<domain>` (production) and `staging.<domain>` pointing at each OCI VM's
+   reserved public IP.
+2. **HTTPS.** On each VM, Nginx terminates TLS with a Let's Encrypt
+   certificate (`certbot --nginx -d app.<domain>`), redirects HTTP to HTTPS and
+   renews automatically (`systemctl list-timers | grep certbot`). Set
+   `WEB_ORIGIN=https://app.<domain>` and `SESSION_COOKIE_SECURE=true`; production
+   refuses to start otherwise.
+3. **Email.** Choose an SMTP provider that offers a Southern Africa or EU
+   region (P2). Verify the sending domain with SPF, DKIM and DMARC records, then
+   set `SMTP_URL` and `MAIL_FROM` as secrets. Send a password reset to a test
+   account before go-live.
+4. **Data encryption key.** Generate `DATA_ENCRYPTION_KEY` once per environment
+   (runbook section 3) and store it in the secrets manager **and** in a
+   separate offline backup. Since ADR 0029 it seals NRC, TPIN and bank account
+   numbers: losing it loses them.
+
+## Uptime monitoring and error alerts
+
+- **Uptime:** OCI Health Checks (free tier) polling
+  `https://app.<domain>/api/health/ready` every minute from two vantage
+  points, alarming through OCI Notifications to the owner's email and phone
+  when two checks in a row fail.
+- **Errors:** the API writes JSON logs (pino) with no personal data. Ship them
+  with the OCI Logging agent and alarm on any `"level":50` (error) or `60`
+  (fatal) line, and on `retention_failed` or `Email outbox run failed`.
+- **Backups:** alarm if the nightly backup job (runbook section 1) did not
+  report success by 06:00 Lusaka time.
+
+## Rollback
+
+1. **Application only, schema unchanged:** redeploy the previous image
+   digests recorded in the Release images job summary; restart; run the health
+   checks above.
+2. **A migration ran:** do not run down migrations on staging or production.
+   Either redeploy the previous image if the release notes say the schema is
+   backward compatible, or write and release a reviewed forward corrective
+   migration.
+3. **Data damaged:** stop the API, restore the pre-release backup into a new
+   Neon branch, verify it with the restore drill (runbook section 2), then
+   switch `DATABASE_URL`. Payroll finalized after the backup must be
+   re-entered from its exported records; record the incident.
+
+## Go-live gate
+
+Production is published only on the owner's explicit written authorization,
+after: branch protection applied; staging deployed from `staging` with the
+checklist above; a restore drill done on staging with the recovery time
+recorded; uptime and error alarms tested; `DATA_ENCRYPTION_KEY` backed up
+offline; and docs/external-dependencies.md reviewed.
