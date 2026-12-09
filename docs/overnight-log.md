@@ -240,6 +240,23 @@ Run 1's summary follows; its correction is noted in run 2's timeline.
 - The owner asked to see the app on a phone: a preview of this branch runs
   on the LAN at port 5180 (API 3200) against the local database, separate
   from the test ports.
+- The preview moved to its own detached worktree
+  (`/home/jamie/payroll-worktrees/preview`), because Vite refuses a second
+  dev server in one checkout and the e2e stage needs one. The integration
+  head `ceaa402` then passed every stage.
+- The owner asked for onboarding to take Word and PDF staff lists, with
+  every column landing on the system's fields. Planned (approved), built on
+  `feature/import-word-pdf` (`0c0bfed`, `332c97d`), independently reviewed:
+  changes required, chiefly that PDF.js decodes outside the worker's heap
+  limit (a 299 KB PDF grew the API to 799 MB) and three PDF layouts that
+  could misplace values silently. Fixed in `501dc7e` (Flate pre-check and a
+  process-memory watchdog, column placement from the data, " | " for two
+  numeric values under one heading, wraps to the nearer row, heading and
+  Word fixes) and merged (`f54d831`), ADR 0022. The notification tests were
+  made independent of other tests' unsent email.
+- 9 December: one full run on `f54d831`: every stage green (API 624, web
+  153, e2e 16 with the payslip download spec passing on rerun after a 20 s
+  timeout under load). The phone preview runs `f54d831`.
 
 ## Final summary (1 December 2026, 02:40)
 
