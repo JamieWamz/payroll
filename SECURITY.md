@@ -103,5 +103,5 @@ image are welcome when they explain whether ZamPayroll's pinned version and
 reachable code or image path are affected. Prefer coordinated disclosure with
 the upstream project when the flaw is not specific to this repository.
 
-Copyright 2026 Wamz Wamu. This policy is documentation, not a guarantee of
+Copyright 2026 Mundia Wamuyuwa. This policy is documentation, not a guarantee of
 service or a waiver of legal rights.
