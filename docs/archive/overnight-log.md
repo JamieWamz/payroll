@@ -51,11 +51,37 @@ trees, new hashes; the commits carry the owner's chosen author name). After it:
 20. Bug found by the end-to-end run: parallel requests from one person
     queued on their session row and failed with a 500 after the statement
     timeout. Session refresh now skips a held row (ADR 0007 amendment). E2E
-    registrations wait out the sign-up rate limit instead of failing.
+    registrations wait out the sign-up rate limit instead of failing
+    (9e537cf, 5e27006).
+21. Passwords: 8 complex characters in any script, or a passphrase of 15 or
+    more, with a predictable-password check (5ce1f35, ADR 0007 amendment).
+22. Security hardening: client addresses can no longer be spoofed through
+    `X-Forwarded-For`, Nginx body limit 6 MB (980491f); the PDF active-content
+    filter decodes name escapes and scans compressed streams (29f0d36).
+23. Two-step sign-in required for every role that sees pay or bank data: HR
+    Manager, Payroll Manager and Accountant join Owner and Administrator
+    (7182923).
+24. Repository put in order for deployment: dated notes moved to
+    `docs/archive/`, a `docs/README.md` index, stale screenshots removed and
+    ignored, deployment notes on client addresses and two-step (4f2062e).
+25. Employee portal: five pages of their own (home, pay, leave, docs,
+    details), tax-year totals from the API and a Things to do list (c2e7f1f);
+    then the job on Details, a tax-year PDF and notification links (a1b0ff5).
+26. Subscription billing, ADR 0033: operator-issued invoices, a receipt per
+    payment, emails to the Owner, Company → Billing with PDFs (a1b0ff5). No
+    payment provider and no VAT until P41 to P43 are answered.
 
-Next: merge 18–19 into `feature/workforce-platform-next` (a fast-forward)
-after a full suite. Pull requests and branch protection wait for the `gh`
-CLI or the owner.
+Machine notes (12 December 2026): the old worktrees `p`, `r`, `s`, `u`, `v`
+and `w` were removed after checking their trees matched origin. Docker and
+the repositories live on `/home`, so the nearly full root disk does not slow
+Postgres; CPU and memory pressure do, and several heavy integration tests
+then need more than their 10 s timeout (they pass with
+`--testTimeout=60000`). After an unclean stop Postgres spends several
+minutes fsyncing; wait for it to report healthy before running tests.
+
+Next: fast-forward `feature/workforce-platform-next` to this branch after a
+full suite. Pull requests and branch protection wait for the `gh` CLI or the
+owner.
 
 Blocked outside the codebase: docs/external-dependencies.md.
 
