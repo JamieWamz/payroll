@@ -89,7 +89,7 @@ People who start or leave during the month, and salaries, allowances or
 deductions that change on any day, are prorated
 ([ADR 0018](decisions/0018-partial-month-proration.md)).
 
-- **Payroll → Partial-month pay** chooses the method: calendar days (default,
+- **Settings → Partial-month pay** chooses the method: calendar days (default,
   for example 12 of 31 days) or working days (Monday to Friday; public
   holidays are not taken into account). Changing it needs permission to edit
   pay (Payroll Manager, Administrator, Owner) and is audited; others with

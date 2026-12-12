@@ -179,6 +179,10 @@ async function capture(page: Page, name: string) {
     await expect(page.getByText('Loading company records…')).toHaveCount(0, {
       timeout: 30_000,
     });
+    // Every section's own loading state has finished too.
+    await expect(
+      page.getByRole('status').filter({ hasText: /^Loading/ }),
+    ).toHaveCount(0, { timeout: 30_000 });
     // Decorative CDN photos on screen have loaded or fallen back, then
     // decoded at this size and finished fading in.
     await expect(

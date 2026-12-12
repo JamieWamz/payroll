@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { download, request, saveFile } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
@@ -15,6 +15,7 @@ export function Reports({ base, permissions }: CompanyProps) {
     `${base}/payroll-runs?limit=100`,
   );
   const [runId, setRunId] = useState('');
+  const ids = useId();
   const selected =
     runId || (data?.items.find((r) => r.status === 'finalized')?.id ?? '');
   return (
@@ -23,10 +24,14 @@ export function Reports({ base, permissions }: CompanyProps) {
         Reports reconcile to finalized payroll. All values are in Zambian
         kwacha.
       </p>
-      <section className="card">
-        <label>
-          Payroll period
-          <select value={selected} onChange={(e) => setRunId(e.target.value)}>
+      <div className="toolbar">
+        <div className="field">
+          <label htmlFor={`${ids}-period`}>Payroll period</label>
+          <select
+            id={`${ids}-period`}
+            value={selected}
+            onChange={(e) => setRunId(e.target.value)}
+          >
             <option value="">Select finalized payroll</option>
             {data?.items
               .filter((r) => r.status === 'finalized')
@@ -36,9 +41,9 @@ export function Reports({ base, permissions }: CompanyProps) {
                 </option>
               ))}
           </select>
-        </label>
-        {!data && <Loading error={error} />}
-      </section>
+        </div>
+      </div>
+      {!data && <Loading error={error} />}
       {selected ? (
         <ReportDetail
           key={selected}
@@ -55,6 +60,8 @@ export function Reports({ base, permissions }: CompanyProps) {
         )
       )}
       <EntryForm
+        variant="plain"
+        submitVariant="secondary"
         title="Annual employee tax summary"
         submit="Download annual CSV"
         fields={[

@@ -345,6 +345,30 @@ These sections are moved into Settings unchanged in behaviour, with only the res
 
 ---
 
+## 6.8 Layout rules (12 December 2026)
+
+Owner feedback: card and text placement felt random. These rules, shared by
+leading payroll products (Gusto, Rippling, Xero Payroll), now hold on every
+screen:
+
+1. **Page anatomy.** Shell title and tabs, the page's one primary action in
+   the header slot, one muted line saying what the page is for, then content.
+   A page embedded in another (Setup's steps) never brings its own header
+   action.
+2. **Settings live in Settings.** A list page shows its list; company choices
+   such as partial-month pay are in Settings, not under a table.
+3. **Fields fit their content.** A single column of fields is at most 32rem
+   wide in every form; two-column groups stop at 48rem; toolbar choices are
+   9-20rem and search up to 32rem. Nothing stretches across the page.
+4. **Choices above a list use the shared toolbar** (`.toolbar`, global), not
+   a card around a lone control.
+5. **Cards hold a self-contained unit with its own outcome** (a summary, a
+   task, a table of documents). Forms on settings and secondary tasks are
+   plain sections with a secondary button. No card inside a card, and no
+   eyebrow label above a heading.
+6. **Equal actions get equal size;** a page's secondary links sit in a grid.
+7. **No empty columns.** A column shows only data every row has.
+
 ## 7. Accessibility (WCAG 2.2 AA)
 
 **Structure**

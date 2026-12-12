@@ -498,8 +498,13 @@
   }
 }
 
-/* Older EntryForm screens on the design system */
-.section--plain.entry-form .form-fields:not(.form-fields--columns) {
+/*
+ * Layout rule: fields are sized for what they hold, never for the page.
+ * A single column of fields is at most 32rem wide in every form, card or
+ * plain; two-column groups stop at 48rem (docs/ui-redesign.md, layout).
+ */
+.form-fields:not(.form-fields--columns),
+.run-form .form-field {
   max-width: 32rem;
 }
 @media (min-width: 768px) {
@@ -555,4 +560,34 @@
 }
 .quiet-actions .btn--primary:hover {
   background: var(--surface-sunken);
+}
+
+/*
+ * Toolbar: the filters and choices above a list (search, status, period).
+ * Shared by every screen, so controls line up the same way everywhere:
+ * search widest, each choice sized for its options, never the full page.
+ */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+.toolbar > .field {
+  /* Two choices share a row even on a 360px phone. */
+  flex: 1 1 9rem;
+  max-width: 20rem;
+}
+.toolbar > .toolbar-search {
+  flex: 2 1 18rem;
+  max-width: 32rem;
+}
+.toolbar .field input,
+.toolbar .field select {
+  min-height: var(--target);
+  margin-top: 0;
+}
+.toolbar > .action-control,
+.toolbar > button {
+  align-self: flex-end;
 }

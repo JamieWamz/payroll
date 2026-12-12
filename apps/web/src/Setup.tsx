@@ -98,9 +98,6 @@ export function Setup({
       <div className="setup-workspace">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">
-              STEP {index + 1} OF {data.total}
-            </p>
             <h2>{current.title}</h2>
             <p>{current.description}</p>
           </div>
@@ -126,7 +123,7 @@ export function Setup({
         )}
         {active === 'period' && <Periods {...props} />}
         {active === 'rules' && <StatutoryRules {...props} />}
-        {active === 'payroll' && <Payroll {...props} />}
+        {active === 'payroll' && <Payroll {...props} embedded />}
       </div>
       <div className="setup-controls">
         <button className="text-button" onClick={() => navigate('Overview')}>

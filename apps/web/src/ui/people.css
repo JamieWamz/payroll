@@ -4,28 +4,6 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.toolbar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-}
-.toolbar .field input,
-.toolbar .field select {
-  min-height: var(--target);
-  margin-top: 0;
-}
-.toolbar-search {
-  grid-column: 1 / -1;
-}
-@media (min-width: 768px) {
-  .toolbar {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .toolbar-search {
-    grid-column: auto;
-  }
-}
 .employee-link {
   display: inline-flex;
   align-items: center;
