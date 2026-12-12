@@ -719,26 +719,6 @@ progress {
     grid-template-columns: 1fr 1fr;
   }
 }
-:root[data-theme='dark'] .import-wizard,
-:root[data-theme='dark'] .column-card,
-:root[data-theme='dark'] .row-card {
-  background: var(--surface-sunken);
-  border-color: var(--border);
-}
-:root[data-theme='dark'] .import-drop,
-:root[data-theme='dark'] .sheet-rows label.selected {
-  background: var(--surface-sunken);
-  border-color: var(--border);
-}
-:root[data-theme='dark'] .wizard-steps li[aria-current='step'] {
-  color: var(--text);
-}
-:root[data-theme='dark'] .row-issues li.error {
-  color: var(--danger-text);
-}
-:root[data-theme='dark'] .row-issues li.warning {
-  color: var(--warning-text);
-}
 @media (max-width: 1150px) {
   .setup-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -822,69 +802,6 @@ progress {
   white-space: nowrap;
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --copper-light: color-mix(in srgb, var(--accent) 45%, var(--surface));
-  color: var(--text);
-  background: var(--bg);
-}
-:root[data-theme='dark'] body {
-  background: var(--bg);
-  color: var(--text);
-}
-
-:root[data-theme='dark'] .card,
-:root[data-theme='dark'] .setup-heading,
-:root[data-theme='dark'] input,
-:root[data-theme='dark'] select,
-:root[data-theme='dark'] textarea,
-:root[data-theme='dark'] button.secondary,
-:root[data-theme='dark'] .secondary {
-  background: var(--surface-sunken);
-  border-color: var(--border);
-  color: var(--text);
-}
-
-:root[data-theme='dark'] .text-button:hover,
-:root[data-theme='dark'] button.secondary:hover,
-:root[data-theme='dark'] .secondary:hover {
-  background: var(--surface-sunken);
-  color: var(--text);
-}
-:root[data-theme='dark'] p,
-:root[data-theme='dark'] small,
-:root[data-theme='dark'] .muted {
-  color: var(--text-muted);
-}
-:root[data-theme='dark'] th,
-:root[data-theme='dark'] .empty,
-:root[data-theme='dark'] .bank-grid > div {
-  background: var(--surface-sunken);
-  color: var(--text);
-}
-:root[data-theme='dark'] td,
-:root[data-theme='dark'] th,
-:root[data-theme='dark'] .empty,
-:root[data-theme='dark'] .resource-row,
-:root[data-theme='dark'] .column-editor {
-  border-color: var(--border);
-}
-
-:root[data-theme='dark'] .badge {
-  background: var(--surface-sunken);
-  color: var(--text);
-}
-:root[data-theme='dark'] .notice {
-  background: var(--info-bg);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-:root[data-theme='dark'] .notice.error,
-:root[data-theme='dark'] .action-error {
-  background: var(--surface-sunken);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;

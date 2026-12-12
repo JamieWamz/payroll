@@ -112,6 +112,37 @@ test('signed-in screens look as designed', async ({ browser }) => {
     ).toBeVisible();
     await check(owner, 'team');
 
+    // Dark is the same paper at night (tokens.css): the same screens in dark
+    // keep the light layout, layer order and accent family.
+    await owner.evaluate(() =>
+      window.localStorage.setItem('zampayroll-theme', 'dark'),
+    );
+    await owner.goto('/#People');
+    await owner.reload();
+    await expect(
+      owner.getByRole('button', { name: /Chipo Fixture/ }),
+    ).toBeVisible();
+    expect(
+      await owner.evaluate(() => document.documentElement.dataset['theme']),
+    ).toBe('dark');
+    await check(owner, 'people-dark');
+    await owner.goto('/#Payroll');
+    await owner
+      .getByRole('button', { name: 'Open March 2026 payroll' })
+      .click();
+    await expect(
+      owner.getByRole('button', { name: 'Approve payroll' }),
+    ).toBeVisible();
+    await check(owner, 'run-review-dark');
+    await owner.evaluate(() =>
+      window.localStorage.setItem('zampayroll-theme', 'light'),
+    );
+    await owner.goto('/#Team');
+    await owner.reload();
+    await expect(
+      owner.getByRole('navigation', { name: 'Main navigation' }),
+    ).toBeVisible();
+
     // Focus after the account sheet: Escape returns to the account button;
     // choosing a page leaves focus on that page's heading.
     const trigger = owner.getByRole('button', {
