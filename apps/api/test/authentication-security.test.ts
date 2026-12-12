@@ -69,6 +69,48 @@ describe('password security', () => {
     ).rejects.toMatchObject({ code: 'INVALID_PASSWORD' });
   });
 
+  it('accepts complex passwords of 8 characters in any script', async () => {
+    const blocklist = createBlocklist();
+    for (const password of [
+      'Lusaka#7', // Latin with a symbol
+      'Kafue7Rv', // Latin, both cases
+      'Мостик#7', // Cyrillic with a symbol
+      'Мост2Река', // Cyrillic, both cases
+      '工资安全7号码表', // Chinese has no case; its letters count
+      'نهر٣زامبيا', // Arabic letters and an Arabic-Indic digit
+    ]) {
+      expect(await validateNewPassword(password, blocklist)).toBe(password);
+    }
+  });
+
+  it('refuses short passwords that are not complex', async () => {
+    const blocklist = createBlocklist();
+    for (const password of [
+      'Lusak#7', // 7 characters
+      'lusakazm', // letters only
+      '12345678', // numbers only
+      'lusaka77', // one case, no symbol
+      'LUSAKA77', // one case, no symbol
+      'пароль77', // Cyrillic, one case, no symbol
+      'Aa1Aa1Aa', // fewer than 5 different characters
+      '!!!!!!!!', // no letter or number
+    ]) {
+      await expect(
+        validateNewPassword(password, blocklist),
+      ).rejects.toMatchObject({ code: 'INVALID_PASSWORD' });
+    }
+  });
+
+  it('still accepts long passphrases of any characters, and the blocklist still applies', async () => {
+    const blocklist = createBlocklist('Password#1');
+    expect(
+      await validateNewPassword('a calm payroll passphrase', blocklist),
+    ).toBe('a calm payroll passphrase');
+    await expect(
+      validateNewPassword('Password#1', blocklist),
+    ).rejects.toMatchObject({ code: 'BLOCKED_PASSWORD' });
+  });
+
   it('hashes and verifies with the current Argon2id policy', async () => {
     const password = await validateNewPassword(
       'a strong payroll passphrase',

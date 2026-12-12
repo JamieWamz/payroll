@@ -68,3 +68,29 @@ refresh is skipped (migration `20261231000900_session_refresh_skip_locked`).
 A request that starts after a logout or reset commits is still refused.
 `session-refresh-concurrency.integration.test.ts` holds the row and checks
 that requests are answered within the statement timeout.
+
+## Amendment (12 December 2026): 8-character complex passwords
+
+Owner decision: 15 characters was too long for the people who use the product.
+A new password may now be 8 to 128 code points (after NFC). Under 15 it must
+be complex: a letter, a number, and at least one of a symbol or space, both
+capital and small letters, or a letter from a script without case (Chinese,
+Arabic and others); and at least 5 different characters. Letters and numbers
+count in any script, so Latin, Cyrillic and Chinese passwords are treated
+alike. A passphrase of 15 or more needs no particular characters, as before,
+so existing passphrases stay valid and nobody is asked to change theirs.
+
+Because short "complex" passwords are mostly predictable ("Password1!",
+"Zambia2026!"), the built-in blocklist now also refuses a password whose core,
+after undoing common character swaps and dropping the digits and symbols at its
+ends, is a common word or two (including Zambian places and payroll terms), a
+keyboard or alphabet run, a repeated unit, or has fewer than 4 letters.
+
+Trade-off, recorded for the owner: NIST SP 800-63B-4 asks for 15 characters
+when a password is the only factor and 8 when it is used with a second factor,
+and discourages composition rules. Owners and Administrators must use two-step
+sign-in; other roles may sign in with the password alone, so for them the
+lockout (5 failures, 15 minutes), per-account rate limits and Argon2id are the
+remaining protection. Requiring two-step sign-in for HR Managers, Payroll
+Managers and Accountants, who see company-wide pay and bank data, would close
+most of that gap.

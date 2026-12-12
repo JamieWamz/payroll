@@ -5,6 +5,7 @@ import { AuthLayout } from './ui/AuthLayout';
 import { ErrorState, LoadingState } from './ui/Feedback';
 import { PasswordField, TextField } from './ui/Field';
 import { Form } from './ui/Form';
+import { passwordHint } from './password-hint';
 
 interface WorkspaceInvitation {
   email: string;
@@ -85,7 +86,7 @@ export function ActivateWorkspace({
             <PasswordField
               label="Password"
               name="password"
-              hint={`Already use ${brand.productName}? Enter your existing password. Otherwise choose a passphrase of at least 15 characters.`}
+              hint={`Already use ${brand.productName}? Enter your existing password. Otherwise choose a new one. ${passwordHint}`}
               required
               maxLength={256}
             />

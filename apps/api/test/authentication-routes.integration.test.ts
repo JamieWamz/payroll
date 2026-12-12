@@ -68,6 +68,22 @@ describe.runIf(
     expect(response.json()).toMatchObject({ error: 'DomainError' });
   });
 
+  it('refuses short passwords that are predictable or not complex, and says why', async () => {
+    for (const [password, message] of [
+      ['Password1!', /too easy to guess/],
+      ['lusaka77', /At least 8 characters|Use at least 8 characters/],
+    ] as const) {
+      const response = await requireApp().inject({
+        method: 'POST',
+        payload: await registrationPayload(password),
+        remoteAddress: '192.0.2.22',
+        url: '/api/auth/register',
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ message: string }>().message).toMatch(message);
+    }
+  });
+
   it('lets a customer create their first workspace without an invitation', async () => {
     const registration = await requireApp().inject({
       method: 'POST',
@@ -76,12 +92,14 @@ describe.runIf(
         companyName: 'Self Service Route Company',
         displayName: 'Self Service Owner',
         email: selfServiceEmail,
-        password: validPassword,
+        // ADR 0007 amendment: 8 complex characters are enough.
+        password: 'Kafue7#Rv',
       },
+      remoteAddress: '192.0.2.21',
       url: '/api/auth/register',
     });
 
-    expect(registration.statusCode).toBe(201);
+    expect(registration.statusCode, registration.body).toBe(201);
     expect(registration.json()).toMatchObject({
       companies: [{ code: selfServiceCompanyCode }],
       user: { email: selfServiceEmail },

@@ -113,7 +113,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **Auth** (ADR 0002/0007):
 
-- Passwords are NFC-normalized, 15–128 code points, checked against a blocklist, and stored as Argon2id verifiers.
+- Passwords are NFC-normalized, 8–128 code points; under 15 they must be complex (a letter in any script, a number, and a symbol, mixed case or a caseless script; 5+ different characters). All are checked against the predictable-password blocklist (`common-password-blocklist.ts`) and stored as Argon2id verifiers.
 - Session and CSRF tokens are separate 32-byte random values; only SHA-256 digests are stored. Sessions have idle and absolute expiry.
 - Login failures return one generic response. An account locks for 15 minutes after 5 failures, and public auth endpoints are rate-limited per route (for example, register allows 3 per minute).
 - Audit metadata is a small flat scalar map that never contains secret-like keys or personal values. TypeScript appends only event types from the typed list in `routes/audit.ts`; viewing NRC/TPIN/bank details appends `employee.sensitive-viewed`.

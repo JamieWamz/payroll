@@ -10,6 +10,7 @@ import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import type { MfaStatus } from './api';
 import { RecoveryCodes, TwoStepSetup } from './TwoStep';
+import { passwordHint, passwordMinimumLength } from './password-hint';
 
 interface SessionRow {
   id: string;
@@ -47,7 +48,7 @@ export function AccountSecurity({ csrf }: CompanyProps) {
       <Section
         title="Change your password"
         variant="plain"
-        description="Use a unique passphrase of at least 15 characters. Changing it signs you out on your other devices."
+        description="Changing your password signs you out on your other devices."
       >
         <Form
           className="narrow-form"
@@ -83,9 +84,9 @@ export function AccountSecurity({ csrf }: CompanyProps) {
             label="New password"
             name="newPassword"
             autoComplete="new-password"
-            hint="At least 15 characters."
+            hint={passwordHint}
             required
-            minLength={15}
+            minLength={passwordMinimumLength}
             maxLength={256}
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
