@@ -90,7 +90,7 @@ const pages = [
 ] as const;
 export type Page = (typeof pages)[number];
 
-/** Five areas (docs/ui-redesign.md §5); each page belongs to one. */
+/** Five areas (docs/archive/ui-redesign.md §5); each page belongs to one. */
 const areas: readonly {
   key:
     | 'My Work'

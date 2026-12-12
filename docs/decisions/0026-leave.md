@@ -6,7 +6,7 @@
 
 ## Context
 
-Phase 2 slice 2 (docs/phase-2-plan.md): employees ask for leave from My Work,
+Phase 2 slice 2 (docs/archive/phase-2-plan.md): employees ask for leave from My Work,
 HR or a manager decides, and everyone sees balances. Statutory entitlements
 under the Employment Code Act 2019 (S11) are not confirmed: secondary sources
 disagree on sick, paternity and compassionate leave, and some employers are

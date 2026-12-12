@@ -8,7 +8,7 @@
 
 HR keeps contracts, letters and certificates with each employee and wants to
 share some of them with the employee, sometimes asking them to confirm they
-read them. docs/phase-2-plan.md left storage, size limits, scanning and
+read them. docs/archive/phase-2-plan.md left storage, size limits, scanning and
 retention to an ADR.
 
 ## Decision

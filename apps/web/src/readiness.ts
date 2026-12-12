@@ -1,5 +1,5 @@
 // Overview readiness: one primary action and a checklist, derived only from
-// facts the API returns (docs/ui-redesign.md §1.5, §6.1). Never a percentage.
+// facts the API returns (docs/archive/ui-redesign.md §1.5, §6.1). Never a percentage.
 import type { Run, RunSummary } from './payroll-types';
 
 export interface OverviewData {
@@ -172,7 +172,7 @@ export function readinessChecks(
   return checks;
 }
 
-/** One obvious next step, chosen from real state (docs/ui-redesign.md §6.1). */
+/** One obvious next step, chosen from real state (docs/archive/ui-redesign.md §6.1). */
 export function primaryAction(
   overview: OverviewData,
   checks: readonly ReadinessCheck[],

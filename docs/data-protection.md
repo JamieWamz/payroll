@@ -81,7 +81,7 @@ numbers (`modules/payroll/application/documents.ts`). An Accountant has
 `reports.view` but not `employee.sensitive.view`, so they can obtain these
 identifiers through downloads, which are audited as `payroll.document-downloaded`
 but not as `employee.sensitive-viewed`. This may be intended (accountants file
-returns); listed as P-new-D2 in `docs/workstreams/d.md`.
+returns); listed as P-new-D2 in `docs/archive/workstreams/d.md`.
 
 Operators with database access (the migration role or the PostgreSQL
 superuser) can read everything, including backups. Their access is outside the
@@ -165,7 +165,7 @@ Existing (docs/open-questions.md):
   lost: today only a database operator can reset it, which is itself an
   unaudited access to personal data (runbook).
 
-New (see `docs/workstreams/d.md`): retention jobs need an ADR because they are
+New (see `docs/archive/workstreams/d.md`): retention jobs need an ADR because they are
 runtime deletes; Accountant access to identifiers through reports; subject
 access and correction requests (who handles them, and how corrections interact
 with immutable finalized payroll); breach notification duty and timeline; the

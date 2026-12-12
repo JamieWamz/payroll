@@ -1,8 +1,9 @@
 /*
- * UI audit screenshots (docs/ui-audit.md). Opt-in: runs only with
+ * UI audit screenshots (docs/archive/ui-audit.md). Opt-in: runs only with
  * UI_AUDIT=1. Seeds fictional companies through the real API, captures each
  * screen at 360px and 1280px into
- * docs/screenshots/<prefix>-<screen>-<width>.jpg, then removes the data.
+ * docs/screenshots/<prefix>-<screen>-<width>.jpg (git-ignored), then removes
+ * the data.
  * UI_AUDIT_PREFIX picks the prefix: "audit" (before) or "after".
  * UI_AUDIT_ONLY=account or UI_AUDIT_ONLY=app runs just one of the two
  * captures: the signed-out account screens, or the signed-in app

@@ -3,7 +3,7 @@
  * commit and undo routes: every messy shape must end as a listed automatic
  * change or a clear row problem, and a 300-employee file must import in one
  * go. Timings are written to IMPORT_TIMINGS_FILE when set, so they can be
- * recorded in docs/workstreams/a.md.
+ * recorded in docs/archive/workstreams/a.md.
  *
  * The 2,000-employee run (seven files in a row) is slow, so it only runs
  * with IMPORT_SCALE_2000=1.

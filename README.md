@@ -19,7 +19,7 @@ and [branches and production preparation](docs/production-readiness.md).
 >
 > Read [Payroll workspace operations](docs/payroll-workflows.md) for supported
 > behavior, setup and integration limitations, and the
-> [product audit](docs/product-audit.md) for the starting architecture and gaps.
+> [product audit](docs/archive/product-audit.md) for the starting architecture and gaps.
 
 ## What exists today
 
@@ -428,12 +428,19 @@ manager or equivalent deployment mechanism, not a committed `.env` file.
 apps/
   api/                    Fastify API, DB adapter, migrations, and tests
   web/                    React/Vite frontend, tests, and Nginx configuration
+brand/, brand.config.json Product name, logos and the allowed image CDN
+deploy/                   Host Nginx example for the OCI deployment
 docker/postgres/init/     First-volume PostgreSQL role/bootstrap scripts
-docs/architecture.md      Current topology and future architecture constraints
-.github/workflows/        Continuous-integration workflows
+docs/                     Documentation; start at docs/README.md
+scripts/                  CI gates, backups and restores, fixtures, performance
+tests/e2e/                Playwright end-to-end and visual tests
+.github/workflows/        Continuous-integration and release workflows
 compose.yaml              Hardened complete-stack services and segmented networks
 compose.dev.yaml          Local-only PostgreSQL loopback exposure
 ```
+
+[docs/README.md](docs/README.md) lists every document: deployment and
+operations, how the product works, compliance evidence and open questions.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and
 [SECURITY.md](SECURITY.md) before reporting a vulnerability.

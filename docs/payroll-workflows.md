@@ -174,7 +174,7 @@ Accountants) gets registers, payslips, the PAYE, NAPSA and NHIMA schedules,
 the employer-cost report, the annual working paper and PAYE-layout templates,
 with TPIN, NAPSA and NHIMA numbers but without bank details. Every download is
 recorded in the audit log. The full table is in
-[the workstream notes](workstreams/payroll-reports.md#who-can-download-what).
+[the workstream notes](archive/workstreams/payroll-reports.md#who-can-download-what).
 
 **ZRA returns** contains the statutory filing register for ZRA, NAPSA and NHIMA.
 Generating a schedule records **Generated** and returns its actual contents.

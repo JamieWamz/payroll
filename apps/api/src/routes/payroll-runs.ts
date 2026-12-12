@@ -390,7 +390,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           // TRUE; both ids are NOT NULL). The correlated NOT EXISTS it
           // replaces was planned as nested loops for a newly imported
           // company (stale statistics) and passed the 5 s statement
-          // timeout at 300 employees (docs/workstreams/payroll-run-scale.md).
+          // timeout at 300 employees (docs/archive/workstreams/payroll-run-scale.md).
           const counts = (
             await tx.query<{
               employees: number;

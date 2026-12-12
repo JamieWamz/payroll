@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-08
 - Amends: ADR 0016 (platform modules), ADR 0017 (role table)
-- Plan: [docs/phase-2-plan.md](../phase-2-plan.md), slice 1
+- Plan: [docs/archive/phase-2-plan.md](../archive/phase-2-plan.md), slice 1
 
 ## Context
 

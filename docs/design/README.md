@@ -1,7 +1,7 @@
 # Workspace redesign — September 2026
 
 The editable [Canva login concept](https://www.canva.com/d/CCoad3gJ3QUt2kU)
-was created by importing the original responsive [HTML design](login-concept.html).
+was created by importing the original responsive [HTML design](../archive/design/login-concept.html).
 The production login is implemented with semantic React forms in `AuthScreen.tsx`;
 it does not embed an image of a form or depend on Canva at runtime.
 
@@ -24,8 +24,8 @@ authoritative.
 ZamPayroll is made by Telos Technologies. All product and maker names, the logo
 and the accent colour come from [`brand.config.json`](../../brand.config.json); the
 attribution "ZamPayroll, by Telos Technologies" appears only on sign-in, the app
-footer and About. The earlier [Wamz Technologies identity](wamz-identity.md) is
-kept as a historical record only. See the [UI redesign brief](../ui-redesign.md).
+footer and About. The earlier [Wamz Technologies identity](../archive/design/wamz-identity.md) is
+kept as a historical record only. See the [UI redesign brief](../archive/ui-redesign.md).
 
 ## CDN photography
 

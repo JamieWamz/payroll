@@ -110,7 +110,7 @@ After a drill, also:
    admin user) once the drill is recorded; it holds real data if the backup did.
 
 **Drill performed for this runbook** (2026-11-30, local Compose PostgreSQL
-18.4): see "Restore drill record" in `docs/workstreams/d.md` for the commands,
+18.4): see "Restore drill record" in `docs/archive/workstreams/d.md` for the commands,
 timings and the row-count comparison.
 
 ### Restoring over the live database (real incident only)
@@ -147,7 +147,7 @@ keys that may still be needed for decryption. To rotate:
 3. Keep the old key listed for as long as any value uses it. Outbox tokens
    expire within hours, but **TOTP secrets keep their key id until the user
    sets up two-step sign-in again**; there is no re-encryption job yet
-   (docs/workstreams/d.md). Find remaining users of a key id as the database
+   (docs/archive/workstreams/d.md). Find remaining users of a key id as the database
    admin: `SELECT count(*) FROM app.mfa_totp_credentials WHERE secret_ciphertext LIKE 'k1.%';`
    Sealed employee identifiers also keep their key id until the employee's
    details are saved again:

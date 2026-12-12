@@ -174,6 +174,16 @@ It redirects HTTP to HTTPS and proxies to the loopback-only web container. The
 web container preserves the original HTTPS forwarding header to Fastify, which
 allows `TRUST_PROXY=true` without downgrading the request scheme internally.
 
+The per-address limits (sign-in, sign-up, password reset, two-step codes and
+the web Nginx `/api/` limit) need the real client address. The host Nginx sets
+`X-Real-IP` to the connecting address; the web container trusts that header
+only from loopback and private addresses, overwrites `X-Forwarded-For` with it,
+and the API trusts only its immediate private-network hop. Keep the host Nginx
+in front: if the web container is ever exposed directly, clients could not
+spoof an address, but every request would share the host's. Both Nginx layers
+accept request bodies up to 6 MB; the API still enforces each route's own
+limit (5 MB for imports and documents).
+
 Health endpoints are unauthenticated and contain no database details:
 
 - `GET /health` at the web proxy confirms that Nginx can serve traffic.
@@ -260,6 +270,19 @@ for a live environment yet.
    (runbook section 3) and store it in the secrets manager **and** in a
    separate offline backup. Since ADR 0029 it seals NRC, TPIN and bank account
    numbers: losing it loses them.
+
+## People and access (before inviting staff)
+
+- **Two-step sign-in.** Owners, Administrators, HR Managers, Payroll Managers
+  and Accountants must set up an authenticator app at their first sign-in,
+  because they can see pay and bank data. Tell them before inviting them.
+  Managers and Employees sign in with a password; two-step is optional for
+  them under **Password and sign-in**.
+- **Passwords.** At least 8 characters with a letter, a number and a symbol
+  (or both capital and small letters), in any script; or a passphrase of 15
+  characters or more. Common words, place names and keyboard runs are refused.
+- **Recovery.** Someone who loses both their phone and their recovery codes is
+  reset by an operator (ADR 0030); see [runbook section 8](docs/runbook.md#8-two-step-sign-in-recovery-adr-0030).
 
 ## Uptime monitoring and error alerts
 

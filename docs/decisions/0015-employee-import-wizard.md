@@ -40,7 +40,7 @@ in under 30 minutes, on a phone if necessary.
   rows). This was raised from 250 on 30 November 2026 after measuring a
   300-employee file end to end (upload, review, commit and undo each took
   0.4–3.5 s on a loaded development machine); 2,000 rows stay refused because every review edit would
-  return about 1.5 MB of preview. See `docs/workstreams/a.md`.
+  return about 1.5 MB of preview. See `docs/archive/workstreams/a.md`.
 
 ### Reviewing a draft
 

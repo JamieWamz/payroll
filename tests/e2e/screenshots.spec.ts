@@ -1,8 +1,9 @@
 /*
- * Review screenshots for the UI redesign (docs/ui-redesign.md §9).
+ * Review screenshots for the UI redesign (docs/archive/ui-redesign.md §9).
  * Runs only with SCREENSHOTS=1 (npm run screenshots). Seeds a synthetic
  * company through the real API, captures each area at 360/768/1280px into
- * docs/screenshots, checks for sideways scrolling, then removes the data.
+ * docs/screenshots (git-ignored), checks for sideways scrolling, then removes
+ * the data.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
