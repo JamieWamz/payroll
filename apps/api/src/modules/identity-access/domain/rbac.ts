@@ -85,7 +85,7 @@ export const standardRoles: Readonly<Record<StandardRoleCode, StandardRole>> = {
   'hr-manager': {
     name: 'HR Manager',
     grantPermission: 'users.manage',
-    requiresMfa: false,
+    requiresMfa: true,
     permissions: [
       'company.view',
       'employee.view',
@@ -103,7 +103,7 @@ export const standardRoles: Readonly<Record<StandardRoleCode, StandardRole>> = {
   'payroll-manager': {
     name: 'Payroll Manager',
     grantPermission: 'users.manage',
-    requiresMfa: false,
+    requiresMfa: true,
     permissions: [
       'company.view',
       'employee.view',
@@ -131,7 +131,7 @@ export const standardRoles: Readonly<Record<StandardRoleCode, StandardRole>> = {
   accountant: {
     name: 'Accountant',
     grantPermission: 'users.manage',
-    requiresMfa: false,
+    requiresMfa: true,
     permissions: [
       'company.view',
       'payroll.view',

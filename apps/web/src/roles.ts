@@ -34,5 +34,17 @@ export const staffRoles = [
   'accountant',
 ] as const;
 
+/**
+ * Roles that must use two-step sign-in, because they can see pay or bank data.
+ * Mirrors `requiresMfa` in the API's rbac.ts; the server enforces it.
+ */
+export const twoStepRoles: readonly string[] = [
+  'owner',
+  'administrator',
+  'hr-manager',
+  'payroll-manager',
+  'accountant',
+];
+
 /** Roles that only an Owner may grant or remove. */
 export const ownerGrantedRoles: readonly string[] = ['owner', 'administrator'];

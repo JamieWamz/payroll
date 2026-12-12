@@ -88,9 +88,10 @@ keyboard or alphabet run, a repeated unit, or has fewer than 4 letters.
 
 Trade-off, recorded for the owner: NIST SP 800-63B-4 asks for 15 characters
 when a password is the only factor and 8 when it is used with a second factor,
-and discourages composition rules. Owners and Administrators must use two-step
-sign-in; other roles may sign in with the password alone, so for them the
-lockout (5 failures, 15 minutes), per-account rate limits and Argon2id are the
-remaining protection. Requiring two-step sign-in for HR Managers, Payroll
-Managers and Accountants, who see company-wide pay and bank data, would close
-most of that gap.
+and discourages composition rules. To keep the 8-character option safe, every
+role that can see company-wide pay or bank data must use two-step sign-in:
+Owner, Administrator, HR Manager, Payroll Manager and Accountant (migration
+`20261231001000_two_step_for_pay_data_roles.sql`, `requiresMfa` in `rbac.ts`).
+Managers (leave only) and Employees (their own records) may sign in with the
+password alone; for them the lockout (5 failures, 15 minutes), per-account rate
+limits and Argon2id remain the protection.

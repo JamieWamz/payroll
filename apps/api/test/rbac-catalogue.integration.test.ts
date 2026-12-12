@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -115,6 +116,31 @@ describe('role matrix', () => {
     expect(granted).toContain('employee.sensitive.view');
     expect(granted).not.toContain('compensation.edit');
     expect(granted).not.toContain('payroll.create');
+  });
+
+  it('requires two-step sign-in for every role that can see pay or bank data', async () => {
+    const payData = [
+      'compensation.view',
+      'employee.sensitive.view',
+      'payroll.view',
+      'reports.view',
+    ];
+    const needTwoStep = roleCodes.filter((code) =>
+      standardRoles[code].permissions.some((key) => payData.includes(key)),
+    );
+    for (const code of roleCodes)
+      expect(standardRoles[code].requiresMfa, code).toBe(
+        needTwoStep.includes(code),
+      );
+    // The web app's explanation lists the same roles (apps/web/src/roles.ts).
+    const web = await readFile(
+      new URL('../../web/src/roles.ts', import.meta.url),
+      'utf8',
+    );
+    const listed = /twoStepRoles[^=]*=\s*\[([^\]]*)\]/.exec(web)?.[1] ?? '';
+    expect(
+      [...listed.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort(),
+    ).toEqual([...needTwoStep].sort());
   });
 
   it('reserves billing and admin grants for the Owner', () => {

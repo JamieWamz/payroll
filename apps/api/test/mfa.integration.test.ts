@@ -224,7 +224,7 @@ describe.runIf(url && migrationUrl)('two-step sign-in (TOTP)', () => {
       owner,
       {
         email: `${marker}-colleague@example.com`,
-        role: 'accountant',
+        role: 'manager',
       },
     );
     expect(invitation.statusCode, invitation.body).toBe(201);
@@ -246,7 +246,7 @@ describe.runIf(url && migrationUrl)('two-step sign-in (TOTP)', () => {
       (
         await app.inject({
           method: 'GET',
-          url: `/api/companies/${companyId}/payroll-runs`,
+          url: `/api/companies/${companyId}/leave-requests`,
           headers: { cookie: colleague.cookie },
         })
       ).statusCode;
@@ -259,6 +259,54 @@ describe.runIf(url && migrationUrl)('two-step sign-in (TOTP)', () => {
     });
     expect(promoted.statusCode, promoted.body).toBe(204);
     expect(await reports()).toBe(403);
+  });
+
+  it('requires two-step for every role that can see pay or bank data', async () => {
+    const join = async (role: string) => {
+      const invitation = await post(
+        '/companies/' + companyId + '/team/invitations',
+        owner,
+        { email: `${marker}-${role}@example.com`, role },
+      );
+      expect(invitation.statusCode, invitation.body).toBe(201);
+      const joined = await app.inject({
+        method: 'POST',
+        url: '/api/auth/join-company',
+        remoteAddress: remoteAddress(),
+        payload: {
+          token: invitation.json<{ token: string }>().token,
+          displayName: `Fixture ${role}`,
+          password,
+        },
+      });
+      expect(joined.statusCode, joined.body).toBe(201);
+      return joined;
+    };
+    for (const role of ['hr-manager', 'payroll-manager', 'accountant']) {
+      const joined = await join(role);
+      expect(joined.json(), role).toMatchObject({
+        mfa: { enrolled: false, verified: false, required: true },
+      });
+      const session = sessionOf(joined);
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/companies/${companyId}/setup`,
+        headers: { cookie: session.cookie },
+      });
+      expect(response.statusCode, role).toBe(403);
+      expect(response.json<{ message: string }>().message).toContain(
+        'Two-step sign-in is required',
+      );
+    }
+    // A Manager sees only leave, so a password stays enough.
+    const manager = await join('manager');
+    expect(manager.json()).toMatchObject({ mfa: { required: false } });
+    const leave = await app.inject({
+      method: 'GET',
+      url: `/api/companies/${companyId}/leave-requests`,
+      headers: { cookie: sessionOf(manager).cookie },
+    });
+    expect(leave.statusCode, leave.body).toBe(200);
   });
 
   it('locks two-step attempts after five wrong codes', async () => {

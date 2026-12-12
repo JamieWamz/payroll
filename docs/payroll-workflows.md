@@ -377,11 +377,11 @@ wrong employee numbers end an employee invitation; send a new one.
 
 **Signing in.**
 
-- **Two-step sign-in** with an authenticator app is required for Owners and
-  Administrators, set up at their next sign-in, and optional for everyone
-  else under **Password and sign-in**. Ten single-use recovery codes are
-  shown once. Promoting someone to Administrator applies on their next
-  request.
+- **Two-step sign-in** with an authenticator app is required for everyone who
+  can see pay or bank data (Owners, Administrators, HR Managers, Payroll
+  Managers and Accountants), set up at their next sign-in, and optional for
+  Managers and Employees under **Password and sign-in**. Ten single-use
+  recovery codes are shown once. A role change applies on the next request.
 - **Forgot password?** emails a link that works once for 30 minutes. The
   answer never says whether an account exists, and completing the reset
   signs out every device.

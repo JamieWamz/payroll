@@ -192,6 +192,9 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
       await readerPage
         .getByRole('button', { name: 'Accept invitation & sign in' })
         .click();
+      // Accountants see pay and bank data, so they set up two-step sign-in
+      // before reaching the workspace.
+      await enrolTwoStepInPage(readerPage);
       await expect(
         readerPage.getByRole('heading', { name: 'Overview', exact: true }),
       ).toBeVisible();
