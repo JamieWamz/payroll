@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { Pool } from 'pg';
 import { cleanUpCompany } from './helpers/cleanup.js';
+import { submitThroughRateLimit } from './helpers/register.js';
 import { enrolTwoStepInPage, enterTwoStepCode } from './helpers/two-step.js';
 import { issueWorkspaceInvitation } from '../../apps/api/src/modules/identity-access/application/workspace-invitations.js';
 
@@ -65,9 +66,11 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     ).toBeVisible();
     await page.getByLabel('Your name').fill('Browser Test Owner');
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page
-      .getByRole('button', { name: 'Accept invitation & set up payroll' })
-      .click();
+    await submitThroughRateLimit(
+      page,
+      page.getByRole('button', { name: 'Accept invitation & set up payroll' }),
+      page.getByRole('heading', { name: 'Turn on two-step sign-in.' }),
+    );
     // Owners set up two-step sign-in before reaching company data.
     const twoStepSecret = await enrolTwoStepInPage(page);
     await expect(
