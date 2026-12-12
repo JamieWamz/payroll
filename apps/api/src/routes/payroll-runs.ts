@@ -19,6 +19,7 @@ import {
   finalizePayrollRun,
   type PayrollRun,
   type PayrollRunCalculationEntry,
+  assertPayrollRunReversible,
 } from '../modules/payroll/domain/payroll-run.js';
 import { zambianMonthlyPayrollCalculator } from '../modules/payroll/calculation/zambian-monthly-calculator.js';
 import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
@@ -802,6 +803,21 @@ export const payrollRunRoutes: FastifyPluginAsync<{
             );
           if (record.reversedAt)
             throw new ApiError(409, 'This payroll has already been reversed.');
+          if (record.finalizedBy === principal.membershipId)
+            throw new ApiError(
+              409,
+              "The person who finalized this payroll can't also reverse it. Ask another Owner or Administrator.",
+            );
+          assertPayrollRunReversible(
+            {
+              status: record.status,
+              finalizedByMembershipId: record.finalizedBy,
+              cancelled: !!record.cancelledAt,
+              reversed: !!record.reversedAt,
+            },
+            principal.membershipId,
+            body.reason,
+          );
           if (Number(record.version) !== body.expectedVersion)
             throw new ApiError(
               409,

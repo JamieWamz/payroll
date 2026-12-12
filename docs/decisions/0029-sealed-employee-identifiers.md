@@ -35,7 +35,11 @@ TPIN.
    too. Payslips, registers, statutory schedules, payment files and the annual
    working paper open them when they are generated.
 5. **Existing data.** Plain values written before this change still read
-   correctly and are sealed the next time the record is saved. **Finalized
+   correctly and are sealed the next time the record is saved, or all at once
+   with `npm run access:workspace --workspace @zampayroll/api -- reseal-identifiers`
+   (operator connection, real `DATA_ENCRYPTION_KEY` required). Saving a value
+   that has not changed keeps its ciphertext, so a calculated run is not made
+   stale by an unchanged save. **Finalized
    snapshots are never rewritten** (immutability outranks this); they rely on
    storage encryption and on the database access controls.
 6. **Approval of bank changes.** The API seals the proposed account number;

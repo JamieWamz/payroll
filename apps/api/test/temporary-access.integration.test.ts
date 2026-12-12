@@ -123,6 +123,7 @@ describe.runIf(url && migrationUrl)(
 
     it('limits access to at most 30 days ahead', async () => {
       expect((await limit(day(45))).statusCode).toBe(400);
+      expect((await limit(day(31))).statusCode).toBe(400);
       expect((await limit(day(-1))).statusCode).toBe(400);
       expect((await limit('2026-02-30')).statusCode).toBe(400);
       const limited = await limit(day(14));
@@ -159,6 +160,65 @@ describe.runIf(url && migrationUrl)(
         'team.member-access-limited',
         'team.member-access-unlimited',
       ]);
+    });
+
+    it('stops a time-limited administrator from inviting or changing limits', async () => {
+      const invite = await call(owner, 'POST', '/team/invitations', {
+        email: `${marker}-admin@example.com`,
+        role: 'administrator',
+      });
+      expect(invite.statusCode, invite.body).toBe(201);
+      const joined = await app.inject({
+        method: 'POST',
+        url: '/api/auth/join-company',
+        remoteAddress: nextAddress(),
+        payload: {
+          token: invite.json<{ token: string }>().token,
+          displayName: 'Fixture Implementer',
+          password,
+        },
+      });
+      expect(joined.statusCode, joined.body).toBe(201);
+      const implementer = sessionOf(joined);
+      const adminMembership = (
+        await migrator.query<{ id: string }>(
+          `SELECT m.id FROM app.company_memberships m JOIN app.user_accounts a ON a.id = m.user_account_id
+         WHERE m.company_id = $1 AND a.email = $2`,
+          [companyId, `${marker}-admin@example.com`],
+        )
+      ).rows[0]!.id;
+      const team = (await call(owner, 'GET', '/team')).json<{
+        members: { id: string; version: number }[];
+      }>();
+      const adminVersion = team.members.find(
+        (m) => m.id === adminMembership,
+      )!.version;
+      expect(
+        (
+          await call(owner, 'PATCH', `/team/members/${adminMembership}`, {
+            expectedVersion: adminVersion,
+            accessEndsOn: day(30),
+          })
+        ).statusCode,
+      ).toBe(204);
+      const invited = await call(implementer, 'POST', '/team/invitations', {
+        email: `${marker}-another@example.com`,
+        role: 'accountant',
+      });
+      expect(invited.statusCode).toBe(403);
+      expect(
+        (
+          await call(
+            implementer,
+            'PATCH',
+            `/team/members/${partnerMembership}`,
+            {
+              expectedVersion: await version(),
+              accessEndsOn: null,
+            },
+          )
+        ).statusCode,
+      ).toBe(403);
     });
 
     it('is not something the partner can change for themselves', async () => {

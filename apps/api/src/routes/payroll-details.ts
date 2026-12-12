@@ -232,7 +232,11 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
                 parseLocalDate(String(body.data.details.openingAsOf));
               const json = JSON.stringify(
                 employeeId
-                  ? sealDetails(options.keyring, body.data.details)
+                  ? sealDetails(
+                      options.keyring,
+                      body.data.details,
+                      stored?.details,
+                    )
                   : body.data.details,
               );
               if (existing)

@@ -944,7 +944,11 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                   [
                     target.id,
                     JSON.stringify(
-                      sealDetails(options.keyring, update.details),
+                      sealDetails(
+                        options.keyring,
+                        update.details,
+                        current.details as unknown as Record<string, unknown>,
+                      ),
                     ),
                   ],
                 );

@@ -177,6 +177,18 @@ export const payInputRoutes: FastifyPluginAsync<{
             )
           ).rows[0];
           if (!employee) throw new ApiError(404, 'Employee was not found');
+          // Separation of duties (review fix): nobody adds one-off pay to
+          // their own record.
+          const own = (
+            await tx.query<{ id: string | null }>(
+              'SELECT app.current_employee_id() AS id',
+            )
+          ).rows[0]?.id;
+          if (own === body.employeeId)
+            throw new ApiError(
+              403,
+              'You cannot add one-off amounts to your own pay. Ask another Payroll Manager or the Owner.',
+            );
           const id = randomUUID();
           try {
             await tx.query('SAVEPOINT pay_input');

@@ -35,6 +35,20 @@ describe('sealed employee identifiers (ADR 0029)', () => {
     expect(openDetails(keyring, stored)).toEqual(details);
   });
 
+  it('keeps the stored ciphertext when a value has not changed', () => {
+    const first = sealDetails(keyring, details);
+    const again = sealDetails(keyring, details, first);
+    expect(again['nrc']).toBe(first['nrc']);
+    expect(again['accountNumber']).toBe(first['accountNumber']);
+    const changed = sealDetails(
+      keyring,
+      { ...details, accountNumber: '9999999999' },
+      first,
+    );
+    expect(changed['nrc']).toBe(first['nrc']);
+    expect(changed['accountNumber']).not.toBe(first['accountNumber']);
+  });
+
   it('indexes NRC and TPIN the same way however they are typed', () => {
     const stored = sealDetails(keyring, details);
     expect(stored['nrcIndex']).toBe(

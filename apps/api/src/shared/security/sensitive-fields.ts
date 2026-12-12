@@ -67,12 +67,27 @@ export function blindIndexes(
 export function sealDetails<T extends Record<string, unknown>>(
   keyring: DataKeyring,
   details: T,
+  /**
+   * The details as stored before this write. An unchanged value keeps its
+   * ciphertext, so saving the same details does not change a payroll
+   * snapshot's fingerprint (review fix, ADR 0029).
+   */
+  previous?: Record<string, unknown>,
 ): Record<string, unknown> {
   const stored: Record<string, unknown> = { ...details };
   for (const field of sealedFields) {
     const value = stored[field];
-    if (typeof value === 'string')
-      stored[field] = sealValue(keyring, field, value);
+    if (typeof value !== 'string') continue;
+    const before = previous?.[field];
+    let unchanged = false;
+    if (isSealed(before)) {
+      try {
+        unchanged = openValue(keyring, field, before) === value;
+      } catch {
+        unchanged = false;
+      }
+    }
+    stored[field] = unchanged ? before : sealValue(keyring, field, value);
   }
   for (const field of indexedFields) {
     const plain = openValue(keyring, field, details[field]);

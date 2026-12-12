@@ -18,7 +18,10 @@ few weeks, and that access must not outlive the job.
    usually Payroll Manager or HR Manager, then limits access in **Team →
    Temporary access** to a day between tomorrow and 30 days ahead (start of
    that day, Lusaka time). It can be removed, shortened or extended within
-   the same window; the partner cannot change their own.
+   the same window; the partner cannot change their own. A member whose own
+   access is time-limited cannot invite anyone or change any limit, so a
+   partner cannot leave behind a login without an end date (review fix).
+   Expired members get no notices or member emails.
 2. **Enforced at the resolver.** `app.resolve_company_authorization` treats a
    membership past its end as inactive, so every route and RLS policy refuses
    it at once (403), with no job to run. The membership, its history and its

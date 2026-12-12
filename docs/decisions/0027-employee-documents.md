@@ -30,7 +30,9 @@ retention to an ADR.
    (`self.documents.view`) see only their own documents that HR shared and
    that are not removed, and may acknowledge each one once. Enforced in
    routes, by restrictive RLS policies and by a trigger that allows only
-   removal or acknowledgement after upload.
+   removal or acknowledgement after upload. HR routes refuse the caller's
+   own record (separation of duties); people see their own documents only
+   when shared, in My Work.
 5. **Removal and retention.** Removing clears the content and records who
    and when; the metadata stays (no runtime DELETE). How long documents are
    kept after employment ends is part of P5/P16.

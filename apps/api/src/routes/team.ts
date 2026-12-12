@@ -41,6 +41,34 @@ const companyParams = z.object({ companyId: z.uuid() });
 /** Creating or revoking invitations: per client, per minute. */
 const invitationRateLimit = { max: 10, timeWindow: '1 minute' };
 
+/** Today's calendar date in Lusaka (UTC+2, no daylight saving). */
+function lusakaToday(): string {
+  return new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10);
+}
+function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+/** ADR 0032: time-limited members cannot invite or change access limits. */
+async function refuseTimeLimitedActor(
+  tx: TenantTransaction,
+  membershipId: string,
+): Promise<void> {
+  const limited = (
+    await tx.query<{ limited: boolean }>(
+      `SELECT access_expires_at IS NOT NULL AS limited FROM app.company_memberships
+       WHERE company_id = app.current_company_id() AND id = $1`,
+      [membershipId],
+    )
+  ).rows[0]?.limited;
+  if (limited)
+    throw new ApiError(
+      403,
+      'Your access is temporary, so you cannot invite people or change access limits. Ask the Owner.',
+    );
+}
+
 export const teamRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
@@ -132,6 +160,7 @@ export const teamRoutes: FastifyPluginAsync<{
           requireCsrf: true,
         },
         async (tx, principal) => {
+          await refuseTimeLimitedActor(tx, principal.membershipId);
           if (!canGrantRole(principal.permissionIdentifiers, body.role))
             throw new ApiError(403, adminGrantMessage);
           return createInvitation(tx, principal, options.keyring, request.id, {
@@ -258,19 +287,29 @@ export const teamRoutes: FastifyPluginAsync<{
           )
             throw new ApiError(403, adminGrantMessage);
           let accessExpiresAt: string | null | undefined;
+          if (body.accessEndsOn !== undefined) {
+            // ADR 0032: someone whose own access is time-limited cannot
+            // change anyone's limit (review fix).
+            await refuseTimeLimitedActor(tx, principal.membershipId);
+          }
           if (body.accessEndsOn !== undefined && body.accessEndsOn !== null) {
-            const ends = new Date(`${body.accessEndsOn}T00:00:00+02:00`);
-            const days = (ends.getTime() - Date.now()) / 86_400_000;
+            const today = lusakaToday();
             const real =
               new Date(`${body.accessEndsOn}T00:00:00Z`)
                 .toISOString()
                 .slice(0, 10) === body.accessEndsOn;
-            if (!real || days <= 0 || days > 31)
+            if (
+              !real ||
+              body.accessEndsOn <= today ||
+              body.accessEndsOn > addDays(today, 30)
+            )
               throw new ApiError(
                 400,
                 'Temporary access must end between tomorrow and 30 days from today.',
               );
-            accessExpiresAt = ends.toISOString();
+            accessExpiresAt = new Date(
+              `${body.accessEndsOn}T00:00:00+02:00`,
+            ).toISOString();
           } else accessExpiresAt = body.accessEndsOn;
           const updated = await tx.query(
             `UPDATE app.company_memberships

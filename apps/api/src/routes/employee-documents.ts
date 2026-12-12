@@ -99,6 +99,23 @@ function sendFile(
     .send(file.content);
 }
 
+/**
+ * Separation of duties (review fix, ADR 0027): HR routes never act on the
+ * caller's own record; employees use their own documents in My Work.
+ */
+async function refuseOwnRecord(tx: TenantTransaction, employeeId: string) {
+  const own = (
+    await tx.query<{ id: string | null }>(
+      'SELECT app.current_employee_id() AS id',
+    )
+  ).rows[0]?.id;
+  if (own === employeeId)
+    throw new ApiError(
+      403,
+      'You cannot manage documents on your own record. Ask someone else in HR.',
+    );
+}
+
 export const employeeDocumentRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
@@ -140,13 +157,15 @@ export const employeeDocumentRoutes: FastifyPluginAsync<{
         companyId,
         'documents.view',
         false,
-        async (tx) =>
-          (
+        async (tx) => {
+          await refuseOwnRecord(tx, employeeId);
+          return (
             await tx.query<DocumentRow>(
               `${selectDocuments} AND employee_id = $1 ORDER BY uploaded_at DESC LIMIT 200`,
               [employeeId],
             )
-          ).rows.map(documentJson),
+          ).rows.map(documentJson);
+        },
       );
       return reply.header('cache-control', 'no-store').send({ items });
     },
@@ -183,6 +202,7 @@ export const employeeDocumentRoutes: FastifyPluginAsync<{
         'documents.upload',
         true,
         async (tx, principal) => {
+          await refuseOwnRecord(tx, employeeId);
           const employee = (
             await tx.query(
               'SELECT 1 FROM app.employees WHERE company_id = app.current_company_id() AND id = $1',
@@ -250,6 +270,7 @@ export const employeeDocumentRoutes: FastifyPluginAsync<{
         'documents.view',
         false,
         async (tx, principal) => {
+          await refuseOwnRecord(tx, employeeId);
           const row = (
             await tx.query<{
               fileName: string;
@@ -293,6 +314,7 @@ export const employeeDocumentRoutes: FastifyPluginAsync<{
         'documents.upload',
         true,
         async (tx, principal) => {
+          await refuseOwnRecord(tx, employeeId);
           const updated = (
             await tx.query(
               `UPDATE app.employee_documents

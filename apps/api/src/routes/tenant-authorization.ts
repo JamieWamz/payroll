@@ -153,17 +153,20 @@ async function acquireCompanyPayrollLock(
 ): Promise<void> {
   try {
     // set_config(..., true) is SET LOCAL: it ends with the transaction.
-    await transaction.query(
-      "SELECT pg_catalog.set_config('lock_timeout', $1, true)",
-      [`${payrollLockWaitMs}ms`],
-    );
+    const previous = (
+      await transaction.query<{ previous: string }>(
+        "SELECT pg_catalog.current_setting('lock_timeout') AS previous, pg_catalog.set_config('lock_timeout', $1, true)",
+        [`${payrollLockWaitMs}ms`],
+      )
+    ).rows[0]!.previous;
     await transaction.query(
       'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
       [`${companyId}:payroll`],
     );
-    // Later row locks keep the server's normal behaviour.
+    // Later row locks keep the configured behaviour.
     await transaction.query(
-      "SELECT pg_catalog.set_config('lock_timeout', '0', true)",
+      "SELECT pg_catalog.set_config('lock_timeout', $1, true)",
+      [previous],
     );
   } catch (error) {
     const code = (error as { code?: unknown }).code;

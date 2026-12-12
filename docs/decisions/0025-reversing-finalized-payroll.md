@@ -33,6 +33,11 @@ Two kinds of correction are needed:
    reverse their own payroll. The request needs a reason of at least ten
    characters, an explicit confirmation and the run's current version. It is
    audited as `payroll.run-reversed`.
+   **Amended after review (migration 20261231000800):** the lifecycle trigger
+   itself requires `payroll.reverse` in the transaction, the reverser to be
+   the current member, and the reverser not to be the member who finalized the
+   run; `assertPayrollRunReversible` in the domain mirrors it. A company whose
+   only finalizer is the Owner needs an Administrator to reverse.
 3. **Refused when it would rewrite history.**
    - A filing event with status submitted or accepted exists for the run.
    - A later-finalized, unreversed run includes any of its employees (its

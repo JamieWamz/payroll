@@ -45,7 +45,7 @@ stays configuration, as for every earning code.
    - a same-day payment after the regular run is allowed; payroll for a
      later date blocks it as before.
 5. **Access.** Viewing needs `payroll.view`; adding and removing need
-   `compensation.edit`. Both are audited (`payroll.pay-input-added`,
+   `compensation.edit`, and nobody adds one-off pay to their own record. Both are audited (`payroll.pay-input-added`,
    `payroll.pay-input-removed`, with code and kind only).
 
 ## Not covered (blocked)

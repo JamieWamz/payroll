@@ -47,14 +47,22 @@ describe.runIf(url && migrationUrl)('reversing finalized payroll', () => {
   const version = async (runId: string) =>
     (await call('GET', `/payroll-runs/${runId}`)).json<{ version: number }>()
       .version;
+  // The Owner finalized the runs; an Administrator reverses (four eyes).
+  let admin: { cookie: string; csrf: string };
   const reverse = async (
     runId: string,
     reason = 'Paid the wrong month by mistake',
+    as: { cookie: string; csrf: string } = admin,
   ) =>
-    call('POST', `/payroll-runs/${runId}/reverse`, {
-      expectedVersion: await version(runId),
-      reason,
-      confirmed: true,
+    app.inject({
+      method: 'POST',
+      url: `/api/companies/${companyId}/payroll-runs/${runId}/reverse`,
+      headers: { cookie: as.cookie, 'x-csrf-token': as.csrf },
+      payload: {
+        expectedVersion: await version(runId),
+        reason,
+        confirmed: true,
+      },
     });
   const snapshots = async (runId: string) =>
     (
@@ -136,6 +144,26 @@ describe.runIf(url && migrationUrl)('reversing finalized payroll', () => {
         [february],
       )
     ).rows[0]!.id;
+    const invite = await call('POST', '/team/invitations', {
+      email: `${marker}-admin@example.com`,
+      role: 'administrator',
+    });
+    expect(invite.statusCode, invite.body).toBe(201);
+    const joined = await app.inject({
+      method: 'POST',
+      url: '/api/auth/join-company',
+      remoteAddress: '198.51.100.246',
+      payload: {
+        token: invite.json<{ token: string }>().token,
+        displayName: 'Fixture Administrator',
+        password: 'Correct horse battery staple 2026!',
+      },
+    });
+    expect(joined.statusCode, joined.body).toBe(201);
+    admin = {
+      cookie: joined.cookies.map((c) => `${c.name}=${c.value}`).join('; '),
+      csrf: joined.json<{ csrfToken: string }>().csrfToken,
+    };
   }, 300_000);
 
   afterAll(async () => {
@@ -146,7 +174,10 @@ describe.runIf(url && migrationUrl)('reversing finalized payroll', () => {
   it('is only for Owners and Administrators, with a reason and confirmation', async () => {
     await reassignRole(migrator, companyId, 'owner', 'payroll-manager');
     try {
-      expect((await reverse(february)).statusCode).toBe(403);
+      expect(
+        (await reverse(february, 'Paid the wrong month by mistake', session))
+          .statusCode,
+      ).toBe(403);
     } finally {
       await reassignRole(migrator, companyId, 'payroll-manager', 'owner');
     }
@@ -166,6 +197,40 @@ describe.runIf(url && migrationUrl)('reversing finalized payroll', () => {
       confirmed: true,
     });
     expect(stale.statusCode).toBe(409);
+  });
+
+  it('never lets the person who finalized reverse, and the database agrees', async () => {
+    const own = await reverse(
+      february,
+      'Paid the wrong month by mistake',
+      session,
+    );
+    expect(own.statusCode).toBe(409);
+    expect(own.body).toContain("can't also reverse");
+    // Directly, without payroll.reverse in the transaction: refused.
+    const ownerMembership = (
+      await migrator.query<{ id: string }>(
+        'SELECT finalized_by_membership_id AS id FROM app.payroll_runs WHERE id = $1',
+        [february],
+      )
+    ).rows[0]!.id;
+    await expect(
+      migrator.query(
+        `UPDATE app.payroll_runs SET reversed_at = statement_timestamp(),
+           reversed_by_membership_id = $2, reversal_reason = 'Direct attempt here',
+           row_version = row_version + 1 WHERE id = $1`,
+        [february, ownerMembership],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    // A reversal that also changes anything else is refused too.
+    await expect(
+      migrator.query(
+        `UPDATE app.payroll_runs SET reversed_at = statement_timestamp(),
+           reversed_by_membership_id = $2, reversal_reason = 'Direct attempt here',
+           status = 'approved', row_version = row_version + 1 WHERE id = $1`,
+        [february, ownerMembership],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
   });
 
   it('refuses payroll that later payroll was calculated on', async () => {
