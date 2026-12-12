@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MyPayPage, MyWork } from './MyWork';
+import { MyDetailsPage, MyPayPage, MyWork } from './MyWork';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -375,11 +375,40 @@ describe('My pay', () => {
       expect.stringContaining('February 2026'),
       expect.stringContaining('January 2026'),
     ]);
+    expect(
+      within(year).getByRole('button', {
+        name: 'Download 2026 summary (PDF)',
+      }),
+    ).toBeInTheDocument();
     fireEvent.click(rows[0]!);
     await api.settle();
     expect(api).toHaveBeenCalledWith(
       `/api${base}/me/payslips/p2`,
       expect.anything(),
     );
+  });
+});
+
+describe('My details', () => {
+  it('shows the job HR recorded, read-only', async () => {
+    const api = serve({
+      [`${base}/me`]: () =>
+        json({
+          ...me(),
+          job: {
+            positionTitle: 'Bursar',
+            startsOn: '2024-02-01',
+            endsOn: null,
+          },
+        }),
+    });
+    render(<MyDetailsPage base={base} csrf="csrf" />);
+    await api.settle();
+    const job = screen.getByRole('region', { name: 'Your job' });
+    expect(within(job).getByText('TEL-007')).toBeInTheDocument();
+    expect(within(job).getByText('Bursar')).toBeInTheDocument();
+    expect(within(job).getByText('1 February 2024')).toBeInTheDocument();
+    expect(within(job).queryByText('Ended')).toBeNull();
+    expect(within(job).queryByRole('button')).toBeNull();
   });
 });

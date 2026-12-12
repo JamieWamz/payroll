@@ -21,6 +21,7 @@ import { compensationRoutes } from './routes/compensation.js';
 import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
+import { billingRoutes } from './routes/billing.js';
 import { meRoutes } from './routes/me.js';
 import { employeeLoginRoutes } from './routes/employee-logins.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
@@ -161,6 +162,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(notificationRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(billingRoutes, {
     database,
     environment,
     prefix: '/api',

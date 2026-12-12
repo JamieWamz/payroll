@@ -11,6 +11,12 @@ export interface Me {
     familyName: string;
     status: string;
   } | null;
+  /** The latest employment of the linked employee. */
+  job?: {
+    positionTitle: string;
+    startsOn: string;
+    endsOn: string | null;
+  } | null;
 }
 
 /** Company-wide access starts with company.view (ADR 0017). */

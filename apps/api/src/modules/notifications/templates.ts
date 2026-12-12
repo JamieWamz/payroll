@@ -15,6 +15,8 @@ export const emailTemplates = [
   'leave-decided',
   'payslip-ready',
   'two-step-reset',
+  'billing-invoice',
+  'billing-receipt',
 ] as const;
 export type EmailTemplate = (typeof emailTemplates)[number];
 
@@ -226,6 +228,42 @@ export function renderEmail(
           action: { label: 'Sign in', url: `${context.webOrigin}/` },
           closing:
             'If you did not ask for this, reset your password now and contact us immediately.',
+        },
+        context,
+      );
+    case 'billing-invoice':
+      return render(
+        {
+          subject: `Invoice ${params['invoiceNumber'] ?? ''} for ${company} on ${context.productName}`,
+          paragraphs: [
+            `Invoice ${params['invoiceNumber'] ?? ''} for your ${context.productName} subscription is ready: K ${params['amount'] ?? ''}, due by ${params['dueOn'] ?? ''}.`,
+            'Download it, and see how to pay, under Company → Billing. Use the invoice number as your payment reference.',
+          ],
+          action: {
+            label: 'Open billing',
+            url: `${context.webOrigin}/#Billing`,
+          },
+          closing:
+            'If you think this invoice is wrong, reply to this email before paying.',
+        },
+        context,
+      );
+    case 'billing-receipt':
+      return render(
+        {
+          subject: `Receipt ${params['receiptNumber'] ?? ''} for ${company} on ${context.productName}`,
+          paragraphs: [
+            `Thank you. We received K ${params['amount'] ?? ''} for invoice ${params['invoiceNumber'] ?? ''}. Your receipt is ${params['receiptNumber'] ?? ''}.`,
+            params['balance'] === '0.00'
+              ? 'The invoice is now paid in full.'
+              : `K ${params['balance'] ?? ''} is still due on this invoice.`,
+            'Download the receipt under Company → Billing.',
+          ],
+          action: {
+            label: 'Open billing',
+            url: `${context.webOrigin}/#Billing`,
+          },
+          closing: 'Keep this email for your records.',
         },
         context,
       );

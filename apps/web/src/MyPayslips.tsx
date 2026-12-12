@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 
+import { download } from './api';
+import { ActionButton } from './components';
 import { PayslipView } from './PayslipView';
 import {
   byYear,
@@ -165,6 +167,18 @@ export function MyPayslips({ base }: { base: string }) {
               </p>
             </div>
             {totals && <PayYearFigures year={totals} />}
+            <div className="pay-year-actions">
+              <ActionButton
+                action={() =>
+                  download(
+                    `${base}/me/pay-years/${group.year}/pdf`,
+                    `pay-summary-${group.year}.pdf`,
+                  )
+                }
+              >
+                Download {group.year} summary (PDF)
+              </ActionButton>
+            </div>
             <ul
               className="payslip-list"
               aria-label={`Payslips in ${group.year}`}

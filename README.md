@@ -36,6 +36,7 @@ and [branches and production preparation](docs/production-readiness.md).
 - Emailed, 48-hour team and employee invitations (employees also confirm their employee number); employees sign in to their own pages (home, pay with tax-year totals, leave, documents and details), see their own finalized payslips and download them as PDFs, and see nothing about anyone else.
 - Two-step sign-in with an authenticator app (required for every role that can see pay or bank data), password reset by email, password change and session sign-out.
 - In-app notifications and an email outbox (SMTP, or `.eml` files in `.mail-outbox/` during development).
+- Subscription billing: numbered invoices and a receipt for every payment, emailed to the Owner and downloadable as PDFs under **Company → Billing**; an operator issues invoices and records payments (no payment provider connected).
 
 - A live payroll overview, URL-backed workspace navigation, searchable/paginated
   employee directory, grouped profiles, salary/component maintenance and settings.

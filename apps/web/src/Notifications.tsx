@@ -4,8 +4,12 @@ import { ActionButton, Loading } from './components';
 import { EmptyState } from './ui/Feedback';
 import { PageActions, Section } from './ui/Layout';
 import { useRemote } from './useRemote';
-import type { CompanyProps } from './Workspace';
-import { notificationText, type NotificationList } from './notification-text';
+import type { CompanyProps, Page } from './Workspace';
+import {
+  notificationLink,
+  notificationText,
+  type NotificationList,
+} from './notification-text';
 
 const when = new Intl.DateTimeFormat('en-ZM', {
   dateStyle: 'medium',
@@ -18,7 +22,11 @@ export function Notifications({
   base,
   csrf,
   onChanged,
-}: CompanyProps & { onChanged?: () => void }) {
+  navigate,
+}: CompanyProps & {
+  onChanged?: () => void;
+  navigate?: (page: Page) => void;
+}) {
   const [revision, setRevision] = useState(0);
   const { data, error } = useRemote<NotificationList>(
     `${base}/notifications`,
@@ -74,20 +82,40 @@ export function Notifications({
                   {when.format(new Date(item.createdAt))}
                 </small>
               </div>
-              {item.readAt === null && (
-                <ActionButton
-                  className="text-button"
-                  action={async () => {
-                    await request(`${base}/notifications/${item.id}/read`, {
-                      csrf,
-                      method: 'POST',
-                    });
-                    refresh();
-                  }}
-                >
-                  Mark as read
-                </ActionButton>
-              )}
+              <div className="notification-actions">
+                {navigate && notificationLink(item.kind) && (
+                  <ActionButton
+                    className="text-button"
+                    action={async () => {
+                      // Opening it counts as reading it.
+                      if (item.readAt === null) {
+                        await request(`${base}/notifications/${item.id}/read`, {
+                          csrf,
+                          method: 'POST',
+                        });
+                        onChanged?.();
+                      }
+                      navigate(notificationLink(item.kind)!.page);
+                    }}
+                  >
+                    {notificationLink(item.kind)!.label}
+                  </ActionButton>
+                )}
+                {item.readAt === null && (
+                  <ActionButton
+                    className="text-button"
+                    action={async () => {
+                      await request(`${base}/notifications/${item.id}/read`, {
+                        csrf,
+                        method: 'POST',
+                      });
+                      refresh();
+                    }}
+                  >
+                    Mark as read
+                  </ActionButton>
+                )}
+              </div>
             </li>
           ))}
         </ul>

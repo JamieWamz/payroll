@@ -144,6 +144,21 @@
 .my-details-page > p {
   margin: 0;
 }
+.my-job {
+  max-width: 44rem;
+  margin-bottom: var(--space-6);
+}
+.my-job h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lead);
+}
+.my-job > p {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small);
+}
+.pay-year-actions {
+  margin-top: var(--space-3);
+}
 
 .latest-pay {
   padding: var(--space-5) var(--space-4);

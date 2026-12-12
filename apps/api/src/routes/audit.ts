@@ -13,6 +13,7 @@ import {
  * changes, email failures) are listed in docs/architecture.md.
  */
 export const auditEventTypes = [
+  'billing.document-downloaded',
   'company.profile-updated',
   'compensation.component-created',
   'compensation.component-ended',

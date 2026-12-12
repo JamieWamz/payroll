@@ -436,4 +436,41 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
       ).statusCode,
     ).toBe(404);
   });
+
+  it('tells employees their job and gives a year’s pay as one PDF', async () => {
+    const me = await read(companyA, '/me', employeeA1);
+    expect(me.statusCode, me.body).toBe(200);
+    expect(me.json()).toMatchObject({
+      job: { positionTitle: expect.any(String), startsOn: expect.any(String) },
+    });
+    const owner = await read(companyA, '/me', ownerA);
+    expect(owner.json()).toMatchObject({ employee: null, job: null });
+
+    const pdf = await read(companyA, '/me/pay-years/2026/pdf', employeeA1);
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toBe(
+      'attachment; filename="pay-summary-2026.pdf"',
+    );
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const audit = await migrator.query<{ metadata: unknown }>(
+      `SELECT metadata FROM app.audit_events
+       WHERE company_id = $1 AND event_type = 'payroll.document-downloaded'
+         AND metadata->>'kind' = 'own-pay-year'`,
+      [companyA],
+    );
+    expect(audit.rows).toEqual([
+      { metadata: { kind: 'own-pay-year', format: 'pdf', payslips: 1 } },
+    ]);
+    // No payslips that year, someone with no employee record, or a bad year.
+    expect(
+      (await read(companyA, '/me/pay-years/2025/pdf', employeeA1)).statusCode,
+    ).toBe(404);
+    expect(
+      (await read(companyA, '/me/pay-years/2026/pdf', ownerA)).statusCode,
+    ).toBe(404);
+    expect(
+      (await read(companyA, '/me/pay-years/26/pdf', employeeA1)).statusCode,
+    ).toBe(400);
+  });
 });

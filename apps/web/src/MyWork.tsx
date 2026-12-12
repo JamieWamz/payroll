@@ -8,6 +8,7 @@ import { MyDocuments } from './Documents';
 import { MyLeave } from './MyLeave';
 import { LatestPay, MyPayslips, PayYearFigures } from './MyPayslips';
 import { PayslipView } from './PayslipView';
+import { longDate } from './readiness';
 import { dayCount, type LeaveBalance, type LeaveRequest } from './leave-format';
 import { myTasks, type MyDocumentSummary } from './my-work-tasks';
 import type { PayslipList } from './payslip-types';
@@ -258,7 +259,45 @@ export function MyDetailsPage({ base, csrf }: CompanyProps) {
           Download my data
         </ActionButton>
       </PageActions>
+      <YourJob base={base} />
       <MyDetails base={base} csrf={csrf} />
     </>
+  );
+}
+
+/** The employee's job as HR recorded it; HR changes it, not the employee. */
+function YourJob({ base }: { base: string }) {
+  const { data } = useRemote<Me>(`${base}/me`);
+  if (!data?.employee) return null;
+  const { employee, job } = data;
+  return (
+    <section className="my-job" aria-labelledby="my-job-heading">
+      <h2 id="my-job-heading">Your job</h2>
+      <dl className="detail-values">
+        <div>
+          <dt>Employee number</dt>
+          <dd>{employee.employeeNumber}</dd>
+        </div>
+        {job && (
+          <>
+            <div>
+              <dt>Position</dt>
+              <dd>{job.positionTitle}</dd>
+            </div>
+            <div>
+              <dt>Started</dt>
+              <dd>{longDate(job.startsOn)}</dd>
+            </div>
+            {job.endsOn && (
+              <div>
+                <dt>Ended</dt>
+                <dd>{longDate(job.endsOn)}</dd>
+              </div>
+            )}
+          </>
+        )}
+      </dl>
+      <p className="muted">Ask HR if any of this is wrong.</p>
+    </section>
   );
 }

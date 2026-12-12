@@ -651,8 +651,12 @@
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--border);
 }
-.notification-list .action-control {
+.notification-actions {
   grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-left: -10px;
 }
 .notification-dot {
   width: 8px;
@@ -674,8 +678,10 @@
     grid-template-columns: 8px minmax(0, 1fr) auto;
     align-items: center;
   }
-  .notification-list .action-control {
+  .notification-actions {
     grid-column: 3;
+    justify-content: flex-end;
+    margin-left: 0;
   }
 }
 

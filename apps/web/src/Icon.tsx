@@ -25,6 +25,7 @@ const paths = {
   Account:
     'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   More: 'M5 12h.01 M12 12h.01 M19 12h.01',
+  Billing: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3',
   Team: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M19 6v6 M16 9h6',
 };
 export function Icon({ name }: { name: keyof typeof paths }) {

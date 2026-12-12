@@ -738,4 +738,64 @@ describe('employee self-service', () => {
       ).toBe(true),
     );
   });
+
+  it('opens the page a notification is about and marks it read', async () => {
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/auth/session')) return json(session);
+      if (url.endsWith('/me'))
+        return json({
+          membershipId: 'member-a',
+          roles: ['employee'],
+          permissions: [
+            'self.notifications.view',
+            'self.payslips.view',
+            'self.profile.view',
+          ],
+          employee: {
+            id: 'employee-a',
+            employeeNumber: 'SA-001',
+            givenName: 'Alice',
+            middleName: null,
+            familyName: 'Fixture',
+            status: 'active',
+          },
+        });
+      if (url.endsWith('/notifications/n2/read') && init.method === 'POST')
+        return new Response(null, { status: 204 });
+      if (url.endsWith('/notifications'))
+        return json({
+          unread: 1,
+          items: [
+            {
+              id: 'n2',
+              kind: 'payslip.ready',
+              params: { periodStartsOn: '2026-10-01' },
+              createdAt: '2026-10-31T10:00:00Z',
+              readAt: null,
+            },
+          ],
+        });
+      if (url.endsWith('/me/payslips')) return json({ items: [], years: [] });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Notifications, 1 unread' }),
+    );
+    expect(
+      await screen.findByText('Your October 2026 payslip is ready.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'See payslip' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeTruthy();
+    expect(
+      fetcher.mock.calls.some(
+        ([url, init]) =>
+          url.endsWith('/notifications/n2/read') &&
+          (init as RequestInit).method === 'POST',
+      ),
+    ).toBe(true);
+  });
 });

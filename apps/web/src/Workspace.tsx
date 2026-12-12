@@ -64,6 +64,9 @@ const AccountSecurity = lazy(() =>
   import('./AccountSecurity').then((m) => ({ default: m.AccountSecurity })),
 );
 const Leave = lazy(() => import('./Leave').then((m) => ({ default: m.Leave })));
+const Billing = lazy(() =>
+  import('./Billing').then((m) => ({ default: m.Billing })),
+);
 const MyWork = lazy(() =>
   import('./MyWork').then((m) => ({ default: m.MyWork })),
 );
@@ -100,6 +103,7 @@ const pages = [
   'Settings',
   'Statutory rules',
   'Team',
+  'Billing',
   'Gratuity',
   'Compliance',
   'About',
@@ -141,6 +145,7 @@ const areas: readonly {
       'Settings',
       'Statutory rules',
       'Team',
+      'Billing',
       'Gratuity',
       'Compliance',
       'About',
@@ -172,6 +177,7 @@ const pageTitle: Readonly<Record<Page, string>> = {
   Settings: 'Company',
   'Statutory rules': 'Statutory rules',
   Team: 'Team',
+  Billing: 'Billing',
   Gratuity: 'Gratuity',
   Compliance: 'Industry checks',
   About: `About ${brand.productName}`,
@@ -197,6 +203,7 @@ const permissionByPage: Readonly<Record<Page, string | null>> = {
   Settings: 'company.edit',
   'Statutory rules': 'statutory.view',
   Team: 'users.manage',
+  Billing: 'billing.manage',
   Gratuity: 'compensation.view',
   Compliance: 'employee.view',
   About: null,
@@ -732,8 +739,15 @@ function CompanyPage({
   if (page === 'My details') return <MyDetailsPage {...props} />;
   if (page === 'Security') return <AccountSecurity {...props} />;
   if (page === 'Notifications')
-    return <Notifications {...props} onChanged={onNotificationsChanged} />;
+    return (
+      <Notifications
+        {...props}
+        navigate={navigate}
+        onChanged={onNotificationsChanged}
+      />
+    );
   if (page === 'Team') return <Team {...props} />;
+  if (page === 'Billing') return <Billing {...props} />;
   if (page === 'Setup') return <Setup {...props} navigate={navigate} />;
   if (page === 'People') return <Employees {...props} />;
   if (page === 'Leave') return <Leave {...props} />;

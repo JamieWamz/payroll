@@ -234,6 +234,17 @@ test('an invited employee signs in on their phone, reads their payslip and downl
       fullPage: true,
     });
 
+    // The whole tax year as one PDF, for a bank or landlord.
+    const summary = phone.waitForEvent('download');
+    await phone
+      .getByRole('button', { name: 'Download 2026 summary (PDF)' })
+      .click();
+    const year = await summary;
+    expect(year.suggestedFilename()).toBe('pay-summary-2026.pdf');
+    expect(
+      (await readFile((await year.path())!)).subarray(0, 5).toString(),
+    ).toBe('%PDF-');
+
     await months.first().click();
     await expect(
       phone.getByRole('heading', { name: 'February 2026 payslip' }),

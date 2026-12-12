@@ -288,3 +288,60 @@ recovery codes. Never reset on the strength of an email or a phone call alone.
    and to store the new recovery codes safely. If they also lost the password,
    they use **Forgot password** first.
 5. Close the case.
+
+## 9. Billing: invoices and payments (ADR 0033)
+
+No payment provider is connected, so an operator issues invoices and records
+payments from the operator machine with the operator connection
+(`DATABASE_MIGRATION_URL`). Every command prints only its own result; a
+refusal names the rule (for example "the payment is more than the invoice
+balance"). Commands run as
+`npm run billing --workspace @zampayroll/api -- <command> [options]`.
+
+1. **Once per environment, set the seller** (printed on every invoice and
+   receipt; new values apply to invoices issued afterwards):
+   ```sh
+   npm run billing --workspace @zampayroll/api -- set-seller \
+     --name "Seller legal name" --address "Plot, road, town" \
+     --email billing@example.com --tpin 1000000000 --phone "+260 ..." \
+     --payment-instructions "Bank, account name and number; mobile money number"
+   ```
+2. **Add a plan** (its price never changes; a new price is a new plan, and
+   `retire-plan --code <code>` stops it being offered):
+   ```sh
+   npm run billing --workspace @zampayroll/api -- add-plan \
+     --code standard-2027 --name "Standard" --monthly-price 450.00
+   ```
+3. **Subscribe a company** (by its company code; `--billing-email` adds an
+   accounts address that also receives invoices and receipts):
+   ```sh
+   npm run billing --workspace @zampayroll/api -- subscribe \
+     --company-code acme --plan standard-2027 --billing-email accounts@example.com
+   ```
+4. **Issue an invoice** for whole months from the 1st (default 1 month, due
+   in 14 days). The Owner and the billing email get it by email at once:
+   ```sh
+   npm run billing --workspace @zampayroll/api -- issue-invoice \
+     --company-code acme --period-start 2027-01-01 --months 3 --due-days 14 \
+     --operator "Your name"
+   ```
+5. **Record a payment** when it reaches the account, with the bank or
+   mobile-money reference. A receipt is issued and emailed; the payment that
+   settles the balance marks the invoice paid. Partial payments are fine.
+   ```sh
+   npm run billing --workspace @zampayroll/api -- record-payment \
+     --invoice INV-2027-00001 --amount 1350.00 --method mobile-money \
+     --reference MP240101.1234.A12345 --received-on 2027-01-05 --operator "Your name"
+   ```
+   Methods: `bank-transfer`, `mobile-money`, `card`, `cash`, `other`.
+6. **Void** an invoice issued in error, only while nothing has been paid
+   against it, then issue the right one:
+   ```sh
+   npm run billing --workspace @zampayroll/api -- void-invoice \
+     --invoice INV-2027-00002 --reason "Wrong period" --operator "Your name"
+   ```
+
+Invoices and receipts are never edited. A payment recorded against the wrong
+invoice, or a refund, needs a credit note, which does not exist yet: record
+the case and ask engineering. Overdue invoices are shown as overdue to the
+Owner; nothing is suspended automatically.

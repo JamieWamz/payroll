@@ -344,14 +344,23 @@ as a PDF with the company name and "ZamPayroll, by Telos Technologies".
 Employer contributions are not shown to employees. Draft, calculated and
 approved runs never appear; a payslip shows up once its run is finalized.
 
-| Route (under `/api/companies/:companyId`) | Returns                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| `GET /me/payslips`                        | The caller's finalized payslips, newest first, and each tax year's totals |
-| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own                               |
-| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download                               |
+| Route (under `/api/companies/:companyId`) | Returns                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /me/payslips`                        | The caller's finalized payslips, newest first, and each tax year's totals   |
+| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own                                 |
+| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download                                 |
+| `GET /me/pay-years/:year/pdf`             | One tax year's payslips and totals as a PDF, audited; 404 for an empty year |
 
 The employee always comes from the session. A login without an employee
 record (for example an Owner) gets an empty list.
+
+**Year summary.** Each tax year on **Pay** has **Download summary (PDF)**: one
+row per finalized payslip (gross, PAYE, NAPSA, NHIMA, other deductions, net)
+and the year's totals, for a bank, landlord or embassy. It says it is not an
+official ZRA, NAPSA or NHIMA form and not proof of payment.
+
+**Your job.** **Details** also shows the employee number, position and start
+(and end) date HR recorded, read-only.
 
 **Your details (Details).** Employees see their contact details, next of
 kin and the bank account their pay goes to (only the last four digits of the
@@ -404,8 +413,21 @@ wrong employee numbers end an employee invitation; send a new one.
 
 **Notifications.** The bell shows unread notifications, for example when a
 payroll is approved or finalized, when an employee asks to change their
-details, and when that change is decided. Emails are queued with the change that
-causes them and retried up to five times.
+details, and when that change is decided. Each one has a button to the page
+where it is dealt with (for example **See payslip** or **Review**); opening it
+marks it read. Emails are queued with the change that causes them and retried
+up to five times.
+
+## Billing
+
+**Company → Billing** (Owners only, `billing.manage`; ADR 0033) shows the
+plan and monthly price, every invoice with its state (due by, overdue since,
+paid on, or void, and what is left after a part payment) and the receipt for
+every payment, each downloadable as a PDF. The Owner, and the billing email if
+one is set, get an email for each new invoice and each receipt. No payment
+provider is connected: ZamPayroll's operator issues invoices and records
+payments (runbook section 9). Invoices charge no VAT until the seller's VAT
+status is confirmed (open question P41).
 
 ## Temporary access for an implementation partner
 
