@@ -51,7 +51,7 @@ export function MyLeave({ base, csrf }: { base: string; csrf: string }) {
         />
       )}
       {data.types.length === 0 ? (
-        <p>Your employer hasn’t set up leave types yet. Ask HR.</p>
+        <p>Leave types haven’t been set up yet. Ask HR.</p>
       ) : (
         <form
           className="run-form"
