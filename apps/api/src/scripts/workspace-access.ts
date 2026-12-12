@@ -2,6 +2,13 @@ import { open, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Pool } from 'pg';
+import { createDataKeyring } from '../shared/security/data-encryption.js';
+import {
+  isSealed,
+  openDetails,
+  sealDetails,
+  sealedFields,
+} from '../shared/security/sensitive-fields.js';
 import {
   issueWorkspaceInvitation,
   revokeWorkspaceInvitation,
@@ -16,6 +23,8 @@ const { values, positionals } = parseArgs({
     operator: { type: 'string' },
     out: { type: 'string' },
     id: { type: 'string' },
+    reference: { type: 'string' },
+    confirm: { type: 'string' },
   },
 });
 const required = (name: keyof typeof values) => {
@@ -37,7 +46,7 @@ async function main() {
   try {
     if (positionals.length !== 1)
       throw new Error(
-        'Use create, list or revoke. See docs/invite-only-access.md.',
+        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/runbook.md.',
       );
     if (positionals[0] === 'create') {
       const origin = process.env.WEB_ORIGIN;
@@ -91,9 +100,82 @@ async function main() {
         CASE WHEN status='pending' AND expires_at<=statement_timestamp() THEN 'expired' ELSE status END AS status,
         expires_at,issued_by FROM app.workspace_invitations ORDER BY created_at DESC LIMIT 100`);
       console.table(result.rows);
+    } else if (positionals[0] === 'reset-two-step') {
+      // ADR 0030: only after the identity check in docs/runbook.md section 8.
+      if (values.confirm !== 'identity-checked')
+        throw new Error(
+          'Add --confirm identity-checked once the identity check in docs/runbook.md section 8 is complete and recorded.',
+        );
+      const result = (
+        await pool.query<{
+          result: { ok: boolean; sessionsRevoked?: number; companies?: number };
+        }>('SELECT app.operator_reset_two_step($1, $2) AS result', [
+          required('email'),
+          required('reference'),
+        ])
+      ).rows[0]!.result;
+      if (!result.ok) throw new Error('No account uses that email address.');
+      console.info(
+        `Two-step sign-in reset. Sessions revoked: ${result.sessionsRevoked}. Companies notified in their audit log: ${result.companies}. The person was emailed.`,
+      );
+    } else if (positionals[0] === 'reseal-identifiers') {
+      // ADR 0029: seal NRC, TPIN and account numbers saved before sealing
+      // existed. Needs the environment's real key; never a temporary one.
+      const key = process.env.DATA_ENCRYPTION_KEY;
+      if (!key)
+        throw new Error(
+          'Set DATA_ENCRYPTION_KEY to the environment key first; a temporary key would make the identifiers unreadable.',
+        );
+      const previous = (process.env.DATA_ENCRYPTION_PREVIOUS_KEYS ?? '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
+      const keyring = createDataKeyring(key, previous);
+      const client = await pool.connect();
+      let sealed = 0;
+      try {
+        await client.query('BEGIN');
+        const rows = (
+          await client.query<{
+            company_id: string;
+            employee_id: string;
+            details: Record<string, unknown>;
+          }>(
+            'SELECT company_id, employee_id, details FROM app.employee_payroll_details FOR UPDATE',
+          )
+        ).rows;
+        for (const row of rows) {
+          const plain = sealedFields.some(
+            (f) =>
+              typeof row.details[f] === 'string' &&
+              row.details[f] !== '' &&
+              !isSealed(row.details[f]),
+          );
+          if (!plain) continue;
+          const next = sealDetails(
+            keyring,
+            openDetails(keyring, row.details),
+            row.details,
+          );
+          await client.query(
+            'UPDATE app.employee_payroll_details SET details = $3::jsonb, version = version + 1 WHERE company_id = $1 AND employee_id = $2',
+            [row.company_id, row.employee_id, JSON.stringify(next)],
+          );
+          sealed += 1;
+        }
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+      console.info(
+        `Sealed identifiers for ${sealed} employee record(s). Recalculate any payroll that is calculated but not approved.`,
+      );
     } else
       throw new Error(
-        'Use create, list or revoke. See docs/invite-only-access.md.',
+        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/runbook.md.',
       );
   } finally {
     await pool.end();

@@ -1,3 +1,9 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import {
+  blindIndexes,
+  openDetails,
+  sealDetails,
+} from '../shared/security/sensitive-fields.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 import rateLimit from '@fastify/rate-limit';
@@ -72,6 +78,7 @@ import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 interface Options {
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }
 
 interface DraftRecord {
@@ -87,7 +94,7 @@ interface DraftRecord {
   expired: boolean;
 }
 
-const uploadContentTypes = [
+export const uploadContentTypes = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/pdf',
@@ -194,7 +201,7 @@ export function zambiaToday(now = new Date()): string {
   );
 }
 
-function sanitizeFileName(
+export function sanitizeFileName(
   header: unknown,
   kind: ImportFileKind | undefined,
 ): string {
@@ -254,7 +261,7 @@ function authorize<Result>(
   );
 }
 
-function fileError(error: unknown, kind?: ImportFileKind): never {
+export function fileError(error: unknown, kind?: ImportFileKind): never {
   if (error instanceof ImportFileError) {
     const status =
       error.code === 'FILE_TOO_LARGE' ? 413 : error.code === 'BUSY' ? 503 : 422;
@@ -286,6 +293,7 @@ const minorToDecimal = (minor: string) => {
 async function loadExisting(
   tx: TenantTransaction,
   keys: { employeeNumbers: string[]; nrcs: string[]; tpins: string[] },
+  keyring: DataKeyring,
 ): Promise<ExistingEmployee[]> {
   if (!keys.employeeNumbers.length && !keys.nrcs.length && !keys.tpins.length)
     return [];
@@ -321,7 +329,7 @@ async function loadExisting(
             FROM app.payroll_run_employees re
             JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id
             JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
-           WHERE re.company_id = e.company_id AND re.employee_id = e.id AND r.status = 'finalized') AS "lastFinalized"
+           WHERE re.company_id = e.company_id AND re.employee_id = e.id AND r.status = 'finalized' AND r.reversed_at IS NULL) AS "lastFinalized"
        FROM app.employees e
        LEFT JOIN app.employee_payroll_details d ON d.company_id = e.company_id AND d.employee_id = e.id
        LEFT JOIN LATERAL (
@@ -335,13 +343,25 @@ async function loadExisting(
        WHERE e.company_id = app.current_company_id()
          AND (e.employee_number = ANY($1::text[])
            OR d.details->>'nrc' = ANY($2::text[])
-           OR d.details->>'tpin' = ANY($3::text[]))
+           OR d.details->>'tpin' = ANY($3::text[])
+           OR d.details->>'nrcIndex' = ANY($4::text[])
+           OR d.details->>'tpinIndex' = ANY($5::text[]))
        LIMIT 1000`,
-      [keys.employeeNumbers, keys.nrcs, keys.tpins],
+      // ADR 0029: sealed NRC and TPIN are found by their blind index (under
+      // every configured key); plain values written earlier still match.
+      [
+        keys.employeeNumbers,
+        keys.nrcs,
+        keys.tpins,
+        keys.nrcs.flatMap((v) => blindIndexes(keyring.indexKeys, 'nrc', v)),
+        keys.tpins.flatMap((v) => blindIndexes(keyring.indexKeys, 'tpin', v)),
+      ],
     )
   ).rows;
   return rows.map((r) => {
-    const details = employeePayrollDetailsSchema.safeParse(r.details ?? {});
+    const details = employeePayrollDetailsSchema.safeParse(
+      openDetails(keyring, r.details ?? {}),
+    );
     return {
       id: r.id,
       employeeNumber: r.employeeNumber,
@@ -381,6 +401,7 @@ async function computePreview(
   tx: TenantTransaction,
   companyId: string,
   draft: DraftRecord,
+  keyring: DataKeyring,
 ) {
   const memory = await loadMemory(tx);
   const cleaned = cleanSheet({
@@ -397,7 +418,7 @@ async function computePreview(
     ).rows.map((r) => r.n);
     assignGeneratedNumbers(cleaned, new Set(used));
   }
-  const existing = await loadExisting(tx, lookupKeys(cleaned));
+  const existing = await loadExisting(tx, lookupKeys(cleaned), keyring);
   const preview = buildPreview(cleaned, existing, draft.state);
   const digest = previewDigest({
     companyId,
@@ -536,6 +557,8 @@ const blockedMessages: Readonly<Record<string, string>> = {
   'in-payroll': 'Undo is no longer available because payroll already includes',
   changed:
     "Undo isn't available because these employees were changed after the import:",
+  linked:
+    "Undo isn't available because these employees now have a login, an invitation or details of their own. Archive them instead:",
 };
 
 export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
@@ -650,6 +673,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             tx,
             companyId,
             draft,
+            options.keyring,
           );
           return draftResponse(draft, preview, digest);
         },
@@ -674,6 +698,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             tx,
             companyId,
             draft,
+            options.keyring,
           );
           return draftResponse(draft, preview, digest);
         },
@@ -718,7 +743,12 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             revision: updated.revision,
             expiresAt: updated.expiresAt,
           };
-          const { preview, digest } = await computePreview(tx, companyId, next);
+          const { preview, digest } = await computePreview(
+            tx,
+            companyId,
+            next,
+            options.keyring,
+          );
           return draftResponse(next, preview, digest);
         },
       );
@@ -781,6 +811,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             tx,
             companyId,
             draft,
+            options.keyring,
           );
           if (digest !== body.previewDigest)
             throw new ApiError(
@@ -814,7 +845,10 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             await insertSalary(tx, create.salary);
             await tx.query(
               'INSERT INTO app.employee_payroll_details (company_id, employee_id, details) VALUES (app.current_company_id(), $1, $2::jsonb)',
-              [create.employee.id, JSON.stringify(create.details)],
+              [
+                create.employee.id,
+                JSON.stringify(sealDetails(options.keyring, create.details)),
+              ],
             );
             items.push({
               employeeId: create.employee.id,
@@ -907,12 +941,26 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
               if (current)
                 await tx.query(
                   'UPDATE app.employee_payroll_details SET details = $2::jsonb, version = version + 1 WHERE company_id = app.current_company_id() AND employee_id = $1',
-                  [target.id, JSON.stringify(update.details)],
+                  [
+                    target.id,
+                    JSON.stringify(
+                      sealDetails(
+                        options.keyring,
+                        update.details,
+                        current.details as unknown as Record<string, unknown>,
+                      ),
+                    ),
+                  ],
                 );
               else
                 await tx.query(
                   'INSERT INTO app.employee_payroll_details (company_id, employee_id, details) VALUES (app.current_company_id(), $1, $2::jsonb)',
-                  [target.id, JSON.stringify(update.details)],
+                  [
+                    target.id,
+                    JSON.stringify(
+                      sealDetails(options.keyring, update.details),
+                    ),
+                  ],
                 );
               before.details = current?.details ?? null;
             }
@@ -1093,7 +1141,18 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                JOIN app.payroll_run_employees re ON re.company_id = i.company_id AND re.employee_id = i.employee_id
                JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id
                WHERE i.company_id = b.company_id AND i.batch_id = b.id
-                 AND (i.action = 'created' OR r.created_at >= b.committed_at))) AS "undoAvailable"
+                 AND (i.action = 'created' OR r.created_at >= b.committed_at))
+             AND NOT EXISTS (
+               SELECT 1 FROM app.employee_import_batch_items i
+               WHERE i.company_id = b.company_id AND i.batch_id = b.id AND i.action = 'created'
+                 AND (EXISTS (SELECT 1 FROM app.company_memberships m
+                              WHERE m.company_id = i.company_id AND m.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.company_invitations v
+                              WHERE v.company_id = i.company_id AND v.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.employee_contact_details c
+                              WHERE c.company_id = i.company_id AND c.employee_id = i.employee_id)
+                   OR EXISTS (SELECT 1 FROM app.employee_profile_requests q
+                              WHERE q.company_id = i.company_id AND q.employee_id = i.employee_id)))) AS "undoAvailable"
            FROM app.employee_import_batches b
            WHERE b.company_id = app.current_company_id()
            ORDER BY b.committed_at DESC LIMIT 20`,
@@ -1225,9 +1284,14 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                 'This import changed. Reload before undoing it.',
               );
             const list = (outcome.employees ?? []).slice(0, 10).join(', ');
+            if (outcome.reason === 'linked' && list === '')
+              throw new ApiError(
+                409,
+                "Undo isn't available because records added since the import refer to these employees. Archive them instead.",
+              );
             throw new ApiError(
               409,
-              `${blockedMessages[outcome.reason ?? 'changed']} ${list}.`,
+              `${blockedMessages[outcome.reason ?? 'changed'] ?? blockedMessages.changed} ${list}.`,
             );
           }
           await appendSuccessfulAuditEvent(tx, principal, request.id, {

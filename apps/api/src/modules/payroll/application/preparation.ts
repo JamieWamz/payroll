@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { TenantTransaction } from '../../../infrastructure/database.js';
 import { ApiError } from '../../../routes/api-error.js';
+import type { DataKeyring } from '../../../shared/security/data-encryption.js';
+import {
+  isSealed,
+  openDetails,
+  sealedFields,
+} from '../../../shared/security/sensitive-fields.js';
 import {
   employeePayrollDetailsSchema,
   type EmployeePayrollDetails,
@@ -180,8 +186,19 @@ export function prorationProblem(rule: string): string {
       return 'the monthly amounts could not be allocated to this month. Review the employment, salary and component dates.';
   }
 }
+/** A one-off amount paid in this run only (ADR 0024). */
+export interface PayInputSnapshot {
+  id: string;
+  code: string;
+  kind: 'earning' | 'deduction';
+  amount: string;
+  description: string;
+}
+
 export interface PreparedInput extends PayrollCalculationInput {
   proration?: ProrationSnapshot;
+  /** One-off amounts in this run, unprorated; also in `compensation`. */
+  payInputs?: PayInputSnapshot[];
   identity: {
     employeeNumber: string;
     name: string;
@@ -216,6 +233,15 @@ interface HistoryRow {
   startsOn: string;
   endsOn: string;
   runId: string;
+  kind: 'regular' | 'off_cycle';
+}
+interface PayInputRow {
+  id: string;
+  employeeId: string;
+  code: string;
+  kind: 'earning' | 'deduction';
+  amount: string;
+  description: string;
 }
 interface CompensationSourceRow extends CompensationRow {
   employmentId: string;
@@ -261,6 +287,7 @@ async function loadPreparationSources(
   employeeIds: readonly string[],
   period: { startsOn: string; endsOn: string },
   year: string,
+  payrollPeriodId: string,
 ) {
   const employments = groupBy(
     (
@@ -304,36 +331,67 @@ async function loadPreparationSources(
   const history = groupBy(
     (
       await tx.query<HistoryRow>(
-        `SELECT re.employee_id AS "employeeId", re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId" FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = ANY($1::uuid[]) AND r.status = 'finalized' AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY re.employee_id, p.payment_date, r.id`,
+        `SELECT re.employee_id AS "employeeId", re.result_snapshot AS outcome, p.payment_date::text AS "paymentDate", p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", r.id AS "runId", p.kind FROM app.payroll_run_employees re JOIN app.payroll_runs r ON r.company_id = re.company_id AND r.id = re.payroll_run_id JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE re.company_id = app.current_company_id() AND re.employee_id = ANY($1::uuid[]) AND r.status = 'finalized' AND r.reversed_at IS NULL AND p.payment_date >= $2::date AND p.payment_date < $3::date ORDER BY re.employee_id, p.payment_date, r.id`,
         [employeeIds, `${year}-01-01`, `${Number(year) + 1}-01-01`],
       )
     ).rows,
     (row) => row.employeeId,
   );
-  return { employments, salaries, components, details, history };
+  const payInputs = groupBy(
+    (
+      await tx.query<PayInputRow>(
+        `SELECT id, employee_id AS "employeeId", code, kind, amount_minor_units::text AS amount, description FROM app.payroll_pay_inputs WHERE company_id = app.current_company_id() AND payroll_period_id = $2 AND employee_id = ANY($1::uuid[]) AND removed_at IS NULL ORDER BY employee_id, kind, code`,
+        [employeeIds, payrollPeriodId],
+      )
+    ).rows,
+    (row) => row.employeeId,
+  );
+  return { employments, salaries, components, details, history, payInputs };
+}
+
+/** First and last day of the calendar month holding `date`. */
+export function calendarMonth(date: string): {
+  startsOn: string;
+  endsOn: string;
+} {
+  const [year, month] = date.split('-').map(Number);
+  return {
+    startsOn: `${date.slice(0, 7)}-01`,
+    endsOn: new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10),
+  };
 }
 
 export function assertMonthlyPeriod(run: Pick<PayrollRun, 'payrollPeriod'>) {
   const p = run.payrollPeriod;
-  const [year, month] = p.period.startsOn.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(year!, month!, 0))
-    .toISOString()
-    .slice(0, 10);
+  const month = calendarMonth(p.period.startsOn);
+  if (p.kind === 'off_cycle') {
+    // An additional run (ADR 0024): one-off amounts inside one calendar
+    // month, paid in that month, after its regular payroll.
+    if (
+      p.period.endsOn > month.endsOn ||
+      p.paymentDate.slice(0, 7) !== p.period.startsOn.slice(0, 7)
+    )
+      throw new ApiError(
+        400,
+        'An additional payroll must fall within one calendar month and be paid in that month.',
+      );
+    return;
+  }
   if (
-    p.kind !== 'regular' ||
-    !p.period.startsOn.endsWith('-01') ||
-    p.period.endsOn !== lastDay ||
+    p.period.startsOn !== month.startsOn ||
+    p.period.endsOn !== month.endsOn ||
     p.paymentDate.slice(0, 7) !== p.period.startsOn.slice(0, 7)
   )
     throw new ApiError(
       400,
-      'Select a regular, full calendar month with a payment date in that month. Off-cycle periods are not supported; people who start or leave during the month are prorated within it.',
+      'Select a regular, full calendar month with a payment date in that month. People who start or leave during the month are prorated within it.',
     );
 }
 
 export async function prepareInputs(
   tx: TenantTransaction,
   run: Readonly<PayrollRun>,
+  keyring: DataKeyring,
 ): Promise<PreparedInput[]> {
   assertMonthlyPeriod(run);
   const p = run.payrollPeriod;
@@ -344,9 +402,19 @@ export async function prepareInputs(
     )
   ).rows[0]!;
   const method = await loadProrationMethod(tx);
+  const additional = p.kind === 'off_cycle';
+  const month = calendarMonth(p.period.startsOn);
   const inputs: PreparedInput[] = [];
   for (const chunk of inChunks(run.employeeIds)) {
-    const sources = await loadPreparationSources(tx, chunk, p.period, year);
+    // An additional run pays anyone employed during its month, including a
+    // leaver's final bonus, so employment is read for the whole month.
+    const sources = await loadPreparationSources(
+      tx,
+      chunk,
+      additional ? month : p.period,
+      year,
+      p.id,
+    );
     for (const employeeId of chunk)
       inputs.push(prepareInput(employeeId, sources));
   }
@@ -361,7 +429,7 @@ export async function prepareInputs(
     const employments = sources.employments.get(employeeId) ?? [];
     const e = employments[0];
     const label = e?.employeeNumber ?? employeeId;
-    if (!e || !payableEmployment(e.status, e.endsOn, p.period.endsOn))
+    if (!e || !payableEmployment(e.status, e.endsOn, month.endsOn))
       throw new ApiError(
         400,
         `${label}: no active employment falls in this month. Review employment dates or remove them from this payroll.`,
@@ -371,6 +439,17 @@ export async function prepareInputs(
         400,
         `${label}: more than one employment falls in this month. Pay each employment in a separate month or review the employment dates.`,
       );
+    const oneOff = (sources.payInputs.get(employeeId) ?? []).map(
+      (input): PayInputSnapshot => ({
+        id: input.id,
+        code: input.code,
+        kind: input.kind,
+        amount: input.amount,
+        description: input.description,
+      }),
+    );
+    if (additional)
+      return prepareAdditional(employeeId, e, label, oneOff, sources);
     const coveredFrom =
       e.startsOn > p.period.startsOn ? e.startsOn : p.period.startsOn;
     const coveredTo =
@@ -426,16 +505,167 @@ export async function prepareInputs(
         );
       throw error;
     }
+    const clash = oneOff.find((input) =>
+      allocation.components.some(
+        (c) => c.code === input.code && c.kind === input.kind,
+      ),
+    );
+    if (clash)
+      throw new ApiError(
+        400,
+        `${label}: the one-off ${clash.code} uses the same code as a regular ${clash.kind === 'earning' ? 'allowance' : 'deduction'} this month. Give the one-off amount its own code.`,
+      );
     if (allocation.employment.coveredDays === 0)
       throw new ApiError(
         400,
         `${label}: the employment covers no ${method === 'working-days' ? 'working days (Monday to Friday)' : 'days'} in this month, so there is nothing to pay. Remove them from this payroll.`,
       );
-    const details = employeePayrollDetailsSchema.parse(
-      sources.details.get(employeeId) ?? {},
-    );
+    const { details, context } = taxContext(employeeId, e, label, sources);
+    return {
+      ...baseInput(employeeId, e, details),
+      statutoryContext: context,
+      // The calculator stays pure: it receives the amounts allocated to this
+      // month, one per code, never the monthly rates. One-off amounts follow,
+      // unprorated.
+      compensation: [
+        ...allocation.components.map((c) => ({
+          componentId: parseEntityId(c.componentId, 'CompensationComponent'),
+          code: c.code,
+          kind: c.kind,
+          amount: money(c.amount),
+          effectivePeriod: {
+            startsOn: parseLocalDate(c.startsOn),
+            ...(c.endsOn ? { endsOn: parseLocalDate(c.endsOn) } : {}),
+          },
+        })),
+        ...oneOffCompensation(oneOff),
+      ],
+      proration: prorationSnapshot(allocation),
+      ...(oneOff.length ? { payInputs: oneOff } : {}),
+    };
+  }
+
+  function oneOffCompensation(oneOff: readonly PayInputSnapshot[]) {
+    return oneOff.map((input) => ({
+      componentId: parseEntityId(input.id, 'CompensationComponent'),
+      code: input.code,
+      kind: input.kind,
+      amount: money(BigInt(input.amount)),
+      effectivePeriod: {
+        startsOn: parseLocalDate(p.period.startsOn),
+        endsOn: parseLocalDate(p.period.endsOn),
+      },
+    }));
+  }
+
+  /** An additional run pays only its one-off amounts (ADR 0024). */
+  function prepareAdditional(
+    employeeId: (typeof run.employeeIds)[number],
+    e: EmploymentRow,
+    label: string,
+    oneOff: PayInputSnapshot[],
+    sources: Awaited<ReturnType<typeof loadPreparationSources>>,
+  ): PreparedInput {
+    if (!oneOff.length)
+      throw new ApiError(
+        400,
+        `${label}: has no one-off amounts in this additional payroll. Add a bonus, overtime or other amount, or remove them from this payroll.`,
+      );
     const history = sources.history.get(employeeId) ?? [];
-    if (history.some((h) => h.paymentDate >= p.paymentDate))
+    if (
+      !history.some(
+        (h) => h.kind === 'regular' && h.startsOn === month.startsOn,
+      )
+    )
+      throw new ApiError(
+        400,
+        `${label}: finalize this month's regular payroll before an additional payroll for the same month.`,
+      );
+    const { details, context } = taxContext(employeeId, e, label, sources);
+    return {
+      ...baseInput(employeeId, e, details),
+      statutoryContext: context,
+      compensation: oneOffCompensation(oneOff),
+      payInputs: oneOff,
+    };
+  }
+
+  function baseInput(
+    employeeId: (typeof run.employeeIds)[number],
+    e: EmploymentRow,
+    details: EmployeePayrollDetails,
+  ) {
+    return {
+      calculationVersion: 'ZAMBIA-MONTHLY-1' as CalculationVersion,
+      roundingPolicy: 'ZMW-2DP-HALF-UP' as RoundingPolicyIdentifier,
+      employee: { companyId: run.companyId, employeeId },
+      employment: {
+        employmentId: parseEntityId(e.id, 'Employment'),
+        employeeId,
+        effectivePeriod: {
+          startsOn: parseLocalDate(e.startsOn),
+          ...(e.endsOn ? { endsOn: parseLocalDate(e.endsOn) } : {}),
+        },
+      },
+      period: {
+        periodId: p.id,
+        startsOn: p.period.startsOn,
+        endsOn: p.period.endsOn,
+        paymentDate: p.paymentDate,
+      },
+      statutoryConfiguration: {
+        configurationId: run.statutoryConfigurationId,
+        effectivePeriod: run.statutoryConfiguration.effectivePeriod,
+        parameters: run.statutoryConfiguration.parameters,
+        sources: run.statutoryConfiguration.sources,
+        verificationStatus: 'verified' as const,
+        version: run.statutoryConfigurationVersion as ConfigurationVersion,
+      },
+      identity: {
+        employeeNumber: e.employeeNumber,
+        name: e.name,
+        positionTitle: e.positionTitle,
+        details,
+        companyName: company.name,
+        employerDetails: company.details ?? {},
+      },
+    };
+  }
+
+  /**
+   * Tax year so far and this month's NAPSA so far, from opening balances and
+   * finalized payroll. An additional run counts the same month's earlier
+   * finalized payroll, including a regular run paid on the same day.
+   */
+  function taxContext(
+    employeeId: (typeof run.employeeIds)[number],
+    e: EmploymentRow,
+    label: string,
+    sources: Awaited<ReturnType<typeof loadPreparationSources>>,
+  ) {
+    // ADR 0029: identifiers are validated in plain but kept in the snapshot
+    // exactly as stored (sealed), so preparing again gives the same
+    // fingerprint and the snapshot is protected at rest too.
+    const stored = (sources.details.get(employeeId) ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const details: EmployeePayrollDetails = {
+      ...employeePayrollDetailsSchema.parse(openDetails(keyring, stored)),
+      ...Object.fromEntries(
+        sealedFields
+          .filter((field) => isSealed(stored[field]))
+          .map((field) => [field, stored[field] as string]),
+      ),
+    };
+    const history = sources.history.get(employeeId) ?? [];
+    if (
+      history.some((h) =>
+        additional
+          ? h.paymentDate > p.paymentDate
+          : h.paymentDate >= p.paymentDate,
+      )
+    )
       throw new ApiError(
         409,
         `${label}: later payroll is already finalized. A correction workflow is required; historical tax cannot be silently rewritten.`,
@@ -548,58 +778,13 @@ export async function prepareInputs(
         `${label}: cumulative PAYE is negative; review imported tax balances.`,
       );
     return {
-      calculationVersion: 'ZAMBIA-MONTHLY-1' as CalculationVersion,
-      roundingPolicy: 'ZMW-2DP-HALF-UP' as RoundingPolicyIdentifier,
-      employee: { companyId: run.companyId, employeeId },
-      employment: {
-        employmentId: parseEntityId(e.id, 'Employment'),
-        employeeId,
-        effectivePeriod: {
-          startsOn: parseLocalDate(e.startsOn),
-          ...(e.endsOn ? { endsOn: parseLocalDate(e.endsOn) } : {}),
-        },
-      },
-      period: {
-        periodId: p.id,
-        startsOn: p.period.startsOn,
-        endsOn: p.period.endsOn,
-        paymentDate: p.paymentDate,
-      },
-      statutoryConfiguration: {
-        configurationId: run.statutoryConfigurationId,
-        effectivePeriod: run.statutoryConfiguration.effectivePeriod,
-        parameters: run.statutoryConfiguration.parameters,
-        sources: run.statutoryConfiguration.sources,
-        verificationStatus: 'verified',
-        version: run.statutoryConfigurationVersion as ConfigurationVersion,
-      },
-      statutoryContext: {
+      details,
+      context: {
         taxableIncomeBeforePeriod: money(taxable),
         payeBeforePeriod: money(paye),
         napsaEmployeeContributionBeforePeriod: money(napsaEmployee),
         napsaEmployerContributionBeforePeriod: money(napsaEmployer),
         napsaEarningsBeforePeriod: money(napsaEarnings),
-      },
-      // The calculator stays pure: it receives the amounts allocated to this
-      // month, one per code, never the monthly rates.
-      compensation: allocation.components.map((c) => ({
-        componentId: parseEntityId(c.componentId, 'CompensationComponent'),
-        code: c.code,
-        kind: c.kind,
-        amount: money(c.amount),
-        effectivePeriod: {
-          startsOn: parseLocalDate(c.startsOn),
-          ...(c.endsOn ? { endsOn: parseLocalDate(c.endsOn) } : {}),
-        },
-      })),
-      proration: prorationSnapshot(allocation),
-      identity: {
-        employeeNumber: e.employeeNumber,
-        name: e.name,
-        positionTitle: e.positionTitle,
-        details,
-        companyName: company.name,
-        employerDetails: company.details ?? {},
       },
     };
   }

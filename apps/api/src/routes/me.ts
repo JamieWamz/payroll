@@ -1,3 +1,8 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import {
+  openDetails,
+  openSnapshotIdentity,
+} from '../shared/security/sensitive-fields.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 
@@ -39,6 +44,7 @@ export const payslipNotFound = 'Payslip not found.';
  */
 export async function loadOwnPayslipEntries(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   payslipId?: string,
 ): Promise<
   {
@@ -63,6 +69,7 @@ export async function loadOwnPayslipEntries(
      WHERE line.company_id = app.current_company_id()
        AND line.employee_id = app.current_employee_id()
        AND run.status = 'finalized'
+       AND run.reversed_at IS NULL
        AND ($1::uuid IS NULL OR line.id = $1::uuid)
      ORDER BY period.payment_date DESC, line.id`,
     [payslipId ?? null],
@@ -70,16 +77,17 @@ export async function loadOwnPayslipEntries(
   return rows.rows.map((row) => ({
     id: row.id,
     code: row.code,
-    input: decode<PreparedInput>(row.input),
+    input: openSnapshotIdentity(keyring, decode<PreparedInput>(row.input)),
     outcome: decode<PayrollCalculationOutcome>(row.outcome),
   }));
 }
 
 export async function loadOwnPayslips(
   tx: TenantTransaction,
+  keyring: DataKeyring,
   payslipId?: string,
 ): Promise<EmployeePayslip[]> {
-  return (await loadOwnPayslipEntries(tx, payslipId)).map((entry) =>
+  return (await loadOwnPayslipEntries(tx, keyring, payslipId)).map((entry) =>
     toEmployeePayslip(entry.id, entry.input, entry.outcome),
   );
 }
@@ -101,6 +109,7 @@ interface OwnEmployee {
 export const meRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/me',
@@ -148,6 +157,115 @@ export const meRoutes: FastifyPluginAsync<{
     },
   );
 
+  // Data Protection Act 2021 right of access (ADR 0031): everything the
+  // company holds about the caller as an employee, in one JSON file. Only
+  // their own rows, filtered here and by RLS; identifiers are opened.
+  app.get(
+    '/companies/:companyId/me/data-export',
+    { config: { permission: 'self.profile.view' } },
+    async (request, reply) => {
+      const { companyId } = parse(companyParams, request.params);
+      parse(noQuery, request.query);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'self.profile.view',
+        },
+        async (tx, principal) => {
+          const own = async <T extends object>(sql: string) =>
+            (await tx.query<T>(sql)).rows;
+          const employee = (
+            await own<Record<string, unknown>>(
+              `SELECT employee_number AS "employeeNumber", given_name AS "givenName",
+                      middle_name AS "middleName", family_name AS "familyName", status,
+                      created_at AS "createdAt"
+               FROM app.employees
+               WHERE company_id = app.current_company_id() AND id = app.current_employee_id()`,
+            )
+          )[0];
+          if (!employee)
+            throw new ApiError(
+              404,
+              'Your login is not linked to an employee record. Ask HR to link it.',
+            );
+          const details = (
+            await own<{ details: unknown }>(
+              `SELECT details FROM app.employee_payroll_details
+               WHERE company_id = app.current_company_id() AND employee_id = app.current_employee_id()`,
+            )
+          )[0];
+          const permissions =
+            principal.permissionIdentifiers as readonly string[];
+          const payslips = permissions.includes('self.payslips.view')
+            ? (await loadOwnPayslips(tx, options.keyring)).map(
+                toEmployeePayslipSummary,
+              )
+            : [];
+          const exported = {
+            exportedAt: new Date().toISOString(),
+            note: 'Your personal data held by your employer in ZamPayroll. Finalized payslips are kept as issued; ask HR to correct anything that is wrong.',
+            employee,
+            employments: await own(
+              `SELECT position_title AS "positionTitle", starts_on::text AS "startsOn",
+                      ends_on::text AS "endsOn"
+               FROM app.employments
+               WHERE company_id = app.current_company_id() AND employee_id = app.current_employee_id()
+               ORDER BY starts_on`,
+            ),
+            payrollDetails: details
+              ? openDetails(options.keyring, details.details)
+              : null,
+            contactDetails:
+              (
+                await own(
+                  `SELECT phone, personal_email AS "personalEmail", address,
+                          town, province, kin1_name AS "kin1Name", kin1_relationship AS "kin1Relationship",
+                          kin1_phone AS "kin1Phone", kin2_name AS "kin2Name",
+                          kin2_relationship AS "kin2Relationship", kin2_phone AS "kin2Phone"
+                   FROM app.employee_contact_details
+                   WHERE company_id = app.current_company_id() AND employee_id = app.current_employee_id()`,
+                )
+              )[0] ?? null,
+            leaveRequests: await own(
+              `SELECT r.starts_on::text AS "startsOn", r.ends_on::text AS "endsOn",
+                      r.half_days AS "halfDays", r.reason, r.status, r.decision_note AS "decisionNote",
+                      t.name AS "leaveType"
+               FROM app.leave_requests r
+               JOIN app.leave_types t ON t.company_id = r.company_id AND t.id = r.leave_type_id
+               WHERE r.company_id = app.current_company_id() AND r.employee_id = app.current_employee_id()
+               ORDER BY r.starts_on`,
+            ),
+            sharedDocuments: await own(
+              `SELECT title, category, file_name AS "fileName", uploaded_at AS "uploadedAt",
+                      acknowledged_at AS "acknowledgedAt"
+               FROM app.employee_documents
+               WHERE company_id = app.current_company_id() AND employee_id = app.current_employee_id()
+                 AND shared_with_employee AND removed_at IS NULL
+               ORDER BY uploaded_at`,
+            ),
+            payslips,
+          };
+          const employeeId = (
+            await own<{ id: string }>('SELECT app.current_employee_id() AS id')
+          )[0]!.id;
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'employee.data-exported',
+            targetType: 'employee',
+            targetId: employeeId,
+          });
+          return exported;
+        },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .header('content-disposition', 'attachment; filename="my-data.json"')
+        .send(result);
+    },
+  );
+
   app.get(
     '/companies/:companyId/me/payslips',
     { config: { permission: 'self.payslips.view' } },
@@ -162,7 +280,10 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) => (await loadOwnPayslips(tx)).map(toEmployeePayslipSummary),
+        async (tx) =>
+          (await loadOwnPayslips(tx, options.keyring)).map(
+            toEmployeePayslipSummary,
+          ),
       );
       return reply.header('cache-control', 'no-store').send({ items });
     },
@@ -182,7 +303,8 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) => (await loadOwnPayslips(tx, payslipId))[0],
+        async (tx) =>
+          (await loadOwnPayslips(tx, options.keyring, payslipId))[0],
       );
       if (!payslip) throw new ApiError(404, payslipNotFound);
       return reply.header('cache-control', 'no-store').send(payslip);
@@ -204,7 +326,9 @@ export const meRoutes: FastifyPluginAsync<{
           permission: 'self.payslips.view',
         },
         async (tx, principal) => {
-          const found = (await loadOwnPayslipEntries(tx, payslipId))[0];
+          const found = (
+            await loadOwnPayslipEntries(tx, options.keyring, payslipId)
+          )[0];
           if (!found) throw new ApiError(404, payslipNotFound);
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
             eventType: 'payroll.document-downloaded',

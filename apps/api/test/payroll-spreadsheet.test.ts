@@ -64,8 +64,23 @@ describe('minimal .xlsx writer', () => {
   });
 
   it('refuses amounts that are not exact two-place decimal strings', () => {
-    for (const amount of ['1.5', '1e3', '01.00', '-1.00', '1,000.00', ''])
+    for (const amount of [
+      '1.5',
+      '1e3',
+      '01.00',
+      '--1.00',
+      '-01.00',
+      '+1.00',
+      '1,000.00',
+      '',
+    ])
       expect(() => xlsx('S', [[{ amount }]]), amount).toThrow();
+  });
+
+  it('writes a negative difference as exact right-aligned text (ADR 0023)', () => {
+    const sheet = sheetOf(xlsx('S', [[{ amount: '-0.50' }]]));
+    expect(sheet).toContain('s="2"');
+    expect(sheet).toContain('>-0.50<');
   });
 
   it('is a complete, deterministic package with no external links', () => {

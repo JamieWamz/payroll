@@ -66,6 +66,13 @@ describe.runIf(url && migrationUrl)(
         try {
           await client.query('BEGIN');
           for (const table of [
+            'payslip_deliveries',
+            'payroll_comparisons',
+            'payroll_pay_inputs',
+            'leave_requests',
+            'leave_adjustments',
+            'leave_types',
+            'employee_documents',
             'operations_settings',
             'payroll_filing_events',
             'payroll_run_components',
@@ -385,6 +392,40 @@ describe.runIf(url && migrationUrl)(
       const old = await success('GET', `/payroll-runs/${runId}`);
       expect(old.body).toContain('Test Employee');
       expect(old.body).not.toContain('Changed Employee');
+
+      // P30: the run view pages its people; totals still cover everyone.
+      expect(old.json()).toMatchObject({
+        employeeCount: 1,
+        page: { offset: 0, limit: 50, sort: 'name', matching: 1 },
+      });
+      const none = (
+        await success('GET', `/payroll-runs/${runId}?search=nobody-here`)
+      ).json<{
+        employees: unknown[];
+        page: { matching: number };
+        totals: { netPay: { amount: string } };
+      }>();
+      expect(none.employees).toEqual([]);
+      expect(none.page.matching).toBe(0);
+      expect(none.totals.netPay.amount).toBe('11004.00');
+      const found = (
+        await success(
+          'GET',
+          `/payroll-runs/${runId}?search=test%20emp&sort=net-pay&limit=10`,
+        )
+      ).json<{ employees: { id: string }[] }>();
+      expect(found.employees.map((e) => e.id)).toEqual([employeeId]);
+      expect(
+        (await call('GET', `/payroll-runs/${runId}?limit=500`)).statusCode,
+      ).toBe(400);
+      expect(
+        (await call('GET', `/payroll-runs/${runId}?employeeId=x`)).statusCode,
+      ).toBe(400);
+      const overview = (await success('GET', '/payroll-overview')).json<{
+        latest: Record<string, unknown>;
+      }>();
+      expect(overview.latest).toMatchObject({ employeeCount: 1 });
+      expect(overview.latest).not.toHaveProperty('employees');
     });
     it('generates valid PDFs, reconciling CSV schedules and truthful filing transitions', async () => {
       const pdf = await success(

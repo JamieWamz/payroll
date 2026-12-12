@@ -126,8 +126,11 @@ timings and the row-count comparison.
 
 ## 3. Rotating `DATA_ENCRYPTION_KEY`
 
-`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets and
-the one-time tokens in pending outbox emails with AES-256-GCM. Each ciphertext
+`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets,
+the one-time tokens in pending outbox emails and, since ADR 0029, employees'
+NRC, TPIN and bank account numbers, with AES-256-GCM. **Losing every copy of a
+key loses those identifiers**: keep the keys in the secrets manager with a
+backup separate from the database backups. Each ciphertext
 starts with its key id, and the keyring
 (`apps/api/src/shared/security/data-encryption.ts`) decrypts with any key it
 holds while encrypting only with the current one.
@@ -146,13 +149,20 @@ keys that may still be needed for decryption. To rotate:
    sets up two-step sign-in again**; there is no re-encryption job yet
    (docs/workstreams/d.md). Find remaining users of a key id as the database
    admin: `SELECT count(*) FROM app.mfa_totp_credentials WHERE secret_ciphertext LIKE 'k1.%';`
-4. Remove the old key only when that count is zero (or after asking those
+   Sealed employee identifiers also keep their key id until the employee's
+   details are saved again:
+   `SELECT count(*) FROM app.employee_payroll_details WHERE details::text LIKE '%enc:v1:k1.%';`
+   Finalized payroll snapshots are never rewritten, so **a key that sealed any
+   finalized payroll must stay in `DATA_ENCRYPTION_PREVIOUS_KEYS` for as long
+   as that payroll is kept** (check `app.payroll_run_employees.input_snapshot`
+   the same way).
+4. Remove the old key only when those counts are zero (or after asking those
    users to set up two-step sign-in again).
 
 If a key is **compromised**, rotate as above, then ask every user with a TOTP
 credential under the old key id to set it up again, and revoke their sessions
 (section 4). Removing a key without that makes those users' two-step sign-in
-fail, and the only recovery today is a database operator (P7).
+fail; those users recover through section 8.
 
 ## 4. Revoking sessions in an incident
 
@@ -251,3 +261,30 @@ FROM app.email_outbox WHERE status <> 'sent' ORDER BY created_at LIMIT 20;
 - **Outer OCI Nginx**: its own access log, by default with client IP and full
   URL; configure its format and rotation on the VM.
 - **Audit trail**: `app.audit_events` in the database, not in logs.
+
+## 8. Two-step sign-in recovery (ADR 0030)
+
+Use this only when someone has lost both their authenticator and their
+recovery codes. Never reset on the strength of an email or a phone call alone.
+
+1. **Open a case** in the support log with a reference such as
+   `CASE-2026-0042`. Record what was checked, not the documents themselves.
+2. **Check identity**:
+   - a video call with the person showing their NRC, matching the name on
+     the account;
+   - a call-back to the company's phone number on record (not one the caller
+     gives you);
+   - for an **Owner**, also a second company signatory on the call, or the
+     company's PACRA registration naming them as director.
+3. **Reset** from the operator machine with the operator connection:
+   ```sh
+   npm run access:workspace --workspace @zampayroll/api -- reset-two-step \
+     --email person@example.com --reference CASE-2026-0042 --confirm identity-checked
+   ```
+   It removes the two-step credential, uses up old recovery codes, signs the
+   person out everywhere, writes the case reference to their companies' audit
+   logs and emails them.
+4. **Tell the person** to sign in and set up two-step sign-in again at once,
+   and to store the new recovery codes safely. If they also lost the password,
+   they use **Forgot password** first.
+5. Close the case.

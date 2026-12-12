@@ -9,6 +9,12 @@ export const notificationKinds = [
   'profile.change-requested',
   'profile.change-approved',
   'profile.change-rejected',
+  'leave.requested',
+  'leave.approved',
+  'leave.rejected',
+  'leave.cancelled',
+  'payslip.ready',
+  'document.shared',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
@@ -52,6 +58,8 @@ export async function membersWithPermission(
        ON permission.role_code = role.code
      WHERE membership.company_id = app.current_company_id()
        AND membership.status = 'active'
+       AND (membership.access_expires_at IS NULL
+            OR membership.access_expires_at > statement_timestamp())
        AND membership.id <> $2
        AND permission.permission_key = $1`,
     [permission, exceptMembershipId],

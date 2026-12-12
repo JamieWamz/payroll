@@ -28,18 +28,60 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
 6. Finalize after confirming review. Source changes invalidate the review and
    require recalculation. Missing employee or employer statutory identifiers block
    finalization. Company mutations share a transaction lock with finalization.
-7. Generate payslips, payroll registers, statutory working schedules and payment
+7. Finalizing tells everyone with a login, in the app and by email, that their
+   payslip is ready ([ADR 0028](decisions/0028-payslip-notices.md)); the email
+   has no pay figures. **Payslip notices** on the run shows who was told and
+   sends again where email failed or once someone has joined.
+8. Generate payslips, payroll registers, statutory working schedules and payment
    instructions from the finalized record. Subsequent employee edits do not alter
    those documents. PDF fonts are bundled with the API, including its Docker image.
 
 Draft and calculated payroll can be cancelled with a reason. Evidence is retained
 and frozen, and another run can use that period. Finalized records cannot be
-cancelled, recalculated or overwritten. Corrections/reversals require a separate
-settlement design; do not mutate the database to simulate one.
+cancelled, recalculated or overwritten.
 
-This orchestration supports regular, full calendar months paid during that month.
-Off-cycle periods and gratuity previews remain available, but are not posted by
-the monthly payroll orchestrator. Missing cumulative history is still rejected.
+**Correcting finalized payroll** ([ADR 0025](decisions/0025-reversing-finalized-payroll.md)):
+
+- If it was **not filed** and no later payroll builds on it, an Owner or
+  Administrator can open it and use **Reverse finalized payroll** with a reason.
+  Nothing is deleted: the run is kept and marked reversed, its register stays
+  downloadable, and it can no longer be paid, filed or sent as payslips. Run the
+  month again for the corrected amounts. Recover any money already paid first.
+- If it was **filed**, or a later month was calculated on top of it, it stays.
+  Correct the difference in the next payroll (or an additional payroll) with
+  one-off amounts: arrears as a payment, an overpayment as a deduction.
+  Cumulative PAYE then settles the tax.
+
+This orchestration supports regular, full calendar months paid during that month,
+and additional payrolls (below). Gratuity previews are not posted by the payroll
+orchestrator. Missing cumulative history is still rejected.
+
+### Bonuses, overtime and other one-off amounts
+
+On a run that is not finalized, **One-off amounts** adds a payment (for example
+BONUS or OVERTIME) or a deduction for one person in this payroll only, paid in
+full ([ADR 0024](decisions/0024-one-off-pay-and-additional-runs.md)). A payment
+code needs its PAYE, NAPSA and NHIMA treatment in the verified statutory rules;
+calculate again after any change. Amounts freeze when the run is finalized.
+
+To pay a bonus after the month's payroll is finalized, add an **Off-cycle**
+period inside that month in **Payroll periods**, then **Run payroll** and choose
+it as an additional payroll. Pick who gets an amount, add the amounts, and
+calculate: PAYE is cumulative with the regular run and NAPSA respects the monthly
+cap. Arrears that ZRA spreads back over earlier months (S6) are not supported.
+
+## Compare with your previous payroll
+
+Open a calculated, approved or finalized run and use **Compare with your
+previous payroll** ([ADR 0023](decisions/0023-previous-payroll-comparison.md)).
+Upload the payroll your old system produced for the same month (Excel, CSV,
+Word or PDF). Each person is matched by employee number, or by a unique name,
+and gross pay, PAYE, NAPSA, NHIMA, net pay and basic salary are compared to
+the ngwee. The list starts with the people to check; **Download Excel report**
+or **Download CSV** gives every line with totals. Change the columns if a
+heading was not recognised. Only Payroll Managers, Administrators and Owners
+upload; anyone who can see payroll can view and download. The uploaded file is
+cleared after 30 days.
 
 ## Partial months: starters, leavers and pay changes
 
@@ -350,6 +392,37 @@ wrong employee numbers end an employee invitation; send a new one.
 payroll is approved or finalized, when an employee asks to change their
 details, and when that change is decided. Emails are queued with the change that
 causes them and retried up to five times.
+
+## Temporary access for an implementation partner
+
+To let someone set the company up remotely, invite them in **Team** with the
+role the work needs, then open **Temporary access** on their row and choose the
+day access ends (at most 30 days ahead). Access stops by itself on that day; you
+can suspend them earlier or remove the limit
+([ADR 0032](decisions/0032-temporary-access.md)). Everything they do is in the
+audit log under their own name.
+
+## Leave
+
+**People → Leave** ([ADR 0026](decisions/0026-leave.md)) lists requests waiting for
+a decision. HR Managers, Managers, Administrators and Owners approve or decline
+them, never their own; approved leave can be cancelled with a reason. HR adds
+the company's leave types (paid or unpaid, days each year or no limit, earned at
+the start of the year or month by month) and adjusts a person's balance for
+carried-over or agreed days. Nothing is prefilled from the Employment Code Act
+until S11 is confirmed. Employees ask for leave, see balances and withdraw
+pending requests in **My Work**. Only Monday to Friday count; public holidays are
+not deducted. Leave does not change pay by itself: deduct unpaid leave as a
+one-off amount in the payroll.
+
+## Employee documents
+
+**People → (person) → Documents** keeps PDF, PNG or JPEG files up to 5 MB with the
+record ([ADR 0027](decisions/0027-employee-documents.md)). HR chooses whether the
+employee sees a document in **My Work** and can ask them to confirm they read it.
+Files are checked by content, PDFs with scripts or attachments are refused, and
+downloads are always attachments; no virus scanner is connected. Removing a
+document deletes the file and keeps a note of it.
 
 ## 2026 monthly statutory starting point
 

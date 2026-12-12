@@ -1,3 +1,5 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import { openSnapshotIdentity } from '../shared/security/sensitive-fields.js';
 import {
   exportTemplateSchema,
   renderExportPreview,
@@ -48,7 +50,8 @@ import { appendSuccessfulAuditEvent } from './audit.js';
 export async function finalizedEntries(
   tx: TenantTransaction,
   runId: string,
-  options: { bankDetails?: boolean } = {},
+  keyring: DataKeyring,
+  options: { bankDetails?: boolean; allowReversed?: boolean } = {},
 ) {
   const loaded = await loadRun(tx, runId);
   if (loaded.run.status !== 'finalized')
@@ -56,8 +59,16 @@ export async function finalizedEntries(
       409,
       'Finalize payroll before generating documents or filing records.',
     );
+  // ADR 0025: a reversed run is kept as a record but is never paid, filed
+  // or sent as payslips again. Only its register stays downloadable.
+  if (loaded.record.reversedAt && options.allowReversed !== true)
+    throw new ApiError(
+      409,
+      'This payroll was reversed, so it can no longer be paid, filed or sent as payslips. Its payroll register stays available for your records.',
+    );
   const entries: DocumentEntry[] = loaded.employees.map((e) => ({
-    input: decode<PreparedInput>(e.input),
+    // ADR 0029: identifiers are sealed in the snapshot; open them here only.
+    input: openSnapshotIdentity(keyring, decode<PreparedInput>(e.input)),
     outcome: decode<PayrollCalculationOutcome>(e.outcome),
   }));
   return {
@@ -135,6 +146,7 @@ export function sendDownload(
 export const payrollDocumentRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/payroll-runs/:runId/template-export/:templateId',
@@ -165,7 +177,9 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           // A layout with account, bank or branch codes is a payment file.
           const bankDetails = templateHasBankFields(template);
           if (bankDetails) requirePaymentExport(principal);
-          const data = await finalizedEntries(tx, runId, { bankDetails });
+          const data = await finalizedEntries(tx, runId, options.keyring, {
+            bankDetails,
+          });
           const rows = data.entries.map(({ input: i, outcome: o }) => ({
             employeeNumber: i.identity.employeeNumber,
             employeeName: i.identity.name,
@@ -258,7 +272,9 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
         },
         async (tx, principal) => {
           // No bank details: none of these documents is a payment file.
-          const data = await finalizedEntries(tx, runId);
+          const data = await finalizedEntries(tx, runId, options.keyring, {
+            allowReversed: kind === 'register',
+          });
           if (query.employeeId)
             data.entries = data.entries.filter(
               (e) => e.input.employee.employeeId === query.employeeId,
@@ -317,7 +333,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           permission: 'payments.export',
         },
         async (tx, principal) => {
-          const data = await finalizedEntries(tx, runId, {
+          const data = await finalizedEntries(tx, runId, options.keyring, {
             bankDetails: true,
           });
           if (
@@ -366,7 +382,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           permission: 'payments.export',
         },
         async (tx, principal) => {
-          const data = await finalizedEntries(tx, runId, {
+          const data = await finalizedEntries(tx, runId, options.keyring, {
             bankDetails: true,
           });
           await appendSuccessfulAuditEvent(tx, principal, request.id, {
@@ -403,7 +419,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           permission: 'reports.view',
         },
         async (tx) => {
-          const data = await finalizedEntries(tx, runId);
+          const data = await finalizedEntries(tx, runId, options.keyring);
           const items = (
             await tx.query(
               `SELECT f.id,f.authority,f.status,f.reference,f.notes,f.created_at AS "createdAt",f.recorded_by_membership_id AS "recordedBy" FROM app.payroll_filing_events f WHERE company_id=app.current_company_id() AND payroll_run_id=$1 ORDER BY created_at DESC,id DESC`,
@@ -463,7 +479,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
           requireCsrf: true,
         },
         async (tx, principal) => {
-          const data = await finalizedEntries(tx, runId);
+          const data = await finalizedEntries(tx, runId, options.keyring);
           const previous = (
             await tx.query<{ id: string; status: string }>(
               `SELECT id,status FROM app.payroll_filing_events WHERE company_id=app.current_company_id() AND payroll_run_id=$1 AND authority=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
@@ -574,7 +590,7 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
         async (tx, principal) => {
           const rows = (
             await tx.query<{ input: unknown; outcome: unknown }>(
-              `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
+              `SELECT e.input_snapshot AS input,e.result_snapshot AS outcome FROM app.payroll_run_employees e JOIN app.payroll_runs r ON r.company_id=e.company_id AND r.id=e.payroll_run_id JOIN app.payroll_periods p ON p.company_id=r.company_id AND p.id=r.payroll_period_id WHERE e.company_id=app.current_company_id() AND r.status='finalized' AND r.reversed_at IS NULL AND p.payment_date >= $1::date AND p.payment_date < $2::date ORDER BY p.payment_date,e.employee_id`,
               [`${year}-01-01`, `${year + 1}-01-01`],
             )
           ).rows;
@@ -596,7 +612,10 @@ export const payrollDocumentRoutes: FastifyPluginAsync<{
             }
           >();
           for (const row of rows) {
-            const i = decode<PreparedInput>(row.input);
+            const i = openSnapshotIdentity(
+              options.keyring,
+              decode<PreparedInput>(row.input),
+            );
             const o = decode<PayrollCalculationOutcome>(row.outcome);
             const v = grouped.get(o.employeeId) ?? {
               number: i.identity.employeeNumber,

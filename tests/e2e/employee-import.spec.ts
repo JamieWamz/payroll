@@ -6,6 +6,8 @@ import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
 import { buildDocx } from '../../apps/api/test/fixtures/import/build-documents.js';
+import { createDataKeyring } from '../../apps/api/src/shared/security/data-encryption.js';
+import { openValue } from '../../apps/api/src/shared/security/sensitive-fields.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -210,9 +212,17 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
       expect(rows.rows.find((r) => r.number === 'EMP-001')?.title).toBe(
         'Deputy Head',
       );
-      expect(rows.rows.find((r) => r.number === 'EMP-002')?.account).toBe(
-        '0001234568',
+      // ADR 0029: account numbers are sealed at rest; open with the
+      // server's key (the e2e runner loads the same .env).
+      const keyring = createDataKeyring(
+        process.env['DATA_ENCRYPTION_KEY'],
+        (process.env['DATA_ENCRYPTION_PREVIOUS_KEYS'] ?? '')
+          .split(',')
+          .filter(Boolean),
       );
+      const stored = rows.rows.find((r) => r.number === 'EMP-002')?.account;
+      expect(stored).toMatch(/^enc:v1:/);
+      expect(openValue(keyring, 'accountNumber', stored)).toBe('0001234568');
       expect(rows.rows.find((r) => r.number === 'EMP-003')).toBeUndefined();
     } finally {
       await pool.end();

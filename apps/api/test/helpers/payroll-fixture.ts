@@ -9,7 +9,7 @@ import { testStatutoryConfiguration } from './test-statutory-configuration.js';
  * test-statutory-configuration.ts, never defaults.
  */
 export type ApiCall = (
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   path: string,
   payload?: Record<string, unknown>,
 ) => Promise<{
@@ -36,6 +36,8 @@ async function expectStatus(
 export async function preparePayrollCompany(
   call: ApiCall,
   year: string,
+  /** Extra earning codes and their treatments (test values, not rules). */
+  extraTreatments: Record<string, unknown> = {},
 ): Promise<{ configurationId: string }> {
   await expectStatus(
     call,
@@ -58,6 +60,7 @@ export async function preparePayrollCompany(
   parameters.componentTreatments = {
     ...parameters.componentTreatments,
     HOUSING: { paye: 'taxable', napsa: 'included', nhima: 'excluded' },
+    ...extraTreatments,
   };
   const configurationId = (
     await expectStatus(

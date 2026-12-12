@@ -235,6 +235,32 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     ]);
   });
 
+  it('exports the employee’s own data for the Data Protection Act right of access', async () => {
+    const response = await read(companyA, '/me/data-export', employeeA1);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers['content-disposition']).toContain('my-data.json');
+    const data = response.json<{
+      employee: { employeeNumber: string };
+      payslips: { id: string }[];
+      employments: unknown[];
+    }>();
+    expect(data.payslips.map((p) => p.id)).toEqual([lines[`${a1}:JAN-2026`]]);
+    expect(data.employments.length).toBeGreaterThan(0);
+    // Nothing about anyone else.
+    const other = (
+      await migrator.query<{ number: string }>(
+        'SELECT employee_number AS number FROM app.employees WHERE id = $1',
+        [a2],
+      )
+    ).rows[0]!.number;
+    expect(response.body).not.toContain(other);
+    const audit = await migrator.query(
+      `SELECT 1 FROM app.audit_events WHERE company_id = $1 AND event_type = 'employee.data-exported' AND target_id = $2`,
+      [companyA, a1],
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
   it('shows the payslip detail without employer contributions or identifiers', async () => {
     const response = await read(
       companyA,

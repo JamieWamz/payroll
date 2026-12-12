@@ -422,6 +422,27 @@ describe.runIf(url && migrationUrl)('partial-month proration', () => {
       employment: { coveredDays: 14 },
     });
 
+    // P30: pages of people, sorted on the server.
+    const numbers = async (query: string) =>
+      (await ok('GET', `/payroll-runs/${runId}?${query}`, undefined, 200))
+        .json<View & { page: { matching: number } }>()
+        .employees.map((e) => e.identity.employeeNumber);
+    expect(await numbers('sort=number&limit=2')).toEqual(['P-001', 'P-002']);
+    expect(await numbers('sort=number&limit=2&offset=2')).toEqual([
+      'P-003',
+      'P-004',
+    ]);
+    const byNet = await numbers('sort=net-pay');
+    expect(byNet).toHaveLength(4);
+    const nets = w.employees
+      .map(
+        (e) =>
+          [e.identity.employeeNumber, Number(e.outcome.netPay.amount)] as const,
+      )
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    expect(byNet[0]).toBe(nets[0]![0]);
+    expect(await numbers('search=p-003')).toEqual(['P-003']);
+
     // Changing the setting after review makes approval stale.
     await ok(
       'PUT',

@@ -474,3 +474,25 @@ function calculationMismatch(rule: string): DomainError {
     { entity: 'PayrollRun', rule },
   );
 }
+
+/**
+ * ADR 0025: who may reverse finalized payroll. The database trigger enforces
+ * the same rules (and payroll.reverse); keep them in sync.
+ */
+export function assertPayrollRunReversible(
+  run: {
+    readonly status: PayrollRun['status'];
+    readonly finalizedByMembershipId: string | null;
+    readonly cancelled: boolean;
+    readonly reversed: boolean;
+  },
+  reversedByMembershipId: string,
+  reason: string,
+): void {
+  if (run.status !== 'finalized' || run.cancelled)
+    throw invalidRun('only_finalized_run_can_be_reversed');
+  if (run.reversed) throw invalidRun('run_already_reversed');
+  if (reason.trim().length < 10) throw invalidRun('reversal_reason_too_short');
+  if (run.finalizedByMembershipId === reversedByMembershipId)
+    throw invalidRun('finalizer_cannot_reverse');
+}

@@ -111,6 +111,54 @@ export async function uploadFile<T>(
   return (await response.json()) as T;
 }
 
+/**
+ * Uploads an employee document (ADR 0027). The server checks the content;
+ * the declared type only selects the body parser.
+ */
+export async function uploadDocument(
+  path: string,
+  file: File,
+  csrf: string,
+  details: {
+    title: string;
+    category: string;
+    share: boolean;
+    acknowledge: boolean;
+  },
+): Promise<{ id: string }> {
+  const response = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      accept: 'application/json',
+      'content-type': file.type || 'application/octet-stream',
+      'x-csrf-token': csrf,
+      'x-file-name': encodeURIComponent(file.name.slice(0, 150)),
+      'x-document-title': encodeURIComponent(details.title.slice(0, 120)),
+      'x-document-category': details.category,
+      'x-document-share': String(details.share),
+      'x-document-acknowledge': String(details.share && details.acknowledge),
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    if (response.status === 401)
+      window.dispatchEvent(new Event('payroll-session-expired'));
+    throw new RequestError(
+      payload.message ??
+        (response.status === 413
+          ? 'Documents can be at most 5 MB.'
+          : `Upload failed (${response.status})`),
+      response.status,
+    );
+  }
+  return (await response.json()) as { id: string };
+}
+
 export function message(error: unknown): string {
   return error instanceof Error
     ? error.message

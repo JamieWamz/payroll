@@ -19,6 +19,7 @@ export const permissions = [
   'payroll.create',
   'payroll.approve',
   'payroll.finalize',
+  'payroll.reverse',
   'reports.view',
   'payments.export',
   'statutory.view',

@@ -1,3 +1,4 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
 import {
   membersWithPermission,
   notifyMembers,
@@ -18,6 +19,7 @@ import {
   finalizePayrollRun,
   type PayrollRun,
   type PayrollRunCalculationEntry,
+  assertPayrollRunReversible,
 } from '../modules/payroll/domain/payroll-run.js';
 import { zambianMonthlyPayrollCalculator } from '../modules/payroll/calculation/zambian-monthly-calculator.js';
 import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
@@ -75,6 +77,8 @@ interface RunRow {
   finalizedBy: string | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  reversedAt: Date | null;
+  reversalReason: string | null;
   version: string;
   code: string;
   startsOn: string;
@@ -97,7 +101,7 @@ export interface RunEmployeeRow {
   input: unknown;
   outcome: unknown;
 }
-const selectRun = `SELECT r.id, r.company_id AS "companyId", r.payroll_period_id AS "payrollPeriodId", r.statutory_configuration_id AS "statutoryConfigurationId", r.status, r.created_at AS "createdAt", r.created_by_membership_id AS "createdBy", r.calculated_at AS "calculatedAt", r.calculated_by_membership_id AS "calculatedBy", r.approved_at AS "approvedAt", r.approved_by_membership_id AS "approvedBy", r.finalized_at AS "finalizedAt", r.finalized_by_membership_id AS "finalizedBy", r.row_version::text AS version, r.cancelled_at AS "cancelledAt", r.cancellation_reason AS "cancellationReason", p.code, p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", p.payment_date::text AS "paymentDate", p.kind FROM app.payroll_runs r JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE r.company_id = app.current_company_id()`;
+const selectRun = `SELECT r.id, r.company_id AS "companyId", r.payroll_period_id AS "payrollPeriodId", r.statutory_configuration_id AS "statutoryConfigurationId", r.status, r.created_at AS "createdAt", r.created_by_membership_id AS "createdBy", r.calculated_at AS "calculatedAt", r.calculated_by_membership_id AS "calculatedBy", r.approved_at AS "approvedAt", r.approved_by_membership_id AS "approvedBy", r.finalized_at AS "finalizedAt", r.finalized_by_membership_id AS "finalizedBy", r.row_version::text AS version, r.cancelled_at AS "cancelledAt", r.cancellation_reason AS "cancellationReason", r.reversed_at AS "reversedAt", r.reversal_reason AS "reversalReason", p.code, p.starts_on::text AS "startsOn", p.ends_on::text AS "endsOn", p.payment_date::text AS "paymentDate", p.kind FROM app.payroll_runs r JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id WHERE r.company_id = app.current_company_id()`;
 export async function loadRun(tx: TenantTransaction, id: string) {
   const record = (await tx.query<RunRow>(`${selectRun} AND r.id = $1`, [id]))
     .rows[0];
@@ -222,12 +226,32 @@ export function totals(outcomes: PayrollCalculationOutcome[]) {
     ),
   };
 }
-export async function runView(tx: TenantTransaction, id: string) {
+/**
+ * One page of a run's people (P30). Totals always cover the whole run; the
+ * employee list is filtered, sorted and cut on the server, so a 5,000-person
+ * run no longer sends every person's figures at once.
+ */
+export const runPageSchema = z
+  .object({
+    offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    search: z.string().trim().max(100).default(''),
+    sort: z.enum(['name', 'number', 'net-pay']).default('name'),
+  })
+  .strict();
+export type RunPage = z.infer<typeof runPageSchema>;
+export const defaultRunPage: RunPage = runPageSchema.parse({});
+
+export async function runView(
+  tx: TenantTransaction,
+  id: string,
+  page: RunPage | { limit: 0 } = defaultRunPage,
+) {
   const { record, employees, run } = await loadRun(tx, id);
   const outcomes: PayrollCalculationOutcome[] = [];
-  const items = employees.map((e) => {
-    // Only the parts shown are decoded, each once: the rest of the input
-    // snapshot (the pinned statutory configuration) is the bulk of it.
+  const people = employees.map((e) => {
+    // Only the parts shown are decoded: the rest of the input snapshot (the
+    // pinned statutory configuration) is the bulk of it.
     const input = e.input as Partial<Record<'identity' | 'proration', unknown>>;
     const identity = input.identity as
       | Pick<
@@ -239,12 +263,89 @@ export async function runView(tx: TenantTransaction, id: string) {
       ? decode<PayrollCalculationOutcome>(e.outcome)
       : null;
     if (outcome) outcomes.push(outcome);
-    return {
-      id: e.employeeId,
+    return { row: e, input, identity, outcome };
+  });
+  const base = {
+    ...record,
+    version: Number(record.version),
+    configurationVersion: run.statutoryConfigurationVersion,
+    totals: totals(outcomes),
+    employeeCount: employees.length,
+  };
+  if (page.limit === 0) return base;
+  const { offset, limit, search, sort } = page as RunPage;
+  const needle = search.toLocaleLowerCase('en');
+  const matching = people.filter(
+    (p) =>
+      needle === '' ||
+      `${p.identity?.name ?? ''} ${p.identity?.employeeNumber ?? ''}`
+        .toLocaleLowerCase('en')
+        .includes(needle),
+  );
+  const byName = (a: (typeof people)[number], b: (typeof people)[number]) =>
+    (a.identity?.name ?? '').localeCompare(b.identity?.name ?? '', 'en') ||
+    (a.identity?.employeeNumber ?? '').localeCompare(
+      b.identity?.employeeNumber ?? '',
+      'en',
+    );
+  matching.sort((a, b) => {
+    if (sort === 'number')
+      return (
+        (a.identity?.employeeNumber ?? '').localeCompare(
+          b.identity?.employeeNumber ?? '',
+          'en',
+          { numeric: true },
+        ) || byName(a, b)
+      );
+    if (sort === 'net-pay') {
+      const left = a.outcome?.netPay.minorUnits ?? -1n;
+      const right = b.outcome?.netPay.minorUnits ?? -1n;
+      return left === right ? byName(a, b) : left > right ? -1 : 1;
+    }
+    return byName(a, b);
+  });
+  const slice = matching.slice(offset, offset + limit);
+
+  // Net pay in the latest earlier finalized run, for this page only.
+  const previousRun = (
+    await tx.query<{ id: string; startsOn: string }>(
+      `SELECT r.id, p.starts_on::text AS "startsOn"
+       FROM app.payroll_runs r
+       JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
+       WHERE r.company_id = app.current_company_id() AND r.status = 'finalized'
+         AND r.reversed_at IS NULL
+         AND r.cancelled_at IS NULL AND p.starts_on < $1::date
+       ORDER BY p.starts_on DESC, r.id LIMIT 1`,
+      [record.startsOn],
+    )
+  ).rows[0];
+  const previousNet = new Map<string, ReturnType<typeof serializeMoney>>();
+  if (previousRun && slice.length > 0) {
+    const rows = (
+      await tx.query<{ employeeId: string; outcome: unknown }>(
+        `SELECT employee_id AS "employeeId", result_snapshot AS outcome
+         FROM app.payroll_run_employees
+         WHERE company_id = app.current_company_id() AND payroll_run_id = $1
+           AND employee_id = ANY($2::uuid[]) AND result_snapshot IS NOT NULL`,
+        [previousRun.id, slice.map((p) => p.row.employeeId)],
+      )
+    ).rows;
+    for (const r of rows)
+      previousNet.set(
+        r.employeeId,
+        serializeMoney(decode<PayrollCalculationOutcome>(r.outcome).netPay),
+      );
+  }
+
+  return {
+    ...base,
+    previousRun: previousRun ?? null,
+    page: { offset, limit, search, sort, matching: matching.length },
+    employees: slice.map(({ row, input, identity, outcome }) => ({
+      id: row.employeeId,
       // Name, number and position only. The snapshot also holds NRC, tax
       // and bank details, which payroll.view alone must not reveal (P12);
       // documents and the employee profile give them to those allowed.
-      // Identity holds no money, so the raw snapshot is read without decode.
       identity: identity
         ? {
             name: identity.name,
@@ -256,19 +357,16 @@ export async function runView(tx: TenantTransaction, id: string) {
       proration: input.proration
         ? serializeOutcome(decode<object>(input.proration))
         : null,
-    };
-  });
-  return {
-    ...record,
-    version: Number(record.version),
-    configurationVersion: run.statutoryConfigurationVersion,
-    employees: items,
-    totals: totals(outcomes),
+      previousNetPay: previousRun
+        ? (previousNet.get(row.employeeId) ?? null)
+        : undefined,
+    })),
   };
 }
 export const payrollRunRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/payroll-overview',
@@ -310,7 +408,9 @@ export const payrollRunRoutes: FastifyPluginAsync<{
               `${selectRun} AND r.cancelled_at IS NULL ORDER BY p.starts_on DESC,r.id LIMIT 6`,
             )
           ).rows;
-          const latest = runs[0] ? await runView(tx, runs[0].id) : null;
+          const latest = runs[0]
+            ? await runView(tx, runs[0].id, { limit: 0 })
+            : null;
           return { counts, runs, latest };
         },
       );
@@ -360,6 +460,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
     { config: { permission: 'payroll.view' } },
     async (request, reply) => {
       const { companyId, runId } = parse(runParams, request.params);
+      const page = parse(runPageSchema, request.query);
       const result = await withAuthorizedCompanyTransaction(
         options.database,
         {
@@ -368,7 +469,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
           request,
           permission: 'payroll.view',
         },
-        (tx) => runView(tx, runId),
+        (tx) => runView(tx, runId, page),
       );
       return reply.header('cache-control', 'no-store').send(result);
     },
@@ -568,6 +669,217 @@ export const payrollRunRoutes: FastifyPluginAsync<{
         .send({ id, status: 'draft', version: 1 });
     },
   );
+  // ADR 0028: who was told their payslip is ready, and how the email went.
+  app.get(
+    '/companies/:companyId/payroll-runs/:runId/payslip-deliveries',
+    { config: { permission: 'payroll.view' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.view',
+        },
+        async (tx) => {
+          const items = (
+            await tx.query<{
+              employeeId: string;
+              employeeNumber: string;
+              name: string;
+              hasLogin: boolean;
+              emailStatus: string;
+              attempts: number;
+              lastErrorCode: string | null;
+              sentAt: Date | null;
+              resentCount: number;
+            }>(
+              `SELECT s.employee_id AS "employeeId", e.employee_number AS "employeeNumber",
+                      e.given_name || ' ' || e.family_name AS name, s.has_login AS "hasLogin",
+                      s.email_status AS "emailStatus", s.attempts, s.last_error_code AS "lastErrorCode",
+                      s.sent_at AS "sentAt", s.resent_count AS "resentCount"
+               FROM app.payslip_delivery_status($1) AS s
+               JOIN app.employees e ON e.company_id = app.current_company_id() AND e.id = s.employee_id
+               ORDER BY CASE s.email_status WHEN 'failed' THEN 0 WHEN 'no-login' THEN 1 ELSE 2 END,
+                        e.family_name, e.given_name, e.employee_number`,
+              [runId],
+            )
+          ).rows;
+          const counts: Record<string, number> = {};
+          for (const item of items)
+            counts[item.emailStatus] = (counts[item.emailStatus] ?? 0) + 1;
+          return { counts, items: items.slice(0, 500), total: items.length };
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+  app.post(
+    '/companies/:companyId/payroll-runs/:runId/payslip-deliveries/resend',
+    { config: { permission: 'payroll.finalize' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.finalize',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          let queued: number;
+          try {
+            await tx.query('SAVEPOINT resend');
+            queued = (
+              await tx.query<{ queued: number }>(
+                'SELECT app.resend_payslip_notices($1) AS queued',
+                [runId],
+              )
+            ).rows[0]!.queued;
+            await tx.query('RELEASE SAVEPOINT resend');
+          } catch (error) {
+            await tx.query('ROLLBACK TO SAVEPOINT resend');
+            if ((error as { code?: string }).code === '55000')
+              throw new ApiError(
+                409,
+                'Payslip notices are sent only for finalized payroll that was not reversed.',
+              );
+            throw error;
+          }
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.payslip-notices-resent',
+            targetType: 'payroll-run',
+            targetId: runId,
+            metadata: { queued: String(queued) },
+          });
+          return { queued };
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
+
+  // ADR 0025: reversing finalized payroll that was not filed or relied on by
+  // later payroll. The run and its snapshots stay exactly as finalized; the
+  // reversal is recorded on it and its period can be paid again.
+  app.post(
+    '/companies/:companyId/payroll-runs/:runId/reverse',
+    { config: { permission: 'payroll.reverse' } },
+    async (request, reply) => {
+      const { companyId, runId } = parse(runParams, request.params);
+      const body = parse(
+        z
+          .object({
+            expectedVersion: z.number().int().positive(),
+            reason: z.string().trim().min(10).max(500),
+            confirmed: z.literal(true),
+          })
+          .strict(),
+        request.body,
+      );
+      const result = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'payroll.reverse',
+          requireCsrf: true,
+        },
+        async (tx, principal) => {
+          await tx.query(
+            'SELECT id FROM app.payroll_runs WHERE company_id = app.current_company_id() AND id = $1 FOR UPDATE',
+            [runId],
+          );
+          const { record } = await loadRun(tx, runId);
+          if (record.status !== 'finalized' || record.cancelledAt)
+            throw new ApiError(
+              409,
+              'Only finalized payroll can be reversed. Cancel a payroll that is not finalized instead.',
+            );
+          if (record.reversedAt)
+            throw new ApiError(409, 'This payroll has already been reversed.');
+          if (record.finalizedBy === principal.membershipId)
+            throw new ApiError(
+              409,
+              "The person who finalized this payroll can't also reverse it. Ask another Owner or Administrator.",
+            );
+          assertPayrollRunReversible(
+            {
+              status: record.status,
+              finalizedByMembershipId: record.finalizedBy,
+              cancelled: !!record.cancelledAt,
+              reversed: !!record.reversedAt,
+            },
+            principal.membershipId,
+            body.reason,
+          );
+          if (Number(record.version) !== body.expectedVersion)
+            throw new ApiError(
+              409,
+              'This payroll changed. Reload it and try again.',
+            );
+          const filed = (
+            await tx.query<{ authority: string }>(
+              `SELECT DISTINCT authority FROM app.payroll_filing_events
+               WHERE company_id = app.current_company_id() AND payroll_run_id = $1
+                 AND status IN ('submitted', 'accepted')
+               ORDER BY authority`,
+              [runId],
+            )
+          ).rows.map((r) => r.authority.toUpperCase());
+          if (filed.length)
+            throw new ApiError(
+              409,
+              `This payroll was recorded as filed with ${filed.join(', ')}, so it can't be reversed. Correct it in a later payroll with one-off amounts instead.`,
+            );
+          const later = (
+            await tx.query<{ code: string }>(
+              `SELECT DISTINCT p.code
+               FROM app.payroll_runs r
+               JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
+               WHERE r.company_id = app.current_company_id() AND r.id <> $1
+                 AND r.status = 'finalized' AND r.reversed_at IS NULL
+                 AND r.finalized_at > (SELECT finalized_at FROM app.payroll_runs WHERE company_id = app.current_company_id() AND id = $1)
+                 AND EXISTS (
+                   SELECT 1 FROM app.payroll_run_employees later_line
+                   JOIN app.payroll_run_employees this_line
+                     ON this_line.company_id = later_line.company_id
+                    AND this_line.employee_id = later_line.employee_id
+                    AND this_line.payroll_run_id = $1
+                   WHERE later_line.company_id = r.company_id AND later_line.payroll_run_id = r.id)
+               ORDER BY p.code LIMIT 5`,
+              [runId],
+            )
+          ).rows.map((r) => r.code);
+          if (later.length)
+            throw new ApiError(
+              409,
+              `Later payroll (${later.join(', ')}) was calculated on top of this one. Reverse the later payroll first, or correct this one in a later payroll.`,
+            );
+          await tx.query(
+            `UPDATE app.payroll_runs
+             SET reversed_at = statement_timestamp(), reversed_by_membership_id = $2,
+                 reversal_reason = $3, row_version = row_version + 1,
+                 updated_at = statement_timestamp()
+             WHERE company_id = app.current_company_id() AND id = $1`,
+            [runId, principal.membershipId, body.reason],
+          );
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.run-reversed',
+            targetType: 'payroll-run',
+            targetId: runId,
+          });
+          return runView(tx, runId);
+        },
+      );
+      return reply.header('cache-control', 'no-store').send(result);
+    },
+  );
   app.post(
     '/companies/:companyId/payroll-runs/:runId/cancel',
     { config: { permission: 'payroll.create' } },
@@ -698,7 +1010,7 @@ export const payrollRunRoutes: FastifyPluginAsync<{
             await tx.query(
               'SELECT company_id FROM app.company_payroll_policies WHERE company_id = app.current_company_id() FOR SHARE',
             );
-            const inputs = await prepareInputs(tx, run);
+            const inputs = await prepareInputs(tx, run, options.keyring);
             if (action !== 'calculate') {
               if (!body.confirmed)
                 throw new ApiError(
@@ -759,6 +1071,9 @@ export const payrollRunRoutes: FastifyPluginAsync<{
                 runId,
                 principal.membershipId,
               );
+              // ADR 0028: tell each person with a login that their payslip
+              // is ready, in the same transaction (one set-based statement).
+              await tx.query('SELECT app.queue_payslip_notices($1)', [runId]);
             } else if (action === 'approve') {
               approvePayrollRun(
                 run,

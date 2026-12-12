@@ -1,5 +1,45 @@
 # Overnight log
 
+## Run 3 (9 December 2026): outstanding work execution
+
+The owner's brief: fix P36, P31 and P30, then payroll operations, self-service
+and HR, communications, security, statutory and banking, and production
+readiness, in that order; never publish to production without authorization.
+
+### Resume record (keep current)
+
+Work is on `feature/leave-and-documents` (worktree
+`/home/jamie/payroll-worktrees/f`, DB `zampayroll_ws_f`), which contains all of
+`feature/payroll-fixes` and is cut from `feature/workforce-platform-next`.
+End-to-end runs use the detached checkout `/home/jamie/payroll-worktrees/e2e`
+(DB `zampayroll_ws_ee`) so edits never reload the server mid-test. Pre-commit
+gate: `tools/gate.sh <worktree> <api test files>` (stops at the first failure).
+
+Done, tested and pushed (newest last):
+
+1. P36 import undo refuses employees with their own records (8b00b46).
+2. P31 409 "Payroll is busy" after a 4 s lock wait (6dd021f).
+3. P30 run view pages people on the server (f121df5).
+4. Previous-payroll comparison, ADR 0023 (0406539, f85d345).
+5. Bonuses, overtime, one-off deductions, additional runs, ADR 0024 (2898cf4).
+6. Reversal of unfiled finalized payroll, ADR 0025 (154fd07).
+7. Run screen keeps the next step first (90c45c4).
+8. Leave API and screens, ADR 0026 (cddbe75, b2bee3c).
+9. Employee documents, ADR 0027 (200dd3c).
+10. Payslip notices after finalization, ADR 0028 (54c48a7).
+11. NRC, TPIN and bank numbers sealed at rest, ADR 0029 (d398640).
+12. Operator two-step recovery, ADR 0030 (4fbad18).
+13. Retention and data-subject export, ADR 0031 (d0c63ea).
+14. Temporary access for implementation partners, ADR 0032 (f378cc1).
+15. Statutory research recorded, deployment runbook, external dependency
+    register (f8a0162).
+
+Next: independent review of the security-critical changes, full suite and
+end-to-end on the head (the run-review screenshot changes on purpose), fix
+findings, then merge into `feature/workforce-platform-next`.
+
+Blocked outside the codebase: docs/external-dependencies.md.
+
 ## Run 2 (1 December 2026): owner decisions, reports, app redesign, Phase 2
 
 ### Run 2 final summary (8 December 2026, updated 22:30)

@@ -35,12 +35,17 @@ import {
   type EmailSender,
 } from './modules/notifications/email-sender.js';
 import { startEmailOutbox } from './modules/notifications/outbox.js';
+import { startRetention } from './modules/operations/retention.js';
 import { registerRouteAccessGuard } from './routes/route-access.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
 import { employeeImportWizardRoutes } from './routes/employee-imports.js';
 import { workspaceSetupRoutes } from './routes/workspace-setup.js';
 import { healthRoutes } from './routes/health.js';
 import { payrollPeriodRoutes } from './routes/payroll-periods.js';
+import { employeeDocumentRoutes } from './routes/employee-documents.js';
+import { leaveRoutes } from './routes/leave.js';
+import { payInputRoutes } from './routes/pay-inputs.js';
+import { payrollComparisonRoutes } from './routes/payroll-comparisons.js';
 import { payrollRunRoutes } from './routes/payroll-runs.js';
 import { payrollDetailsRoutes } from './routes/payroll-details.js';
 import { payrollDocumentRoutes } from './routes/payroll-documents.js';
@@ -129,14 +134,24 @@ export async function buildApp({
   );
 
   registerRouteAccessGuard(app, { database, environment });
-  await app.register(bankingRoutes, { database, environment, prefix: '/api' });
+  await app.register(bankingRoutes, {
+    database,
+    environment,
+    keyring,
+    prefix: '/api',
+  });
   await app.register(teamRoutes, {
     database,
     environment,
     keyring,
     prefix: '/api',
   });
-  await app.register(meRoutes, { database, environment, prefix: '/api' });
+  await app.register(meRoutes, {
+    database,
+    environment,
+    keyring,
+    prefix: '/api',
+  });
   await app.register(employeeLoginRoutes, {
     database,
     environment,
@@ -151,6 +166,7 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   if (environment.NODE_ENV !== 'test') {
     startEmailOutbox(app, {
@@ -159,16 +175,19 @@ export async function buildApp({
       keyring,
       sender: emailSender ?? createEmailSender(environment),
     });
+    startRetention(app, database);
   }
   await app.register(employeeImportRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(employeeImportWizardRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(workspaceSetupRoutes, {
     database,
@@ -224,16 +243,39 @@ export async function buildApp({
     database,
     environment,
     prefix: '/api',
+    keyring,
+  });
+  await app.register(payrollComparisonRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(payInputRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(leaveRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(employeeDocumentRoutes, {
+    database,
+    environment,
+    prefix: '/api',
   });
   await app.register(payrollDetailsRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(payrollDocumentRoutes, {
     database,
     environment,
     prefix: '/api',
+    keyring,
   });
   await app.register(payrollPolicyRoutes, {
     database,

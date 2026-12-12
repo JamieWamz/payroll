@@ -48,6 +48,12 @@ forced row-level security scoped to the company (CLAUDE.md, ADR 0017).
 | `employee_import_drafts`                                 | the uploaded workbook (all its columns, which can include NRC, TPIN, bank and salary), mapping state, file name and SHA-256                                    | RLS; the workbook is cleared when the draft expires (120 minutes, `app.purge_expired_import_drafts()`, hourly) or is committed/cancelled.                                                     |
 | `employee_import_batches`, `employee_import_batch_items` | file name, per-row action, employee number, `before` values for undo, report                                                                                   | RLS; kept indefinitely today.                                                                                                                                                                 |
 | `employee_import_column_memory`                          | normalized header names only                                                                                                                                   | RLS.                                                                                                                                                                                          |
+| `payroll_comparisons`                                    | an uploaded previous payroll (all its columns: names, employee numbers, pay; possibly identifiers), column choice, summary counts                              | Grid cleared 30 days after upload by `app.purge_expired_payroll_comparisons()` (ADR 0023); readable with `payroll.view`                                                                       |
+| `payroll_pay_inputs`                                     | one-off pay or deductions per employee and period: code, amount, note                                                                                          | Never deleted; removal is recorded. Frozen once the period's payroll is finalized (ADR 0024)                                                                                                  |
+| `leave_types`                                            | company leave type names and entitlements                                                                                                                      | Not personal data                                                                                                                                                                             |
+| `leave_requests`, `leave_adjustments`                    | an employee's leave dates, days, type, their note, decisions and notes, adjustment reasons                                                                     | Never deleted; readable with `leave.view` or by the employee (ADR 0026). Notes may hold health or family reasons: keep them short                                                             |
+| `employee_documents`                                     | the uploaded file (contracts, letters, identity documents), title, category, sharing and acknowledgement                                                       | File cleared on removal, metadata kept (ADR 0027); readable with `documents.view`, or by the employee when shared. Retention after employment: P5/P16                                         |
+| `payslip_deliveries`                                     | per run and employee: the membership told and the outbox message used                                                                                          | Readable with `payroll.view` through a function that returns status only, no addresses (ADR 0028)                                                                                             |
 | `notifications`                                          | recipient membership, kind, params (for example a run code)                                                                                                    | Readable only by the recipient.                                                                                                                                                               |
 | `email_outbox`                                           | recipient email address, template, params; one-time tokens in `secret_ciphertext` (encrypted, cleared after sending)                                           | No runtime table access; reviewed functions only. Addresses stay after sending.                                                                                                               |
 | `audit_events`                                           | actor user id, company, event type, target id, request id, source IP **fingerprint** (SHA-256, not the address), small flat metadata without secrets or values | Append-only; the runtime cannot read or change it directly. Viewing NRC/TPIN/bank appends `employee.sensitive-viewed`; every payroll document download appends `payroll.document-downloaded`. |
@@ -110,9 +116,20 @@ application's audit trail; see `docs/runbook.md`.
 
 ## 5. Proposed retention defaults (for the owner and a lawyer)
 
-The runtime database role has no `DELETE` privilege and the only sanctioned
-runtime hard delete is the import undo (ADR 0015). Any purge below therefore
-needs a reviewed security-definer function or an operator job, and an ADR.
+**In force since 9 December 2026 (ADR 0031):** `app.apply_retention()` runs
+daily and applies the notification, email outbox, session, password reset and
+recovery code periods below. The other rows remain proposals for the owner and
+a lawyer. The runtime role still has no `DELETE` privilege; the retention
+function and the import undo are the only sanctioned runtime deletes.
+
+**Right of access:** employees download their own data from My Work →
+**Download my data** (audited). **Correction:** through reviewed requests (ADR 0020) or HR; finalized payslips are corrected forward or reversed (ADR 0025),
+never edited.
+
+**Breach response:** follow runbook section 4 (revoke sessions) and section 3
+(rotate keys); record what happened, which companies and people are affected
+and when it was found. The notification duty and timeline to the Data
+Protection Commissioner and to the people affected are open question P18.
 Payroll records themselves are not in this table: how long finalized payroll,
 payslips and the identifiers in their snapshots must be kept (tax and
 employment record-keeping duties) is for the lawyer and accountant, and the

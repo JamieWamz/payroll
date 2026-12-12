@@ -27,7 +27,7 @@ export type SheetCell =
 const xmlInvalid =
   // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/gu;
-const amountPattern = /^(?:0|[1-9]\d*)\.\d{2}$/u;
+const amountPattern = /^-?(?:0|[1-9]\d*)\.\d{2}$/u;
 
 function escapeXml(value: string): string {
   return value

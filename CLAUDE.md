@@ -87,7 +87,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **DB roles.** `POSTGRES_USER` handles bootstrap only. `zampayroll_migrator` owns DDL, and its default privileges grant the runtime role SELECT/INSERT/UPDATE/DELETE plus function EXECUTE, so every migration must explicitly `REVOKE DELETE` (or revoke all and re-grant) on new tables and `REVOKE ALL ... FROM PUBLIC` on new functions. `zampayroll_app` is the restricted runtime and test role and can't create objects. Migration metadata lives in the `zampayroll_internal` schema, application objects in `app`. Review grants, including those to `PUBLIC`, in every migration.
 
-**Payroll run lifecycle** (ADR 0006 plus the approval migration): draft → calculated → approved → finalized, with cancellation (with a reason) allowed before finalization.
+**Payroll run lifecycle** (ADR 0006 plus the approval migration): draft → calculated → approved → finalized, with cancellation (with a reason) allowed before finalization. A finalized run can only be reversed (ADR 0025, `payroll.reverse`, Owner/Administrator, unfiled and not built on): the trigger accepts that one change, and reversed runs are excluded from tax history, payments, filing and payslips. One-off amounts and additional off-cycle runs are ADR 0024.
 
 - A run pins one period and one verified statutory configuration that covers the _whole_ period, and stores immutable employee input/result snapshots and normalized component lines.
 - Calculation batches are rejected unless there is exactly one result per selected employee, references match, and totals reconcile: gross = earnings; statutory = PAYE + NAPSA + NHIMA; net = gross − statutory − other deductions.
@@ -125,10 +125,16 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - `.xlsx`, `.docx` and `.pdf` are parsed server-side in a resource-limited worker (`read-upload.ts` → `import-worker.ts` → `xlsx-reader.ts` / `docx-reader.ts`, sharing the ZIP and XML handling in `ooxml-package.ts` (fflate and saxes), or `pdf-reader.ts` with pinned PDF.js). Limits live in `limits.ts`. Never add a parser that evaluates formulas, runs scripts or expands DTDs. PDF tables are rebuilt from text positions, so PDF imports must be checked row by row.
 - Cleaning (`cleaning.ts`) must list every automatic change and must never round or guess money.
 - `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
-- `app.revert_employee_import()` is the **only** sanctioned runtime hard delete. Don't add others.
+- `app.revert_employee_import()` and `app.apply_retention()` (ADR 0031) are the **only** sanctioned runtime hard deletes. Don't add others without an ADR.
 - The legacy CSV endpoint `POST /employee-import` must keep working unchanged.
 
+**Previous-payroll comparison** (ADR 0023, `routes/payroll-comparisons.ts`, `payroll/application/previous-payroll-comparison.ts`): an uploaded old-system payroll goes through the import readers and is compared, in exact ngwee, with a calculated run. It never changes payroll; the grid is cleared after 30 days by `app.purge_expired_payroll_comparisons()`.
+
+**Sealed identifiers** (ADR 0029, `shared/security/sensitive-fields.ts`): NRC, TPIN and account numbers are stored as `enc:v1:` ciphertext (with `nrcIndex`/`tpinIndex` blind indexes); always `sealDetails` before writing `employee_payroll_details.details` and `openDetails`/`openSnapshotIdentity` before using them. Snapshots keep them sealed.
+
 **Employee self routes** (`routes/me.ts`): `/companies/:companyId/me` and `/me/payslips` (list, detail, PDF) never take an employee id from the client. They filter on `app.current_employee_id()` and finalized runs explicitly as well as through RLS, because Owners and Administrators also hold `self.*`. Anything not the caller's own is the same 404. Employees never see employer contributions. Archived employees keep read-only payslip access until HR disables the login (`POST …/employees/:employeeId/login/disable`). Employees change contact details, next of kin and bank account only by request (`routes/profile-requests.ts`, ADR 0020); `app.decide_profile_request` is the only writer, and nobody reviews their own request.
+
+**Leave** (ADR 0026, `modules/leave/domain/leave.ts`, `routes/leave.ts`): half-day units, company-defined entitlements only (S11), no overlaps (trigger), nobody decides their own leave (route, RLS and trigger); approvers come from `app.leave_approvers`.
 
 **Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox the API drains on a timer (not under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`). Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
 

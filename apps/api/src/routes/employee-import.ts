@@ -1,3 +1,5 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import { sealDetails } from '../shared/security/sensitive-fields.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../infrastructure/database.js';
@@ -17,6 +19,7 @@ import { ApiError } from './api-error.js';
 export const employeeImportRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   app.get(
     '/companies/:companyId/employee-import/template',
@@ -117,7 +120,10 @@ export const employeeImportRoutes: FastifyPluginAsync<{
               await insertSalary(tx, entry.salary);
               await tx.query(
                 'INSERT INTO app.employee_payroll_details (company_id,employee_id,details) VALUES (app.current_company_id(),$1,$2::jsonb)',
-                [entry.employee.id, JSON.stringify(entry.details)],
+                [
+                  entry.employee.id,
+                  JSON.stringify(sealDetails(options.keyring, entry.details)),
+                ],
               );
               await appendSuccessfulAuditEvent(tx, principal, request.id, {
                 eventType: 'workforce.employee-imported',

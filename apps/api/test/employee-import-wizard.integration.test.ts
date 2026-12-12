@@ -5,6 +5,9 @@ import { strToU8 } from 'fflate';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createDataKeyring } from '../src/shared/security/data-encryption.js';
+import { openDetails } from '../src/shared/security/sensitive-fields.js';
+
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createLoggerOptions } from '../src/config/logger.js';
@@ -18,6 +21,9 @@ import {
 import { testStatutoryConfiguration } from './helpers/test-statutory-configuration.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
+const testKeyring = createDataKeyring(
+  `test:${Buffer.alloc(32, 7).toString('base64')}`,
+);
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
 const xlsxType =
@@ -171,6 +177,7 @@ describe.runIf(url && migrationUrl)(
       app = await buildApp({
         environment,
         database: createPostgresDatabase(environment),
+        keyring: testKeyring,
         logger: { ...(createLoggerOptions(environment) || {}), stream: sink },
       });
       pool = new Pool({ connectionString: migrationUrl });
@@ -185,6 +192,13 @@ describe.runIf(url && migrationUrl)(
       try {
         await client.query('BEGIN');
         for (const table of [
+          'payslip_deliveries',
+          'payroll_comparisons',
+          'payroll_pay_inputs',
+          'leave_requests',
+          'leave_adjustments',
+          'leave_types',
+          'employee_documents',
           'employee_import_column_memory',
           'employee_import_batch_items',
           'employee_import_batches',
@@ -192,6 +206,7 @@ describe.runIf(url && migrationUrl)(
           'payroll_run_employees',
           'payroll_runs',
           'employee_payroll_details',
+          'employee_contact_details',
           'company_payroll_settings',
           'compensation_components',
           'salaries',
@@ -369,12 +384,14 @@ describe.runIf(url && migrationUrl)(
         starts: '2025-01-01',
         salary: '400000',
       });
-      expect(stored.rows[0]!.details).toMatchObject({
+      expect(openDetails(testKeyring, stored.rows[0]!.details)).toMatchObject({
         openingAsOf: '2024-12-31',
         openingTaxableIncome: '0.00',
         nrc: '100000/10/1',
       });
-      expect(stored.rows[1]!.details.accountNumber).toBe('0001234568');
+      expect(
+        openDetails(testKeyring, stored.rows[1]!.details)['accountNumber'],
+      ).toBe('0001234568');
 
       const audit = await pool.query<{ type: string; count: string }>(
         `SELECT event_type AS type, count(*)::text AS count FROM app.audit_events
@@ -466,7 +483,9 @@ describe.runIf(url && migrationUrl)(
        WHERE e.company_id = $1 AND e.employee_number = 'EMP-002'`,
         [owner.companyId],
       );
-      expect(details.rows[0]!.details.accountNumber).toBe('0001234568');
+      expect(
+        openDetails(testKeyring, details.rows[0]!.details)['accountNumber'],
+      ).toBe('0001234568');
     });
 
     it('undoes an update, restoring the previous values', async () => {
@@ -607,6 +626,68 @@ describe.runIf(url && migrationUrl)(
       again = await patch(other, again, { firstPayrollMonth: '2025-01' });
       expect(again.preview.counts.create).toBe(4);
       expect((await commit(other, again)).statusCode).toBe(201);
+    });
+
+    it('refuses to undo when an imported employee now has their own records (P36)', async () => {
+      // The second company's last test left one committed create batch.
+      const fourth = other;
+      const latest = (await call(fourth, 'GET', '/employee-import-batches'))
+        .json<{
+          batches: {
+            id: string;
+            status: string;
+            version: number;
+            created: number;
+          }[];
+        }>()
+        .batches.find((b) => b.status === 'committed')!;
+      const batch = { batchId: latest.id, version: latest.version };
+      const employee = (
+        await pool.query<{ id: string; number: string }>(
+          `SELECT id, employee_number AS number FROM app.employees
+           WHERE company_id = $1 ORDER BY employee_number LIMIT 1`,
+          [fourth.companyId],
+        )
+      ).rows[0]!;
+      await pool.query(
+        `INSERT INTO app.employee_contact_details (company_id, employee_id, phone)
+         VALUES ($1, $2, '+260970000000')`,
+        [fourth.companyId, employee.id],
+      );
+
+      const history = (
+        await call(fourth, 'GET', '/employee-import-batches')
+      ).json<{ batches: { id: string; undoAvailable: boolean }[] }>();
+      expect(
+        history.batches.find((b) => b.id === batch.batchId)?.undoAvailable,
+      ).toBe(false);
+      const blocked = await call(
+        fourth,
+        'POST',
+        `/employee-import-batches/${batch.batchId}/undo`,
+        { expectedVersion: batch.version },
+      );
+      expect(blocked.statusCode, blocked.body).toBe(409);
+      const message = blocked.json<{ message: string }>().message;
+      expect(message).toContain('now have a login');
+      expect(message).toContain(employee.number);
+      // Nothing was removed and the batch is still committed.
+      expect(
+        (
+          await pool.query(
+            'SELECT 1 FROM app.employees WHERE company_id = $1',
+            [fourth.companyId],
+          )
+        ).rowCount,
+      ).toBe(latest.created);
+      expect(
+        (
+          await pool.query<{ status: string }>(
+            'SELECT status FROM app.employee_import_batches WHERE id = $1',
+            [batch.batchId],
+          )
+        ).rows[0]!.status,
+      ).toBe('committed');
     });
 
     it('reads the same staff list from Excel, Word and PDF into the same fields', async () => {

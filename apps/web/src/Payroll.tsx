@@ -7,6 +7,9 @@ import { DataList } from './ui/DataList';
 import { EmptyState, Notice } from './ui/Feedback';
 import { PageActions } from './ui/Layout';
 import { ExplainNetPay } from './ExplainNetPay';
+import { PayInputs } from './PayInputs';
+import { PayslipDelivery } from './PayslipDelivery';
+import { PayrollComparison } from './PayrollComparison';
 import { ProrationSetting } from './ProrationSetting';
 import {
   currency,
@@ -28,6 +31,7 @@ const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 function runStatus(run: Run): { label: string; kind: StatusKind } {
   if (run.cancelledAt) return { label: 'Cancelled', kind: 'info' };
+  if (run.reversedAt) return { label: 'Reversed', kind: 'info' };
   switch (run.status) {
     case 'draft':
       return { label: 'Draft', kind: 'info' };
@@ -72,7 +76,6 @@ export function Payroll({
         base={base}
         csrf={csrf}
         runId={selected}
-        runs={data?.items ?? []}
         can={can}
         navigate={navigate}
         back={() => {
@@ -219,8 +222,9 @@ function PreparePayroll({
   done: (id: string) => void;
 }) {
   const formId = useId();
+  // Monthly periods and additional (off-cycle) ones for bonuses (ADR 0024).
   const periods = useRemote<{ items: Period[] }>(
-    `${base}/payroll-periods?kind=regular&limit=100`,
+    `${base}/payroll-periods?limit=100`,
   );
   const configurations = useRemote<{ items: Configuration[] }>(
     `${base}/statutory-configurations?status=verified&limit=100`,
@@ -249,10 +253,7 @@ function PreparePayroll({
   const open = useMemo(
     () =>
       (periods.data?.items ?? [])
-        .filter(
-          (p) =>
-            p.kind === 'regular' && !taken.has(`${p.startsOn}:${p.endsOn}`),
-        )
+        .filter((p) => !taken.has(`${p.startsOn}:${p.endsOn}`))
         .sort((a, b) => a.startsOn.localeCompare(b.startsOn)),
     [periods.data, taken],
   );
@@ -269,8 +270,13 @@ function PreparePayroll({
     covering.find((c) => c.id === configurationId) ?? covering[0];
   // Everyone active is included by default (derived, not stored) until the
   // person changes the selection.
+  // An additional payroll pays only one-off amounts, so nobody is chosen
+  // until the person picks who gets one.
+  const additional = period?.kind === 'off_cycle';
   const [picked, setPicked] = useState<Set<string> | null>(null);
-  const chosen = picked ?? new Set((staff.data?.items ?? []).map((e) => e.id));
+  const chosen =
+    picked ??
+    new Set(additional ? [] : (staff.data?.items ?? []).map((e) => e.id));
   const setChosen = (update: (current: Set<string>) => Set<string>) =>
     setPicked(update(chosen));
   const [busy, setBusy] = useState(false);
@@ -283,7 +289,9 @@ function PreparePayroll({
     <section className="run" aria-labelledby={`${formId}-title`}>
       <BackButton onClick={cancel}>Back to payroll runs</BackButton>
       <h2 id={`${formId}-title`} className="run-title">
-        {period ? `${monthName(period.startsOn)} payroll` : 'Run payroll'}
+        {period
+          ? `${monthName(period.startsOn)}${additional ? ' additional' : ''} payroll`
+          : 'Run payroll'}
       </h2>
       <Stepper current={0} />
       {loading ? (
@@ -336,17 +344,22 @@ function PreparePayroll({
               onChange={(e) => {
                 setPeriodId(e.target.value);
                 setConfigurationId('');
+                setPicked(null);
               }}
             >
               {open.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {monthName(p.startsOn)}, paid {longDate(p.paymentDate)}
+                  {p.kind === 'off_cycle'
+                    ? `Additional payroll ${p.code}`
+                    : monthName(p.startsOn)}
+                  , paid {longDate(p.paymentDate)}
                 </option>
               ))}
             </select>
             <small>
-              Payroll covers the whole month. People who start or leave during
-              it are paid for the days worked.
+              {additional
+                ? "An additional payroll pays only one-off amounts, such as a bonus or overtime, after the month's regular payroll is finalized. Choose who gets one, then add the amounts on the next screen."
+                : 'Payroll covers the whole month. People who start or leave during it are paid for the days worked.'}
             </small>
           </div>
 
@@ -504,17 +517,18 @@ function netChange(current: Money | undefined, previous: Money | undefined) {
   return `${diff > 0n ? '+' : '−'} ${text}`;
 }
 
+/** People per page on the run screen; the API allows up to 200. */
+const runPageSize = 50;
+
 function PayrollRun({
   base,
   csrf,
   runId,
-  runs,
   can,
   back,
   navigate,
 }: CompanyProps & {
   runId: string;
-  runs: Run[];
   can: (permission: string) => boolean;
   back: () => void;
   navigate: Navigate;
@@ -522,23 +536,19 @@ function PayrollRun({
   const [revision, setRevision] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [explaining, setExplaining] = useState('');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<RunDetail['page']['sort']>('name');
+  const [offset, setOffset] = useState(0);
+  const ids = useId();
   const path = `${base}/payroll-runs/${runId}`;
-  const { data, error } = useRemote<RunDetail>(path, revision);
-  const previousRun = data
-    ? runs
-        .filter(
-          (r) =>
-            r.status === 'finalized' &&
-            !r.cancelledAt &&
-            r.startsOn < data.startsOn,
-        )
-        .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0]
-    : undefined;
-  const previous = useRemote<RunDetail>(
-    previousRun ? `${base}/payroll-runs/${previousRun.id}` : '',
+  // One page of people at a time (P30); totals always cover the whole run.
+  const { data, error } = useRemote<RunDetail>(
+    `${path}?limit=${runPageSize}&offset=${offset}&sort=${sort}&search=${encodeURIComponent(search)}`,
+    revision,
   );
   if (!data) return <Loading error={error} />;
   const finalized = data.status === 'finalized';
+  const reversed = !!data.reversedAt;
   const cancelled = !!data.cancelledAt;
   const calculated = data.status === 'calculated' && !cancelled;
   const approved = data.status === 'approved' && !cancelled;
@@ -552,12 +562,13 @@ function PayrollRun({
         : approved
           ? 3
           : 5;
-  const month = monthName(data.startsOn);
+  const month =
+    data.kind === 'off_cycle'
+      ? `${monthName(data.startsOn)} additional`
+      : monthName(data.startsOn);
   const explained = data.employees.find((e) => e.id === explaining);
-  const previousNet = new Map(
-    (previous.data?.employees ?? []).map((e) => [e.id, e.outcome?.netPay]),
-  );
-  const showChange = !!previous.data && data.status !== 'draft';
+  const showChange = !!data.previousRun && data.status !== 'draft';
+  const shownTo = Math.min(data.page.offset + runPageSize, data.page.matching);
   const total = (key: string) => currency(data.totals[key]);
 
   return (
@@ -570,7 +581,7 @@ function PayrollRun({
         <RunStatus run={data} />
       </div>
       <p className="run-meta">
-        Paid on {longDate(data.paymentDate)} to {people(data.employees.length)}.
+        Paid on {longDate(data.paymentDate)} to {people(data.employeeCount)}.
       </p>
       {!cancelled && <Stepper current={current} />}
 
@@ -638,6 +649,38 @@ function PayrollRun({
 
       <section className="run-people-list" aria-labelledby="run-people-title">
         <h3 id="run-people-title">People</h3>
+        {data.employeeCount > runPageSize && (
+          <div className="toolbar">
+            <div className="field toolbar-search">
+              <label htmlFor={`${ids}-search`}>Find a person</label>
+              <input
+                id={`${ids}-search`}
+                type="search"
+                placeholder="Name or employee number"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setOffset(0);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${ids}-sort`}>Sort by</label>
+              <select
+                id={`${ids}-sort`}
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value as RunDetail['page']['sort']);
+                  setOffset(0);
+                }}
+              >
+                <option value="name">Name</option>
+                <option value="number">Employee number</option>
+                <option value="net-pay">Net pay, highest first</option>
+              </select>
+            </div>
+          </div>
+        )}
         <DataTable
           caption={`People in ${month} payroll`}
           // Phones: person, net pay, change and Explain; the rest is in Explain.
@@ -654,43 +697,69 @@ function PayrollRun({
             ...(showChange ? ['Change from last month'] : []),
             '',
           ]}
-          // Alphabetical by name, so a person is easy to find and the order
-          // is the same every time the run is opened.
-          rows={[...data.employees]
-            .sort((a, b) =>
-              (a.identity?.name ?? '').localeCompare(b.identity?.name ?? ''),
-            )
-            .map((e) => {
-              const name = e.identity?.name ?? 'Employee';
-              return [
-                <span className="run-person">
-                  <strong>{name}</strong>
-                  <small>{e.identity?.employeeNumber}</small>
-                </span>,
-                currency(e.outcome?.grossPay),
-                currency(e.outcome?.paye),
-                currency(e.outcome?.napsa),
-                currency(e.outcome?.nhima),
-                currency(e.outcome?.otherDeductions),
-                <strong>{currency(e.outcome?.netPay)}</strong>,
-                ...(showChange
-                  ? [
-                      netChange(e.outcome?.netPay, previousNet.get(e.id)) ??
-                        'New this month',
-                    ]
-                  : []),
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={!e.outcome}
-                  aria-label={`Explain net pay for ${name}`}
-                  onClick={() => setExplaining(e.id)}
-                >
-                  Explain
-                </button>,
-              ];
-            })}
+          // The server sorts (alphabetical by name unless chosen otherwise),
+          // so the order is the same every time the run is opened.
+          rows={data.employees.map((e) => {
+            const name = e.identity?.name ?? 'Employee';
+            return [
+              <span className="run-person">
+                <strong>{name}</strong>
+                <small>{e.identity?.employeeNumber}</small>
+              </span>,
+              currency(e.outcome?.grossPay),
+              currency(e.outcome?.paye),
+              currency(e.outcome?.napsa),
+              currency(e.outcome?.nhima),
+              currency(e.outcome?.otherDeductions),
+              <strong>{currency(e.outcome?.netPay)}</strong>,
+              ...(showChange
+                ? [
+                    netChange(
+                      e.outcome?.netPay,
+                      e.previousNetPay ?? undefined,
+                    ) ?? 'New this month',
+                  ]
+                : []),
+              <button
+                type="button"
+                className="text-button"
+                disabled={!e.outcome}
+                aria-label={`Explain net pay for ${name}`}
+                onClick={() => setExplaining(e.id)}
+              >
+                Explain
+              </button>,
+            ];
+          })}
         />
+        {data.page.matching === 0 && data.page.search !== '' && (
+          <p className="muted">
+            No one in this payroll matches "{data.page.search}".
+          </p>
+        )}
+        {data.page.matching > runPageSize && (
+          <div className="pagination">
+            <span>
+              {data.page.offset + 1}–{shownTo} of {data.page.matching}
+            </span>
+            <div className="pagination-buttons">
+              <Button
+                variant="secondary"
+                disabled={data.page.offset === 0}
+                onClick={() => setOffset((v) => Math.max(0, v - runPageSize))}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={shownTo >= data.page.matching}
+                onClick={() => setOffset((v) => v + runPageSize)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
 
       {calculated && (
@@ -738,8 +807,9 @@ function PayrollRun({
           <h3>Finalize {month} payroll</h3>
           <p>
             Finalizing locks these amounts permanently and makes payslips and
-            reports available. Finalized payroll can't be edited; a correction
-            would need a separate correction payroll, which isn't available yet.
+            reports available. Finalized payroll can't be edited. Correct it
+            later with one-off amounts in another payroll, or, if it was not
+            filed, an Owner or Administrator can reverse it.
           </p>
           {can('payroll.finalize') ? (
             <>
@@ -773,7 +843,60 @@ function PayrollRun({
         </div>
       )}
 
-      {finalized && (
+      {reversed && (
+        <div className="run-next">
+          <Notice title="Payroll reversed">
+            Reversed on {date(data.reversedAt!)}: {data.reversalReason}. It is
+            kept as a record and can't be paid, filed or sent as payslips. Run
+            this month again to pay the corrected amounts.
+          </Notice>
+          <ActionButton
+            action={() =>
+              download(`${path}/documents/register`, 'payroll-register.csv')
+            }
+          >
+            Payroll register CSV
+          </ActionButton>
+        </div>
+      )}
+
+      {finalized && !reversed && can('payroll.reverse') && (
+        <details className="run-more">
+          <summary>Reverse finalized payroll</summary>
+          <p>
+            Only for payroll that was not filed with ZRA, NAPSA or NHIMA and
+            that no later payroll builds on. Nothing is deleted: this payroll is
+            kept and marked reversed, and the month can be run again. If anyone
+            was paid, recover the money first.
+          </p>
+          <EntryForm
+            title="Reverse this payroll"
+            submit="Reverse payroll"
+            fields={[
+              {
+                name: 'reason',
+                label: 'Why is it being reversed? (at least 10 characters)',
+                maxLength: 500,
+              },
+            ]}
+            submitVariant="secondary"
+            action={async (values) => {
+              await request(`${path}/reverse`, {
+                csrf,
+                body: {
+                  expectedVersion: data.version,
+                  reason: values.reason,
+                  confirmed: true,
+                },
+              });
+              setRevision((v) => v + 1);
+              return 'Payroll reversed.';
+            }}
+          />
+        </details>
+      )}
+
+      {finalized && !reversed && (
         <div className="run-next">
           <Notice tone="success" title="Payroll finalized">
             Finalized on {date(data.finalizedAt!)}. Paying people and filing
@@ -838,6 +961,34 @@ function PayrollRun({
             </>
           )}
         </div>
+      )}
+
+      {finalized && !reversed && (
+        <PayslipDelivery
+          path={path}
+          csrf={csrf}
+          canResend={can('payroll.finalize')}
+        />
+      )}
+
+      {!cancelled && data.payrollPeriodId && (
+        <PayInputs
+          base={base}
+          csrf={csrf}
+          periodId={data.payrollPeriodId}
+          canEdit={!finalized && can('compensation.edit')}
+          onChanged={() => setRevision((v) => v + 1)}
+          defaultOpen={draft && data.kind === 'off_cycle'}
+        />
+      )}
+
+      {!draft && !cancelled && (
+        <PayrollComparison
+          base={base}
+          csrf={csrf}
+          runId={runId}
+          canPrepare={can('payroll.create')}
+        />
       )}
 
       {cancelled && (

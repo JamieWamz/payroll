@@ -1,3 +1,8 @@
+import type { DataKeyring } from '../shared/security/data-encryption.js';
+import {
+  openDetails,
+  sealDetails,
+} from '../shared/security/sensitive-fields.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../infrastructure/database.js';
@@ -84,6 +89,7 @@ export function maskSensitive(
 export const payrollDetailsRoutes: FastifyPluginAsync<{
   database: Database;
   environment: Environment;
+  keyring: DataKeyring;
 }> = async (app, options) => {
   for (const employee of [true, false]) {
     const path = employee
@@ -167,7 +173,7 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
                 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
                 [`${companyId}:${employeeId ?? 'company'}:details`],
               );
-              const existing = (
+              const stored = (
                 await tx.query<{
                   details: Record<string, unknown>;
                   version: number;
@@ -176,6 +182,14 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
                   values,
                 )
               ).rows[0];
+              // ADR 0029: NRC, TPIN and account numbers are sealed at rest.
+              const existing =
+                stored && employeeId
+                  ? {
+                      ...stored,
+                      details: openDetails(options.keyring, stored.details),
+                    }
+                  : stored;
               const seesSensitive = (
                 principal.permissionIdentifiers as readonly string[]
               ).includes('employee.sensitive.view');
@@ -216,7 +230,15 @@ export const payrollDetailsRoutes: FastifyPluginAsync<{
                 body.data.details.openingAsOf
               )
                 parseLocalDate(String(body.data.details.openingAsOf));
-              const json = JSON.stringify(body.data.details);
+              const json = JSON.stringify(
+                employeeId
+                  ? sealDetails(
+                      options.keyring,
+                      body.data.details,
+                      stored?.details,
+                    )
+                  : body.data.details,
+              );
               if (existing)
                 await tx.query(
                   `UPDATE ${table} SET details = $${values.length + 1}::jsonb, version = version + 1 WHERE ${where}`,
