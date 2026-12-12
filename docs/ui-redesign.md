@@ -368,6 +368,11 @@ screen:
    eyebrow label above a heading.
 6. **Equal actions get equal size;** a page's secondary links sit in a grid.
 7. **No empty columns.** A column shows only data every row has.
+8. **Switching tools within a page uses the shared tabs** (`.tabs`, global):
+   an outlined row of `aria-pressed` buttons, never a group of primary
+   buttons. A status badge that qualifies a toolbar choice ("Live connection
+   not active", "Manual submission") sits at the end of the toolbar
+   (`.toolbar-note`), not on a line of its own.
 
 ## 7. Accessibility (WCAG 2.2 AA)
 

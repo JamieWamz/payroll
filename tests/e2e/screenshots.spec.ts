@@ -359,6 +359,14 @@ test('capture redesign screenshots', async ({ page }) => {
     await capture(page, 'payroll-prepare');
     await open('Reports');
     await capture(page, 'reports');
+    await open('Reports', 'Filings');
+    await capture(page, 'filings');
+    await open('Reports', 'Bank');
+    await capture(page, 'bank');
+    await open('People', 'Leave');
+    await capture(page, 'leave');
+    await open('Settings');
+    await capture(page, 'settings');
     await open('Settings', 'About ZamPayroll');
     await capture(page, 'about');
   } finally {

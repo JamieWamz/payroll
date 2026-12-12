@@ -107,36 +107,6 @@
   max-width: var(--reading-max);
 }
 
-/* Profile sections: underlined tabs that wrap on phones */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-1);
-  border-bottom: 1px solid var(--border);
-}
-.tabs button {
-  flex: none;
-  min-height: var(--target);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-weight: var(--weight-medium);
-}
-.tabs button:hover {
-  background: transparent;
-  color: var(--text);
-}
-.tabs button:active:not(:disabled) {
-  transform: none;
-}
-.tabs button[aria-selected='true'] {
-  color: var(--accent);
-  border-bottom-color: var(--indicator);
-  font-weight: var(--weight-strong);
-}
 .split-grid {
   display: grid;
   gap: var(--space-5);

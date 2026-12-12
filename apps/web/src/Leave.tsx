@@ -10,6 +10,7 @@ import {
 } from './leave-format';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
+import { Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 
@@ -49,9 +50,8 @@ export function Leave({ base, csrf, permissions }: CompanyProps) {
   const changed = () => setRevision((v) => v + 1);
 
   return (
-    <div className="leave-page">
-      <section aria-labelledby={`${ids}-requests`}>
-        <h2 id={`${ids}-requests`}>Leave requests</h2>
+    <div className="settings-stack">
+      <Section title="Leave requests" variant="plain">
         <div className="toolbar">
           <div className="field">
             <label htmlFor={`${ids}-status`}>Show</label>
@@ -129,7 +129,7 @@ export function Leave({ base, csrf, permissions }: CompanyProps) {
             )}
           </>
         )}
-      </section>
+      </Section>
 
       <PersonLeave
         base={base}
@@ -331,34 +331,35 @@ function PersonLeave({
   }>(personId ? `${base}/employees/${personId}/leave` : '', revision);
 
   return (
-    <section aria-labelledby={`${ids}-title`}>
-      <h2 id={`${ids}-title`}>One person’s leave</h2>
-      <div className="field toolbar-search">
-        <label htmlFor={`${ids}-person`}>Find a person</label>
-        <input
-          id={`${ids}-person`}
-          type="search"
-          list={`${ids}-people`}
-          placeholder="Name or employee number"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            const found = (matches.data?.items ?? []).find(
-              (m) =>
-                `${m.employeeNumber} ${m.givenName} ${m.familyName}` ===
-                e.target.value,
-            );
-            if (found) setPersonId(found.id);
-          }}
-        />
-        <datalist id={`${ids}-people`}>
-          {(matches.data?.items ?? []).map((m) => (
-            <option
-              key={m.id}
-              value={`${m.employeeNumber} ${m.givenName} ${m.familyName}`}
-            />
-          ))}
-        </datalist>
+    <Section title="One person’s leave" variant="plain">
+      <div className="toolbar">
+        <div className="field toolbar-search">
+          <label htmlFor={`${ids}-person`}>Find a person</label>
+          <input
+            id={`${ids}-person`}
+            type="search"
+            list={`${ids}-people`}
+            placeholder="Name or employee number"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              const found = (matches.data?.items ?? []).find(
+                (m) =>
+                  `${m.employeeNumber} ${m.givenName} ${m.familyName}` ===
+                  e.target.value,
+              );
+              if (found) setPersonId(found.id);
+            }}
+          />
+          <datalist id={`${ids}-people`}>
+            {(matches.data?.items ?? []).map((m) => (
+              <option
+                key={m.id}
+                value={`${m.employeeNumber} ${m.givenName} ${m.familyName}`}
+              />
+            ))}
+          </datalist>
+        </div>
       </div>
       {personId &&
         (!person.data ? (
@@ -424,6 +425,6 @@ function PersonLeave({
             )}
           </>
         ))}
-    </section>
+    </Section>
   );
 }

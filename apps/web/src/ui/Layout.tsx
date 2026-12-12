@@ -74,7 +74,13 @@ export function Section({
       <div className="section-head">
         <div>
           <h2 id={id}>{title}</h2>
-          {description && <p className="section-description">{description}</p>}
+          {description &&
+            (typeof description === 'string' ? (
+              <p className="section-description">{description}</p>
+            ) : (
+              // Controls (a choice that scopes the form) are not a paragraph.
+              <div className="section-description">{description}</div>
+            ))}
         </div>
         {actions && <div className="section-actions">{actions}</div>}
       </div>
