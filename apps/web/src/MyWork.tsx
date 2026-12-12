@@ -6,6 +6,7 @@ import { MyDocuments } from './Documents';
 import { MyLeave } from './MyLeave';
 import { MyPayslips } from './MyPayslips';
 import { EmptyState, Notice } from './ui/Feedback';
+import { PageActions } from './ui/Layout';
 import { useRemote } from './useRemote';
 import type { CompanyProps } from './Workspace';
 import type { Me } from './me';
@@ -34,12 +35,14 @@ export function MyWork({ base, csrf }: CompanyProps) {
           Hello, {employee.givenName} {employee.familyName}
         </h2>
         <p>Employee number {employee.employeeNumber}</p>
+      </div>
+      <PageActions>
         <ActionButton
           action={() => download(`${base}/me/data-export`, 'my-data.json')}
         >
           Download my data
         </ActionButton>
-      </div>
+      </PageActions>
       {employee.status !== 'active' && (
         <Notice tone="info">
           Your employment here has ended. You can still see and download your

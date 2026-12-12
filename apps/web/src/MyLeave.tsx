@@ -157,33 +157,36 @@ export function MyLeave({ base, csrf }: { base: string; csrf: string }) {
           </button>
         </form>
       )}
-      <DataTable
-        caption={`Your leave in ${data.year}`}
-        empty="No leave this year yet."
-        phoneColumns={[0, 1]}
-        columns={['When', 'Status', 'Type', 'Days', '']}
-        rows={data.requests.map((r) => [
-          dateRange(r.startsOn, r.endsOn),
-          `${leaveStatus[r.status] ?? r.status}${r.decisionNote ? `: ${r.decisionNote}` : ''}`,
-          r.typeName,
-          r.days,
-          r.status === 'pending' ? (
-            <ActionButton
-              action={async () => {
-                await request(`${base}/me/leave/requests/${r.id}/withdraw`, {
-                  csrf,
-                  body: { expectedVersion: r.version },
-                });
-                setRevision((v) => v + 1);
-              }}
-            >
-              Withdraw
-            </ActionButton>
-          ) : (
-            ''
-          ),
-        ])}
-      />
+      {/* With no leave types and no history, the line above says it all. */}
+      {(data.types.length > 0 || data.requests.length > 0) && (
+        <DataTable
+          caption={`Your leave in ${data.year}`}
+          empty="No leave this year yet."
+          phoneColumns={[0, 1]}
+          columns={['When', 'Status', 'Type', 'Days', '']}
+          rows={data.requests.map((r) => [
+            dateRange(r.startsOn, r.endsOn),
+            `${leaveStatus[r.status] ?? r.status}${r.decisionNote ? `: ${r.decisionNote}` : ''}`,
+            r.typeName,
+            r.days,
+            r.status === 'pending' ? (
+              <ActionButton
+                action={async () => {
+                  await request(`${base}/me/leave/requests/${r.id}/withdraw`, {
+                    csrf,
+                    body: { expectedVersion: r.version },
+                  });
+                  setRevision((v) => v + 1);
+                }}
+              >
+                Withdraw
+              </ActionButton>
+            ) : (
+              ''
+            ),
+          ])}
+        />
+      )}
     </Section>
   );
 }
