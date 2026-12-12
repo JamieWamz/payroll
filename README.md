@@ -33,7 +33,7 @@ and [branches and production preparation](docs/production-readiness.md).
 - A dated 2026 statutory preset with unchanged PAYE/NHIMA/NAPSA percentages and the revised NAPSA cap.
 - Validated employee CSV imports with review, atomic persistence and duplicate protection.
 - Seven standard roles from one central catalogue (Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee), enforced on every company route and in PostgreSQL row-level security (ADR 0017).
-- Emailed, 48-hour team and employee invitations (employees also confirm their employee number); employees sign in to **My work**, see their own finalized payslips and download them as PDFs, and see nothing about anyone else.
+- Emailed, 48-hour team and employee invitations (employees also confirm their employee number); employees sign in to their own pages (home, pay with tax-year totals, leave, documents and details), see their own finalized payslips and download them as PDFs, and see nothing about anyone else.
 - Two-step sign-in with an authenticator app (required for every role that can see pay or bank data), password reset by email, password change and session sign-out.
 - In-app notifications and an email outbox (SMTP, or `.eml` files in `.mail-outbox/` during development).
 

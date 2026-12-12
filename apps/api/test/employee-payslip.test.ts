@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  summarizePayYears,
   toEmployeePayslip,
   toEmployeePayslipSummary,
 } from '../src/modules/payroll/application/employee-payslip.js';
@@ -161,5 +162,58 @@ describe('employee payslip PDF', () => {
     const employer = await payrollPdf('payslips', [entry], 'OCT-2026');
     expect(employee.subarray(0, 5).toString()).toBe('%PDF-');
     expect(employee.length).toBeLessThan(employer.length);
+  });
+});
+
+describe('tax-year summary', () => {
+  const inYear = (startsOn: string) =>
+    ({
+      ...input,
+      period: { ...input.period, startsOn },
+    }) as PreparedInput;
+
+  it('adds each tax year’s payslips exactly, newest year first', () => {
+    const years = summarizePayYears([
+      { input: inYear('2026-10-01'), outcome: outcome(250_000n) },
+      { input: inYear('2026-09-01'), outcome: outcome(-12_000n) },
+      // A December 2025 period paid in January still counts in 2025.
+      { input: inYear('2025-12-01'), outcome: outcome(250_001n) },
+    ]);
+    expect(years).toEqual([
+      {
+        year: '2026',
+        payslips: 2,
+        grossPay: '23000.00',
+        taxableIncome: '23000.00',
+        paye: '2380.00',
+        napsa: '1150.00',
+        nhima: '200.00',
+        otherDeductions: '400.00',
+        netPay: '18870.00',
+      },
+      {
+        year: '2025',
+        payslips: 1,
+        grossPay: '11500.00',
+        taxableIncome: '11500.00',
+        paye: '2500.01',
+        napsa: '575.00',
+        nhima: '100.00',
+        otherDeductions: '200.00',
+        netPay: '8124.99',
+      },
+    ]);
+  });
+
+  it('keeps a net PAYE refund negative and never shows employer amounts', () => {
+    const [year] = summarizePayYears([{ input, outcome: outcome(-12_000n) }]);
+    expect(year?.paye).toBe('-120.00');
+    const text = JSON.stringify(year);
+    expect(text).not.toContain('575.11');
+    expect(text).not.toContain('100.11');
+  });
+
+  it('is empty before the first finalized payslip', () => {
+    expect(summarizePayYears([])).toEqual([]);
   });
 });

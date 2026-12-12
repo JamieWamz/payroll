@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { download, request, uploadDocument } from './api';
 import { ActionButton, DataTable, Loading } from './components';
 import { longDate } from './readiness';
-import { Notice } from './ui/Feedback';
+import { EmptyState, Notice } from './ui/Feedback';
 import { Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 
@@ -228,7 +228,12 @@ export function MyDocuments({ base, csrf }: { base: string; csrf: string }) {
     revision,
   );
   if (!data) return <Loading error={error} />;
-  if (!data.items.length) return null;
+  if (!data.items.length)
+    return (
+      <EmptyState title="No documents yet">
+        <p>Contracts, letters and policies HR shares with you appear here.</p>
+      </EmptyState>
+    );
   return (
     <Section title="Documents from HR" variant="plain">
       <DataTable

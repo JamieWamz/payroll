@@ -200,9 +200,7 @@ test('an invited employee signs in on their phone, reads their payslip and downl
     await phone
       .getByRole('button', { name: 'Accept invitation & sign in' })
       .click();
-    await expect(
-      phone.getByRole('heading', { name: 'Hello, Natasha Mwila' }),
-    ).toBeVisible();
+    await expect(phone.getByText('Hello, Natasha.')).toBeVisible();
     userIds.push(
       (
         (await (await phone.request.get('/api/auth/session')).json()) as {
@@ -214,7 +212,16 @@ test('an invited employee signs in on their phone, reads their payslip and downl
     await expect(
       phone.getByRole('heading', { name: 'Your pay for February 2026' }),
     ).toBeVisible();
-    const months = phone.getByRole('list').getByRole('button');
+    await expect(
+      phone.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await phone.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      phone.getByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeVisible();
+    const months = phone
+      .getByRole('list', { name: 'Payslips in 2026' })
+      .getByRole('button');
     await expect(months).toHaveCount(2);
     await expect(months.first()).toContainText('February 2026');
     expect(await noHorizontalScroll(phone)).toBe(true);

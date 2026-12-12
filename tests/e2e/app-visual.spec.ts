@@ -1,6 +1,6 @@
 /*
  * Visual checks for the signed-in app: the shell with the People list, a
- * payroll run waiting for approval, Team, and an employee's My Work, at
+ * payroll run waiting for approval, Team, and an employee's home and pay, at
  * 360px and 1280px. A fictional school is seeded through the API (the same
  * every run), CDN photos are blocked, motion is reduced and fonts are
  * loaded; anything that changes between runs (per-run emails, the dates
@@ -168,13 +168,16 @@ test('signed-in screens look as designed', async ({ browser }) => {
     await expect(heading).toBeFocused();
 
     const employee = await signIn(browser, school.employeeEmail);
-    await expect(
-      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
-    ).toBeVisible();
+    await expect(employee.getByText('Hello, Chipo.')).toBeVisible();
     await expect(
       employee.getByRole('heading', { name: 'Your pay for February 2026' }),
     ).toBeVisible();
     await check(employee, 'my-work');
+    await employee.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      employee.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await check(employee, 'my-pay');
   } finally {
     if (created.companyId)
       await cleanUpCompany(created.companyId, created.userIds);

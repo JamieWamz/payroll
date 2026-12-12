@@ -330,11 +330,14 @@ test('capture account screens for the UI audit', async ({ browser }) => {
       ((await joined.json()) as { user: { id: string } }).user.id,
     );
     await employee.goto('/');
-    await expect(
-      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
-    ).toBeVisible();
+    await expect(employee.getByText('Hello, Chipo.')).toBeVisible();
     await expect(employee.getByText('February 2026').first()).toBeVisible();
     await capture(employee, 'my-work');
+    await employee.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      employee.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await capture(employee, 'my-pay');
     await employee
       .getByRole('button', { name: /February 2026/ })
       .last()
@@ -462,11 +465,14 @@ test('capture signed-in app screens for the UI audit', async ({ browser }) => {
     await employee
       .getByRole('button', { name: 'Sign in', exact: true })
       .click();
-    await expect(
-      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
-    ).toBeVisible();
+    await expect(employee.getByText('Hello, Chipo.')).toBeVisible();
     await expect(employee.getByText('February 2026').first()).toBeVisible();
     await capture(employee, 'app-my-work', strict);
+    await employee.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      employee.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await capture(employee, 'app-my-pay', strict);
     await employee
       .getByRole('button', { name: /February 2026/ })
       .last()

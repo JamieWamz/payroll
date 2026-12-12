@@ -1,20 +1,150 @@
-/* My Work: the employee's own pay. One figure leads (net pay); everything
-   else is a quiet ruled statement, like the printed payslip. */
-.my-work {
+/* My work: the employee's own pay, leave, documents and details. One figure
+   leads (net pay); everything else is a quiet ruled statement, like the
+   printed payslip. The home page follows the Overview's grammar: one bold
+   panel, then ruled figures and a ruled checklist, side by side from 1024px. */
+.my-home {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  max-width: 40rem;
+  gap: var(--space-5);
+  max-width: 72rem;
 }
-.my-work-greeting h2 {
+.my-home-greeting p {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+.my-home-greeting p + p {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+}
+.my-home-grid {
+  display: grid;
+  gap: var(--space-6);
+}
+.my-home-year,
+.my-home-tasks,
+.my-home-leave {
+  min-width: 0;
+}
+.my-home-year h2,
+.my-home-tasks h2,
+.my-home-leave h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lead);
+}
+.my-home-year > p {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small);
+}
+.my-home-tasks .checklist {
+  margin: 0;
+}
+.check--waiting .status-icon {
+  color: var(--info-text);
+}
+.leave-balances {
+  margin: 0 0 var(--space-4);
+}
+.leave-balances > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.leave-balances dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.leave-balances small {
+  margin-left: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+}
+@media (min-width: 1024px) {
+  .my-home-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    column-gap: var(--space-7);
+  }
+  .my-home-year {
+    padding-top: var(--space-5);
+  }
+}
+
+/* A tax year's totals: label left, figure right, net pay last and strong. */
+.pay-year-figures {
+  margin: 0;
+}
+.pay-year-figures > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.pay-year-figures dt {
+  color: var(--text-muted);
+}
+.pay-year-figures dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pay-year-figures .pay-year-net {
+  border-top-color: var(--text);
+}
+.pay-year-figures .pay-year-net dt,
+.pay-year-figures .pay-year-net dd {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+/* My pay: one block per tax year, totals above that year's payslips. */
+.my-pay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  max-width: 44rem;
+}
+.pay-year-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.pay-year-head h2 {
   margin: 0;
   font-size: var(--text-h2);
 }
-.my-work-greeting p {
-  margin: var(--space-1) 0 0;
+.pay-year-head p {
+  margin: 0;
   color: var(--text-muted);
   font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
 }
+.pay-year .payslip-list {
+  margin-top: var(--space-5);
+}
+
+.my-leave,
+.my-details-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 44rem;
+}
+.my-details-page > p {
+  margin: 0;
+}
+
 .latest-pay {
   padding: var(--space-5) var(--space-4);
   background: var(--surface);
@@ -28,6 +158,16 @@
 }
 .latest-pay .btn {
   min-height: 48px;
+}
+.latest-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+@media (max-width: 480px) {
+  .latest-pay-actions .btn {
+    flex: 1 1 auto;
+  }
 }
 .payslip-view {
   display: flex;

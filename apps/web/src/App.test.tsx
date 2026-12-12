@@ -668,15 +668,22 @@ describe('employee self-service', () => {
     });
     vi.stubGlobal('fetch', fetcher);
     render(<App />);
-    expect(
-      await screen.findByRole('heading', { name: 'Hello, Alice Fixture' }),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Hello, Alice\./)).toBeTruthy();
+    // Their own pages are the whole navigation: no company areas, no tabs.
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(
       within(nav)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['My Work']);
+    ).toEqual(['My work', 'Pay', 'Leave', 'Docs', 'Details']);
+    expect(
+      screen.queryByRole('navigation', { name: 'My Work sections' }),
+    ).toBeNull();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Pay' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe('#My%20pay');
     expect(
       fetcher.mock.calls.some(([url]) => url.endsWith('/payroll-overview')),
     ).toBe(false);

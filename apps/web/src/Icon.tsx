@@ -3,6 +3,11 @@ const paths = {
     'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0',
   'My Work':
     'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  'My pay': 'M3 6h18v12H3z M3 10h18 M7 15h4',
+  'My leave': 'M4 5h16v16H4z M8 3v4 M16 3v4 M4 11h16 M9 16l2 2 4-4',
+  'My documents': 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5',
+  'My details':
+    'M4 5h16v14H4z M8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M6 16a3 3 0 0 1 4-2 M13 9h4 M13 13h4',
   Overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   People:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',

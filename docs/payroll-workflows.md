@@ -320,26 +320,40 @@ invitation. Accepting it links the new login to that employee record. To accept,
 (tell them separately; it is never in the email). Employees land on **My work**
 and see nothing about anyone else: the API refuses company routes, and RLS
 returns only their own rows (their payroll lines only once a run is
-finalized). Leave and documents in My work arrive later in Phase 2.
+finalized).
 
-**Your payslips (My work).** An employee sees what they were last paid (net
-pay, gross pay and total deductions), every finalized month grouped by year,
-and each payslip in full: basic salary, allowances, gross pay, PAYE, NAPSA,
+**The employee's pages.** An employee's whole navigation is their own five
+pages (a bottom bar on phones): **My work**, **Pay**, **Leave**, **Docs** and
+**Details**. Staff who also have an employee record find the same pages as
+tabs under **My Work**. **My work** is the home page: the latest pay, the tax
+year so far, **Things to do** and leave left this year. Things to do lists a
+document HR asked them to confirm, missing bank, next-of-kin or contact
+details (only while they may suggest changes and none is already waiting),
+changes waiting for HR, and leave waiting for approval, each with a link to
+the page where it is done. A former employee sees only My work, Pay and
+Details.
+
+**Your payslips (Pay).** An employee sees what they were last paid (net
+pay, gross pay and total deductions), every finalized month grouped by tax
+year under that year's totals (gross pay, PAYE, NAPSA, NHIMA, other
+deductions and net pay, added up by the API from the same payslips; a tax
+year runs January to December and a payslip counts in the year its pay
+period starts), and each payslip in full: basic salary, allowances, gross pay, PAYE, NAPSA,
 NHIMA, other deductions and net pay. **Download PDF** gives the same payslip
 as a PDF with the company name and "ZamPayroll, by Telos Technologies".
 Employer contributions are not shown to employees. Draft, calculated and
 approved runs never appear; a payslip shows up once its run is finalized.
 
-| Route (under `/api/companies/:companyId`) | Returns                                       |
-| ----------------------------------------- | --------------------------------------------- |
-| `GET /me/payslips`                        | The caller's finalized payslips, newest first |
-| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own   |
-| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download   |
+| Route (under `/api/companies/:companyId`) | Returns                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `GET /me/payslips`                        | The caller's finalized payslips, newest first, and each tax year's totals |
+| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own                               |
+| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download                               |
 
 The employee always comes from the session. A login without an employee
 record (for example an Owner) gets an empty list.
 
-**Your details (My work).** Employees see their contact details, next of
+**Your details (Details).** Employees see their contact details, next of
 kin and the bank account their pay goes to (only the last four digits of the
 account number). **Suggest a change** sends a request to HR; nothing changes
 until a reviewer approves it, and the employee can withdraw it while it
@@ -411,7 +425,7 @@ the company's leave types (paid or unpaid, days each year or no limit, earned at
 the start of the year or month by month) and adjusts a person's balance for
 carried-over or agreed days. Nothing is prefilled from the Employment Code Act
 until S11 is confirmed. Employees ask for leave, see balances and withdraw
-pending requests in **My Work**. Only Monday to Friday count; public holidays are
+pending requests under **Leave** in their own pages. Only Monday to Friday count; public holidays are
 not deducted. Leave does not change pay by itself: deduct unpaid leave as a
 one-off amount in the payroll.
 
@@ -419,7 +433,7 @@ one-off amount in the payroll.
 
 **People → (person) → Documents** keeps PDF, PNG or JPEG files up to 5 MB with the
 record ([ADR 0027](decisions/0027-employee-documents.md)). HR chooses whether the
-employee sees a document in **My Work** and can ask them to confirm they read it.
+employee sees a document under **Docs** and can ask them to confirm they read it.
 Files are checked by content, PDFs with scripts or attachments are refused, and
 downloads are always attachments; no virus scanner is connected. Removing a
 document deletes the file and keeps a note of it.

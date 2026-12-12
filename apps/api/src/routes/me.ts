@@ -13,6 +13,7 @@ import type {
 } from '../infrastructure/database.js';
 import {
   toEmployeePayslip,
+  summarizePayYears,
   toEmployeePayslipSummary,
   type EmployeePayslip,
 } from '../modules/payroll/application/employee-payslip.js';
@@ -272,7 +273,7 @@ export const meRoutes: FastifyPluginAsync<{
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
       parse(noQuery, request.query);
-      const items = await withAuthorizedCompanyTransaction(
+      const payslips = await withAuthorizedCompanyTransaction(
         options.database,
         {
           companyId,
@@ -280,12 +281,19 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) =>
-          (await loadOwnPayslips(tx, options.keyring)).map(
-            toEmployeePayslipSummary,
-          ),
+        async (tx) => {
+          const entries = await loadOwnPayslipEntries(tx, options.keyring);
+          return {
+            items: entries.map((entry) =>
+              toEmployeePayslipSummary(
+                toEmployeePayslip(entry.id, entry.input, entry.outcome),
+              ),
+            ),
+            years: summarizePayYears(entries),
+          };
+        },
       );
-      return reply.header('cache-control', 'no-store').send({ items });
+      return reply.header('cache-control', 'no-store').send(payslips);
     },
   );
 

@@ -223,7 +223,10 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     const response = await read(companyA, '/me/payslips', employeeA1);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
-    const { items } = response.json<{ items: { id: string }[] }>();
+    const { items, years } = response.json<{
+      items: { id: string; netPay: string }[];
+      years: { year: string; grossPay: string; netPay: string }[];
+    }>();
     expect(items).toEqual([
       expect.objectContaining({
         id: lines[`${a1}:JAN-2026`],
@@ -233,6 +236,16 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
         grossPay: '11500.00',
       }),
     ]);
+    // The tax year so far adds up the same payslips.
+    expect(years).toEqual([
+      expect.objectContaining({
+        year: '2026',
+        payslips: 1,
+        grossPay: '11500.00',
+        netPay: items[0]!.netPay,
+      }),
+    ]);
+    expect(response.body).not.toMatch(/employer/i);
   });
 
   it('exports the employee’s own data for the Data Protection Act right of access', async () => {
@@ -334,7 +347,7 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     // filter on the session's employee.
     const list = await read(companyA, '/me/payslips', ownerA);
     expect(list.statusCode, list.body).toBe(200);
-    expect(list.json()).toEqual({ items: [] });
+    expect(list.json()).toEqual({ items: [], years: [] });
     const detail = await read(
       companyA,
       `/me/payslips/${lines[`${a1}:JAN-2026`]}`,
@@ -365,7 +378,7 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     const accountant = sessionOf(join);
     const own = await read(companyA, '/me/payslips', accountant);
     expect(own.statusCode, own.body).toBe(200);
-    expect(own.json()).toEqual({ items: [] });
+    expect(own.json()).toEqual({ items: [], years: [] });
   });
 
   it('downloads the employee’s own payslip as a PDF, recorded in the audit log', async () => {

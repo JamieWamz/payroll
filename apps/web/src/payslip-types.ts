@@ -48,11 +48,36 @@ export const statutoryLabel = (code: string, amount: string) =>
     ? 'PAYE refund (income tax)'
     : (statutoryLabels[code] ?? code);
 
-/** Payslips grouped by the year they were paid, newest first. */
+/**
+ * One tax year (January to December) of the employee's own pay, added up by
+ * the API from the same payslips. PAYE can be negative after refunds.
+ */
+export interface PayYear {
+  year: string;
+  payslips: number;
+  grossPay: string;
+  taxableIncome: string;
+  paye: string;
+  napsa: string;
+  nhima: string;
+  otherDeductions: string;
+  netPay: string;
+}
+
+/** GET /me/payslips */
+export interface PayslipList {
+  items: PayslipSummary[];
+  years: PayYear[];
+}
+
+/**
+ * Payslips grouped by tax year, newest first: the year the pay period
+ * starts, so each group matches that year's totals.
+ */
 export function byYear(items: readonly PayslipSummary[]) {
   const groups: { year: string; items: PayslipSummary[] }[] = [];
   for (const item of items) {
-    const year = item.paymentDate.slice(0, 4);
+    const year = item.periodStartsOn.slice(0, 4);
     const group = groups.find((entry) => entry.year === year);
     if (group) group.items.push(item);
     else groups.push({ year, items: [item] });

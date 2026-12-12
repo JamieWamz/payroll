@@ -136,9 +136,11 @@ test('an employee suggests a bank change on their phone and HR approves it', asy
       route.abort(),
     );
     await phone.goto('/');
-    await expect(
-      phone.getByRole('heading', { name: 'Hello, Chanda Banda' }),
-    ).toBeVisible();
+    await expect(phone.getByText('Hello, Chanda.')).toBeVisible();
+    await phone
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('button', { name: 'Details' })
+      .click();
     const bank = phone.getByRole('group', { name: 'Bank account for pay' });
     await expect(bank.getByText('•••• 2233')).toBeVisible();
     await expect(phone.getByText('1111222233')).toHaveCount(0);

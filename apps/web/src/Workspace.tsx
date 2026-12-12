@@ -67,9 +67,25 @@ const Leave = lazy(() => import('./Leave').then((m) => ({ default: m.Leave })));
 const MyWork = lazy(() =>
   import('./MyWork').then((m) => ({ default: m.MyWork })),
 );
+const MyPayPage = lazy(() =>
+  import('./MyWork').then((m) => ({ default: m.MyPayPage })),
+);
+const MyLeavePage = lazy(() =>
+  import('./MyWork').then((m) => ({ default: m.MyLeavePage })),
+);
+const MyDocumentsPage = lazy(() =>
+  import('./MyWork').then((m) => ({ default: m.MyDocumentsPage })),
+);
+const MyDetailsPage = lazy(() =>
+  import('./MyWork').then((m) => ({ default: m.MyDetailsPage })),
+);
 
 const pages = [
   'My Work',
+  'My pay',
+  'My leave',
+  'My documents',
+  'My details',
   'Notifications',
   'Security',
   'Overview',
@@ -90,6 +106,18 @@ const pages = [
 ] as const;
 export type Page = (typeof pages)[number];
 
+/** An employee's own pages, which are their whole navigation (ADR 0016). */
+const myWorkPages = [
+  'My Work',
+  'My pay',
+  'My leave',
+  'My documents',
+  'My details',
+] as const satisfies readonly Page[];
+type MyWorkPage = (typeof myWorkPages)[number];
+const isMyWorkPage = (page: Page): page is MyWorkPage =>
+  (myWorkPages as readonly Page[]).includes(page);
+
 /** Five areas (docs/archive/ui-redesign.md §5); each page belongs to one. */
 const areas: readonly {
   key:
@@ -102,7 +130,7 @@ const areas: readonly {
     | 'Account';
   pages: readonly Page[];
 }[] = [
-  { key: 'My Work', pages: ['My Work'] },
+  { key: 'My Work', pages: myWorkPages },
   { key: 'Overview', pages: ['Overview', 'Setup'] },
   { key: 'People', pages: ['People', 'Leave'] },
   { key: 'Payroll', pages: ['Payroll', 'Payroll periods'] },
@@ -126,6 +154,10 @@ const areas: readonly {
 /** Plain-language titles; the hash route keeps the page key. */
 const pageTitle: Readonly<Record<Page, string>> = {
   'My Work': 'My work',
+  'My pay': 'My pay',
+  'My leave': 'My leave',
+  'My documents': 'My documents',
+  'My details': 'My details',
   Notifications: 'Notifications',
   Security: 'Password and sign-in',
   Overview: 'Overview',
@@ -147,6 +179,10 @@ const pageTitle: Readonly<Record<Page, string>> = {
 
 const permissionByPage: Readonly<Record<Page, string | null>> = {
   'My Work': 'self.profile.view',
+  'My pay': 'self.payslips.view',
+  'My leave': 'self.leave.request',
+  'My documents': 'self.documents.view',
+  'My details': 'self.profile.view',
   Notifications: 'self.notifications.view',
   Security: null,
   Overview: 'payroll.view',
@@ -164,6 +200,15 @@ const permissionByPage: Readonly<Record<Page, string | null>> = {
   Gratuity: 'compensation.view',
   Compliance: 'employee.view',
   About: null,
+};
+
+/** Short labels for an employee's own pages in the navigation. */
+const myWorkNavLabel: Readonly<Record<MyWorkPage, string>> = {
+  'My Work': 'My work',
+  'My pay': 'Pay',
+  'My leave': 'Leave',
+  'My documents': 'Docs',
+  'My details': 'Details',
 };
 
 const areaOf = (page: Page) =>
@@ -243,7 +288,7 @@ export function Workspace({
   const selfOnly = permissions !== undefined && !hasCompanyAccess(permissions);
   const showMyWork = selfOnly || Boolean(me.data?.employee);
   const allowed = (item: Page) => {
-    if (item === 'My Work' && permissions && !showMyWork) return false;
+    if (isMyWorkPage(item) && permissions && !showMyWork) return false;
     const needed = permissionByPage[item];
     return !needed || !permissions || permissions.includes(needed);
   };
@@ -273,7 +318,8 @@ export function Workspace({
   const company = session.companies.find((item) => item.id === companyId);
   const current: Page = selfOnly && !allowed(page) ? 'My Work' : page;
   const area = areaOf(current);
-  const sections = area.pages.filter(allowed);
+  // Employees' own pages are their main navigation, so they need no tabs.
+  const sections = selfOnly ? [] : area.pages.filter(allowed);
   const initial = session.user.displayName.slice(0, 1).toUpperCase();
   // Company areas first; My Work last for people who also run payroll.
   const visibleAreas = areas
@@ -296,6 +342,19 @@ export function Workspace({
     >
       <Icon name={item.key} />
       <span>{item.key}</span>
+    </button>
+  );
+  // An employee sees each of their own pages as a main navigation item.
+  const pageButton = (item: MyWorkPage) => (
+    <button
+      key={item}
+      type="button"
+      className="app-nav-item"
+      aria-current={current === item ? 'page' : undefined}
+      onClick={() => navigate(item)}
+    >
+      <Icon name={item} />
+      <span>{myWorkNavLabel[item]}</span>
     </button>
   );
   const signOut = () => {
@@ -357,13 +416,15 @@ export function Workspace({
         </header>
 
         <nav className="app-nav" aria-label="Main navigation">
-          {visibleAreas.map((item) =>
-            areaButton(
-              item,
-              overflow.includes(item) ? ' app-nav-item--overflow' : '',
-            ),
-          )}
-          {overflow.length > 0 && (
+          {selfOnly
+            ? myWorkPages.filter(allowed).map(pageButton)
+            : visibleAreas.map((item) =>
+                areaButton(
+                  item,
+                  overflow.includes(item) ? ' app-nav-item--overflow' : '',
+                ),
+              )}
+          {!selfOnly && overflow.length > 0 && (
             <button
               type="button"
               className="app-nav-item app-nav-more"
@@ -664,7 +725,11 @@ function CompanyPage({
   navigate: (page: Page) => void;
   onNotificationsChanged: () => void;
 }): ReactNode {
-  if (page === 'My Work') return <MyWork {...props} />;
+  if (page === 'My Work') return <MyWork {...props} navigate={navigate} />;
+  if (page === 'My pay') return <MyPayPage {...props} />;
+  if (page === 'My leave') return <MyLeavePage {...props} />;
+  if (page === 'My documents') return <MyDocumentsPage {...props} />;
+  if (page === 'My details') return <MyDetailsPage {...props} />;
   if (page === 'Security') return <AccountSecurity {...props} />;
   if (page === 'Notifications')
     return <Notifications {...props} onChanged={onNotificationsChanged} />;

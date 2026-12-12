@@ -104,3 +104,67 @@ export function toEmployeePayslipSummary(
     netPay: payslip.netPay,
   };
 }
+
+/**
+ * One tax year of the employee's own finalized pay: Zambia's PAYE year runs
+ * January to December, so a payslip counts in the year its pay period starts.
+ * Every figure is a sum of the payslips' own amounts in minor units; nothing
+ * is recalculated or rounded. PAYE can be negative when refunds outweigh tax.
+ */
+export interface EmployeePayYear {
+  year: string;
+  payslips: number;
+  grossPay: string;
+  taxableIncome: string;
+  paye: string;
+  napsa: string;
+  nhima: string;
+  otherDeductions: string;
+  netPay: string;
+}
+
+export function summarizePayYears(
+  entries: readonly {
+    input: PreparedInput;
+    outcome: PayrollCalculationOutcome;
+  }[],
+): EmployeePayYear[] {
+  const keys = [
+    'grossPay',
+    'taxableIncome',
+    'paye',
+    'napsa',
+    'nhima',
+    'otherDeductions',
+    'netPay',
+  ] as const;
+  const years = new Map<
+    string,
+    { payslips: number; totals: Record<(typeof keys)[number], bigint> }
+  >();
+  for (const { input, outcome } of entries) {
+    const year = input.period.startsOn.slice(0, 4);
+    let entry = years.get(year);
+    if (!entry) {
+      entry = {
+        payslips: 0,
+        totals: Object.fromEntries(keys.map((key) => [key, 0n])) as Record<
+          (typeof keys)[number],
+          bigint
+        >,
+      };
+      years.set(year, entry);
+    }
+    entry.payslips += 1;
+    for (const key of keys) entry.totals[key] += outcome[key].minorUnits;
+  }
+  return [...years.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([year, { payslips, totals }]) => ({
+      year,
+      payslips,
+      ...(Object.fromEntries(
+        keys.map((key) => [key, formatMoney(money(totals[key]))]),
+      ) as Record<(typeof keys)[number], string>),
+    }));
+}

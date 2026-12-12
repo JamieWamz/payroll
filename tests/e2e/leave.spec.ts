@@ -102,7 +102,11 @@ test('an employee asks for leave on their phone and it is approved', async ({
       route.abort(),
     );
     await phone.goto('/');
-    const leave = phone.getByRole('region', { name: 'Leave' });
+    await phone
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('button', { name: 'Leave' })
+      .click();
+    const leave = phone.getByRole('main');
     await expect(leave.getByText('24 days').first()).toBeVisible();
     await leave.getByLabel('First day').fill('2026-03-02');
     await leave.getByLabel('Last day').fill('2026-03-06');
@@ -130,7 +134,7 @@ test('an employee asks for leave on their phone and it is approved', async ({
 
     // Chanda sees it approved and the balance down by five days.
     await phone.reload();
-    const after = phone.getByRole('region', { name: 'Leave' });
+    const after = phone.getByRole('main');
     await expect(after.getByText('Approved')).toBeVisible();
     await expect(after.getByText('19 days')).toBeVisible();
     expect(errors).toEqual([]);
