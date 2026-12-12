@@ -9,6 +9,7 @@ import {
   type LeaveRequest,
 } from './leave-format';
 import { Notice } from './ui/Feedback';
+import { Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 
 interface MyLeaveData {
@@ -36,8 +37,7 @@ export function MyLeave({ base, csrf }: { base: string; csrf: string }) {
   const chosen = typeId || data.types[0]?.id || '';
 
   return (
-    <section className="my-work-section" aria-labelledby={`${ids}-title`}>
-      <h3 id={`${ids}-title`}>Leave</h3>
+    <Section title="Leave" variant="plain">
       {data.balances.length > 0 && (
         <DataTable
           caption={`Leave available in ${data.year}`}
@@ -184,6 +184,6 @@ export function MyLeave({ base, csrf }: { base: string; csrf: string }) {
           ),
         ])}
       />
-    </section>
+    </Section>
   );
 }

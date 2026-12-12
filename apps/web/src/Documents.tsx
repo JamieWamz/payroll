@@ -3,6 +3,7 @@ import { download, request, uploadDocument } from './api';
 import { ActionButton, DataTable, Loading } from './components';
 import { longDate } from './readiness';
 import { Notice } from './ui/Feedback';
+import { Section } from './ui/Layout';
 import { useRemote } from './useRemote';
 
 interface EmployeeDocument {
@@ -221,7 +222,6 @@ export function EmployeeDocuments({
 
 /** The employee's shared documents in My Work (ADR 0027). */
 export function MyDocuments({ base, csrf }: { base: string; csrf: string }) {
-  const ids = useId();
   const [revision, setRevision] = useState(0);
   const { data, error } = useRemote<{ items: EmployeeDocument[] }>(
     `${base}/me/documents`,
@@ -230,8 +230,7 @@ export function MyDocuments({ base, csrf }: { base: string; csrf: string }) {
   if (!data) return <Loading error={error} />;
   if (!data.items.length) return null;
   return (
-    <section className="my-work-section" aria-labelledby={`${ids}-title`}>
-      <h3 id={`${ids}-title`}>Documents from HR</h3>
+    <Section title="Documents from HR" variant="plain">
       <DataTable
         caption="Documents from HR"
         phoneColumns={[0, 1]}
@@ -271,6 +270,6 @@ export function MyDocuments({ base, csrf }: { base: string; csrf: string }) {
           </span>,
         ])}
       />
-    </section>
+    </Section>
   );
 }
