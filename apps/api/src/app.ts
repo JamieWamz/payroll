@@ -11,6 +11,7 @@ import type { Environment } from './config/environment.js';
 import { safeError } from './config/logger.js';
 import { createRequestIdGenerator } from './config/request-id.js';
 import { registerSecurityHeaders } from './config/security-headers.js';
+import { trustImmediatePrivateProxy } from './config/trusted-proxy.js';
 import type { Database } from './infrastructure/database.js';
 import type { PasswordBlocklist } from './modules/identity-access/security/index.js';
 import { DomainError } from './shared/domain/domain-error.js';
@@ -84,7 +85,9 @@ export async function buildApp({
       disableRequestLogging: true,
     }),
     logger,
-    trustProxy: environment.TRUST_PROXY,
+    // See trusted-proxy.ts: one private hop (the bundled web Nginx), never
+    // the left-most X-Forwarded-For entry, which the client writes itself.
+    trustProxy: environment.TRUST_PROXY ? trustImmediatePrivateProxy : false,
   });
 
   // Route pattern, never the raw URL: paths carry company, employee and run

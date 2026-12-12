@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
+import { documentLimits } from '../src/modules/documents/domain/file-check.js';
+import { importLimits } from '../src/modules/workforce/import/limits.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import {
   apiContentSecurityPolicy,
@@ -45,6 +47,9 @@ async function app(variables: Record<string, string> = base) {
   });
   instance.get('/api/test/request-id', async (request) => ({
     id: request.id,
+  }));
+  instance.get('/api/test/client-ip', async (request) => ({
+    ip: request.ip,
   }));
   instance.get('/api/test/cached', async (_request, reply) =>
     reply.header('cache-control', 'private, max-age=60').send({ ok: true }),
@@ -224,5 +229,86 @@ describe('web Nginx /api/ location', () => {
       'X-Frame-Options',
     ])
       expect(block).toContain(`proxy_hide_header ${header};`);
+  });
+
+  it('keys the rate limit and the forwarded address on the real client, never on a client-written header', () => {
+    const read = (path: string) =>
+      readFileSync(new URL(path, import.meta.url), 'utf8');
+    const main = read('../../web/docker/nginx.conf');
+    const site = read('../../web/docker/default.conf');
+    expect(main).toMatch(/limit_req_zone \$binary_remote_addr /);
+    expect(main).not.toMatch(/limit_req_zone \$http_/);
+    expect(site).toContain('real_ip_header X-Real-IP;');
+    expect(site).toContain('proxy_set_header X-Forwarded-For $remote_addr;');
+    expect(site).not.toContain('$proxy_add_x_forwarded_for');
+    // The public proxy must overwrite X-Real-IP for real_ip to be trusted.
+    expect(read('../../../deploy/nginx/zampayroll.conf.example')).toContain(
+      'proxy_set_header X-Real-IP $remote_addr;',
+    );
+  });
+
+  it('lets the largest upload the API accepts through', () => {
+    for (const path of [
+      '../../web/docker/nginx.conf',
+      '../../../deploy/nginx/zampayroll.conf.example',
+    ]) {
+      const conf = readFileSync(new URL(path, import.meta.url), 'utf8');
+      const megabytes = Number(/client_max_body_size (\d+)m;/.exec(conf)?.[1]);
+      expect(megabytes * 1024 * 1024).toBeGreaterThan(
+        Math.max(importLimits.uploadBytes, documentLimits.bytes),
+      );
+    }
+  });
+});
+
+describe('client address behind the proxy', () => {
+  it('believes only the address the trusted proxy added, never one the client wrote', async () => {
+    const api = await app({
+      ...deployed,
+      DEPLOYMENT_ENV: 'production',
+      TRUST_PROXY: 'true',
+    });
+    const response = await api.inject({
+      method: 'GET',
+      url: '/api/test/client-ip',
+      remoteAddress: '172.18.0.5',
+      headers: { 'x-forwarded-for': '203.0.113.99, 198.51.100.7' },
+    });
+    // The right-most entry is the one the bundled Nginx wrote.
+    expect(response.json()).toEqual({ ip: '198.51.100.7' });
+  });
+
+  it('uses the socket address when no proxy is trusted', async () => {
+    const api = await app({
+      ...deployed,
+      DEPLOYMENT_ENV: 'production',
+      TRUST_PROXY: 'false',
+    });
+    const response = await api.inject({
+      method: 'GET',
+      url: '/api/test/client-ip',
+      remoteAddress: '172.18.0.5',
+      headers: { 'x-forwarded-for': '203.0.113.99' },
+    });
+    expect(response.json()).toEqual({ ip: '172.18.0.5' });
+  });
+
+  it('ignores forwarded headers from a public peer even when a proxy is trusted', async () => {
+    const api = await app({
+      ...deployed,
+      DEPLOYMENT_ENV: 'production',
+      TRUST_PROXY: 'true',
+    });
+    const response = await api.inject({
+      method: 'GET',
+      url: '/api/test/client-ip',
+      remoteAddress: '203.0.113.10',
+      headers: {
+        'x-forwarded-for': '198.51.100.7',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    expect(response.json()).toEqual({ ip: '203.0.113.10' });
+    expect(response.headers['strict-transport-security']).toBeUndefined();
   });
 });

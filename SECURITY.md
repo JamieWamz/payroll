@@ -119,6 +119,17 @@ values. That location sets the API's CSP, `X-Frame-Options: DENY` and
 appears once (checked against a stand-in upstream; the values are kept equal
 to the API's by `security-headers.test.ts`). It also returns `X-Request-Id`.
 
+Client addresses: per-address rate limits (sign-up, sign-in, password reset,
+two-step) and Nginx's `/api/` limit need the real client address. The public
+HTTPS proxy overwrites `X-Real-IP` with the address it saw; the web Nginx
+believes it only from loopback and private hops (`real_ip`), keys its rate
+limit on the result, and overwrites `X-Forwarded-For` with it. With
+`TRUST_PROXY=true` the API believes forwarded headers only from its immediate
+peer and only when that peer has a loopback or private address
+(`config/trusted-proxy.ts`). Before 12 December 2026 the API trusted every hop
+and Nginx keyed its limit on the raw `X-Forwarded-For`, so a client could
+choose its own address and escape both limits.
+
 Request ids: the API uses a random UUID per request. Behind the trusted proxy
 (`TRUST_PROXY=true`) it reuses Nginx's `$request_id` when the header has
 Nginx's 32-hex format, so the `X-Request-Id` a user reports matches the API log
