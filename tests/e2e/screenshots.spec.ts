@@ -17,6 +17,7 @@ import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
 import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-statutory-configuration.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const widths = [360, 768, 1280] as const;
 // Screenshot runs share the machine with the dev servers; allow slow frames.
@@ -25,14 +26,12 @@ const step = process.env['SCREENSHOT_STEP'] ?? 'step1';
 const outDir = join(process.cwd(), 'docs', 'screenshots');
 
 async function seed(request: APIRequestContext, marker: string) {
-  const registration = await request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Kafue Valley Academy (sample)',
-      displayName: 'Natasha Mwale',
-      email: `${marker}@example.com`,
-      password: 'Correct horse battery staple 2026!',
-    },
+  const registration = await registerWorkspace(request, {
+    companyCode: marker,
+    companyName: 'Kafue Valley Academy (sample)',
+    displayName: 'Natasha Mwale',
+    email: `${marker}@example.com`,
+    password: 'Correct horse battery staple 2026!',
   });
   expect(registration.status(), await registration.text()).toBe(201);
   const session = (await registration.json()) as {
@@ -265,14 +264,12 @@ test('capture photo screens', async ({ page }) => {
   await captureAccessScreens(page);
 
   const marker = `shots-${randomUUID().slice(0, 8)}`;
-  const registration = await page.request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Kafue Valley Academy (sample)',
-      displayName: 'Natasha Mwale',
-      email: `${marker}@example.com`,
-      password: 'Correct horse battery staple 2026!',
-    },
+  const registration = await registerWorkspace(page.request, {
+    companyCode: marker,
+    companyName: 'Kafue Valley Academy (sample)',
+    displayName: 'Natasha Mwale',
+    email: `${marker}@example.com`,
+    password: 'Correct horse battery staple 2026!',
   });
   expect(registration.status(), await registration.text()).toBe(201);
   const session = (await registration.json()) as {

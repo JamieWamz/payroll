@@ -34,9 +34,28 @@ Done, tested and pushed (newest last):
 15. Statutory research recorded, deployment runbook, external dependency
     register (f8a0162).
 
-Next: independent review of the security-critical changes, full suite and
-end-to-end on the head (the run-review screenshot changes on purpose), fix
-findings, then merge into `feature/workforce-platform-next`.
+The hashes above predate the owner's author rewrite of 12 December 2026 (same
+trees, new hashes; the commits carry the owner's chosen author name). After it:
+
+16. Review fixes: reversal needs `payroll.reverse` and a second person,
+    reversed runs drop out of self-service, expired temporary access is
+    refused everywhere (94120bd); leave e2e and sealed-value e2e (c9acd66);
+    section headings and visual baselines (396c2ca, 76c9a42).
+17. Merged into `feature/workforce-platform-next` (6d7c604) after a full
+    suite: API 690, web 165, e2e 17 passed.
+18. Dark mode follows light: same warm hue and layering, accent lifted for
+    dark, every pair AA (b154542).
+19. Layout rules (ui-redesign.md §6.8) applied: partial-month pay moved to
+    Settings, shared toolbar and tabs, plain sections for secondary forms,
+    no eyebrows or empty columns (875c1f3, 0b45b04, f388daa).
+20. Bug found by the end-to-end run: parallel requests from one person
+    queued on their session row and failed with a 500 after the statement
+    timeout. Session refresh now skips a held row (ADR 0007 amendment). E2E
+    registrations wait out the sign-up rate limit instead of failing.
+
+Next: merge 18–19 into `feature/workforce-platform-next` (a fast-forward)
+after a full suite. Pull requests and branch protection wait for the `gh`
+CLI or the owner.
 
 Blocked outside the codebase: docs/external-dependencies.md.
 

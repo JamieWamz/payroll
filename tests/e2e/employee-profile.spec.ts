@@ -8,6 +8,7 @@ import {
 
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepInPage } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -41,14 +42,12 @@ test('an employee suggests a bank change on their phone and HR approves it', asy
   ];
   try {
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Chisamba Fixture Farm',
-        displayName: 'Fixture Owner',
-        email: `${marker}@example.com`,
-        password,
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Chisamba Fixture Farm',
+      displayName: 'Fixture Owner',
+      email: `${marker}@example.com`,
+      password,
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {

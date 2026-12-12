@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepInPage } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -32,14 +33,12 @@ test('an invited employee signs in on their phone, reads their payslip and downl
   try {
     // The employer: a fictional Telos school with verified rules.
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Telos Fixture Academy',
-        displayName: 'Fixture Owner',
-        email: `${marker}@example.com`,
-        password,
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Telos Fixture Academy',
+      displayName: 'Fixture Owner',
+      email: `${marker}@example.com`,
+      password,
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {

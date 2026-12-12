@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Browser } from '@playwright/test';
 
 import { testStatutoryConfiguration } from '../../../apps/api/test/helpers/test-statutory-configuration.js';
 import { enrolTwoStepByApi } from './two-step.js';
+import { registerWorkspace } from './register.js';
 
 export const seedPassword = 'Correct horse battery staple 2026!';
 
@@ -40,14 +41,12 @@ export async function seedSchool(
   const context = await browser.newContext();
   const request: APIRequestContext = context.request;
   const ownerEmail = `${marker}@example.com`;
-  const registered = await request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Chilanga Fixture School (sample)',
-      displayName: 'Mutale Fixture',
-      email: ownerEmail,
-      password: seedPassword,
-    },
+  const registered = await registerWorkspace(request, {
+    companyCode: marker,
+    companyName: 'Chilanga Fixture School (sample)',
+    displayName: 'Mutale Fixture',
+    email: ownerEmail,
+    password: seedPassword,
   });
   expect(registered.status(), await registered.text()).toBe(201);
   const session = (await registered.json()) as {

@@ -25,6 +25,7 @@ import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-sta
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { seedSchool } from './helpers/seed-school.js';
 import { enrolTwoStepByApi, enterTwoStepCode } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const widths = [360, 1280] as const;
 const prefix = process.env['UI_AUDIT_PREFIX'] ?? 'audit';
@@ -67,14 +68,12 @@ async function capture(page: Page, name: string, strict = true) {
 }
 
 async function register(request: APIRequestContext, marker: string) {
-  const response = await request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Chilanga Fixture School (sample)',
-      displayName: 'Mutale Fixture',
-      email: `${marker}@example.com`,
-      password,
-    },
+  const response = await registerWorkspace(request, {
+    companyCode: marker,
+    companyName: 'Chilanga Fixture School (sample)',
+    displayName: 'Mutale Fixture',
+    email: `${marker}@example.com`,
+    password,
   });
   expect(response.status(), await response.text()).toBe(201);
   return (await response.json()) as {

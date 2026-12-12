@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepInPage } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 // The dev API writes email to the repository's git-ignored .mail-outbox
 // (MAIL_OUTBOX_DIR in .env); override with E2E_MAIL_OUTBOX_DIR.
@@ -61,14 +62,12 @@ test('owner enrols two-step, invites an employee who sees only My Work, and a fo
   });
   try {
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Access Fixture School',
-        displayName: 'Fixture Owner',
-        email: `${marker}@example.com`,
-        password,
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Access Fixture School',
+      displayName: 'Fixture Owner',
+      email: `${marker}@example.com`,
+      password,
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {

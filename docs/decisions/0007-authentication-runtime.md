@@ -54,3 +54,17 @@ HTTP controls.
 - The built-in blocklist is a small local baseline. A maintained compromised-
   password source can be injected through the existing `PasswordBlocklist`
   contract without changing route behavior.
+
+## Amendment (12 December 2026): session refresh never waits
+
+Each request used to refresh its session row inside its own transaction and
+keep that row lock until the transaction ended, so parallel requests from one
+person queued behind each other and a slow one made the rest fail with a
+statement timeout. `resolve_company_authorization` and
+`resolve_authenticated_session` now read the session with a plain snapshot
+read and refresh it with `FOR UPDATE SKIP LOCKED`: if another transaction
+holds the row, it is already refreshing or revoking the same session, so the
+refresh is skipped (migration `20261231000900_session_refresh_skip_locked`).
+A request that starts after a logout or reset commits is still refused.
+`session-refresh-concurrency.integration.test.ts` holds the row and checks
+that requests are answered within the statement timeout.
