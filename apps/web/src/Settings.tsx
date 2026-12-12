@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { request } from './api';
+import { ProrationSetting } from './ProrationSetting';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
 import type { CompanyProps, Configuration } from './Workspace';
@@ -12,7 +13,9 @@ const ruleTone: Readonly<Record<string, 'success' | 'info' | 'neutral'>> = {
   draft: 'info',
 };
 
-export function Settings({ base, csrf }: CompanyProps) {
+export function Settings({ base, csrf, permissions }: CompanyProps) {
+  const can = (permission: string) =>
+    !permissions || permissions.includes(permission);
   const [revision, setRevision] = useState(0);
   const company = useRemote<{ name: string; code: string; version: number }>(
     base,
@@ -99,6 +102,12 @@ export function Settings({ base, csrf }: CompanyProps) {
       ) : (
         <Loading error={settings.error} />
       )}
+      <ProrationSetting
+        base={base}
+        csrf={csrf}
+        canView={can('company.view')}
+        canEdit={can('compensation.edit')}
+      />
     </div>
   );
 }

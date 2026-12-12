@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { download, message, request, saveFile } from './api';
 import { ActionButton, DataTable, Loading } from './components';
 import { ExportWorkspace } from './exports';
@@ -57,6 +57,7 @@ const statuses: Record<string, string> = {
 };
 export function Banking(props: CompanyProps) {
   const [tab, setTab] = useState('Bank access');
+  const ids = useId();
   const [bankName, setBankName] = useState('First National Bank Zambia');
   const catalog = useRemote<Catalog>(`${props.base}/banking/catalog`);
   const bank = catalog.data?.banks.find((b) => b.name === bankName);
@@ -66,11 +67,11 @@ export function Banking(props: CompanyProps) {
         Prepare salary files, review bank access and reconcile statements
         against finalized payroll.
       </p>
-      <div className="bank-tabs" role="group" aria-label="Banking tools">
+      <div className="tabs" role="group" aria-label="Banking tools">
         {['Bank access', 'Salary files', 'Reconciliation'].map((label) => (
           <button
             key={label}
-            className={tab === label ? 'primary' : 'secondary'}
+            type="button"
             aria-pressed={tab === label}
             onClick={() => setTab(label)}
           >
@@ -84,10 +85,11 @@ export function Banking(props: CompanyProps) {
         <Loading error={catalog.error} />
       ) : (
         <>
-          <section className="card bank-selector">
-            <label>
-              Employer’s funding bank
+          <div className="toolbar">
+            <div className="field">
+              <label htmlFor={`${ids}-bank`}>Employer’s funding bank</label>
               <select
+                id={`${ids}-bank`}
                 value={bankName}
                 onChange={(event) => setBankName(event.target.value)}
               >
@@ -95,15 +97,16 @@ export function Banking(props: CompanyProps) {
                   <option key={item.name}>{item.name}</option>
                 ))}
               </select>
-            </label>
-            <span className="badge">Live connection not active</span>
-          </section>
+            </div>
+            <span className="badge toolbar-note">
+              Live connection not active
+            </span>
+          </div>
           {tab === 'Bank access' && bank && (
             <>
               <section className="card">
                 <div className="page-intro">
                   <div>
-                    <p className="eyebrow">BANK ACCESS</p>
                     <h2>{bank.name}</h2>
                   </div>
                   <ActionButton

@@ -1,8 +1,9 @@
 /*
- * UI audit screenshots (docs/ui-audit.md). Opt-in: runs only with
+ * UI audit screenshots (docs/archive/ui-audit.md). Opt-in: runs only with
  * UI_AUDIT=1. Seeds fictional companies through the real API, captures each
  * screen at 360px and 1280px into
- * docs/screenshots/<prefix>-<screen>-<width>.jpg, then removes the data.
+ * docs/screenshots/<prefix>-<screen>-<width>.jpg (git-ignored), then removes
+ * the data.
  * UI_AUDIT_PREFIX picks the prefix: "audit" (before) or "after".
  * UI_AUDIT_ONLY=account or UI_AUDIT_ONLY=app runs just one of the two
  * captures: the signed-out account screens, or the signed-in app
@@ -25,6 +26,7 @@ import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-sta
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { seedSchool } from './helpers/seed-school.js';
 import { enrolTwoStepByApi, enterTwoStepCode } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const widths = [360, 1280] as const;
 const prefix = process.env['UI_AUDIT_PREFIX'] ?? 'audit';
@@ -67,14 +69,12 @@ async function capture(page: Page, name: string, strict = true) {
 }
 
 async function register(request: APIRequestContext, marker: string) {
-  const response = await request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Chilanga Fixture School (sample)',
-      displayName: 'Mutale Fixture',
-      email: `${marker}@example.com`,
-      password,
-    },
+  const response = await registerWorkspace(request, {
+    companyCode: marker,
+    companyName: 'Chilanga Fixture School (sample)',
+    displayName: 'Mutale Fixture',
+    email: `${marker}@example.com`,
+    password,
   });
   expect(response.status(), await response.text()).toBe(201);
   return (await response.json()) as {
@@ -330,11 +330,14 @@ test('capture account screens for the UI audit', async ({ browser }) => {
       ((await joined.json()) as { user: { id: string } }).user.id,
     );
     await employee.goto('/');
-    await expect(
-      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
-    ).toBeVisible();
+    await expect(employee.getByText('Hello, Chipo.')).toBeVisible();
     await expect(employee.getByText('February 2026').first()).toBeVisible();
     await capture(employee, 'my-work');
+    await employee.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      employee.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await capture(employee, 'my-pay');
     await employee
       .getByRole('button', { name: /February 2026/ })
       .last()
@@ -462,11 +465,14 @@ test('capture signed-in app screens for the UI audit', async ({ browser }) => {
     await employee
       .getByRole('button', { name: 'Sign in', exact: true })
       .click();
-    await expect(
-      employee.getByRole('heading', { name: 'Hello, Chipo Fixture' }),
-    ).toBeVisible();
+    await expect(employee.getByText('Hello, Chipo.')).toBeVisible();
     await expect(employee.getByText('February 2026').first()).toBeVisible();
     await capture(employee, 'app-my-work', strict);
+    await employee.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      employee.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await capture(employee, 'app-my-pay', strict);
     await employee
       .getByRole('button', { name: /February 2026/ })
       .last()

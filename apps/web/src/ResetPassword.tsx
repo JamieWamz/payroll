@@ -5,6 +5,7 @@ import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { PasswordField } from './ui/Field';
 import { Form } from './ui/Form';
+import { passwordHint } from './password-hint';
 
 /** Opened from the emailed #reset= link: choose a new password once. */
 export function ResetPassword({
@@ -54,7 +55,7 @@ export function ResetPassword({
           >
             <PasswordField
               label="New password"
-              hint="Use a unique passphrase of at least 15 characters."
+              hint={passwordHint}
               autoComplete="new-password"
               visible={visible}
               onVisibleChange={setVisible}

@@ -50,8 +50,8 @@ have dedicated audit events. Only token digests are stored in the database.
 ## Acceptance and account protection
 
 The owner opens `/#workspace-invite=…`, verifies the company and email displayed,
-and enters their name and password. New users choose a passphrase of at least
-15 characters; existing users must use their current password. An invitation
+and enters their name and password. New users choose a password that meets the
+password rule (ADR 0007: 8 complex characters, or a passphrase of 15 or more); existing users must use their current password. An invitation
 cannot reset or take over an existing account. Existing memberships are retained.
 Successful acceptance signs in the owner and opens Setup.
 

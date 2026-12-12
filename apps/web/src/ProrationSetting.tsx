@@ -49,7 +49,7 @@ export function ProrationSetting({
   if (!policy.data) return null;
   if (!canEdit)
     return (
-      <section className="card">
+      <section className="section section--plain">
         <h2>Partial-month pay</h2>
         <p>
           When someone starts, leaves or changes pay mid-month:{' '}
@@ -62,6 +62,8 @@ export function ProrationSetting({
   return (
     <EntryForm
       key={`policy:${revision}`}
+      variant="plain"
+      submitVariant="secondary"
       title="Partial-month pay"
       submit="Save proration method"
       fields={[

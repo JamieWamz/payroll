@@ -9,7 +9,7 @@ Owner decision P13 raises the per-run employee limit from 1,000 to 5,000.
 Each payroll step read and wrote one employee at a time: about 13 statements
 per employee to calculate and 5 to approve or finalize, plus one upsert per
 component line, each firing two row triggers. At 2,000 employees calculation
-took 40 s in one transaction (`docs/workstreams/payroll-run-scale.md`); at
+took 40 s in one transaction (`docs/archive/workstreams/payroll-run-scale.md`); at
 5,000 it would have passed Nginx's 60 s proxy timeout while holding the
 company payroll lock and one pooled connection.
 

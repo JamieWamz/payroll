@@ -8,6 +8,7 @@ import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-
 import { buildDocx } from '../../apps/api/test/fixtures/import/build-documents.js';
 import { createDataKeyring } from '../../apps/api/src/shared/security/data-encryption.js';
 import { openValue } from '../../apps/api/src/shared/security/sensitive-fields.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -33,14 +34,12 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     );
   try {
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Import Browser Test School',
-        displayName: 'Import Tester',
-        email: `${marker}@example.com`,
-        password: 'Correct horse battery staple 2026!',
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Import Browser Test School',
+      displayName: 'Import Tester',
+      email: `${marker}@example.com`,
+      password: 'Correct horse battery staple 2026!',
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {
@@ -267,14 +266,12 @@ test('imports a staff table from a Word document on a 360px phone', async ({
   await page.route('https://images.unsplash.com/**', (route) => route.abort());
   try {
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Chisamba Fixture Farm',
-        displayName: 'Import Tester',
-        email: `${marker}@example.com`,
-        password: 'Correct horse battery staple 2026!',
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Chisamba Fixture Farm',
+      displayName: 'Import Tester',
+      email: `${marker}@example.com`,
+      password: 'Correct horse battery staple 2026!',
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {

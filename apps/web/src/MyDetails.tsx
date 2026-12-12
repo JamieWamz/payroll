@@ -94,15 +94,12 @@ export function MyDetails({ base, csrf }: { base: string; csrf: string }) {
   };
 
   return (
-    <Section
-      title="Your details"
-      variant="plain"
-      description={
-        data.canSuggest
+    <div className="my-details-page">
+      <p className="muted">
+        {data.canSuggest
           ? 'Keep these up to date. HR reviews every change before it is saved.'
-          : 'Ask HR if any of these need to change.'
-      }
-    >
+          : 'Ask HR if any of these need to change.'}
+      </p>
       <div className="my-details">
         {sections.map((section) => {
           const latest = data.requests.find((item) => item.section === section);
@@ -133,7 +130,7 @@ export function MyDetails({ base, csrf }: { base: string; csrf: string }) {
           );
         })}
       </div>
-    </Section>
+    </div>
   );
 }
 

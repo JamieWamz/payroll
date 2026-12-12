@@ -29,7 +29,7 @@ npm run db:down      # keeps the postgres_data volume
 
 On this machine, 5432, 3000 and 8080 are taken by other software. The local `.env` therefore uses `POSTGRES_PORT=55433`, `PORT=API_PORT=3100`, `API_PROXY_TARGET=http://127.0.0.1:3100` and `WEB_PORT=8081`. Role passwords are set only when the `postgres_data` volume is first initialized. Editing them in `.env` later does not rotate them in the DB.
 
-`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets and one-time email tokens; without it, development and tests use a per-process key, so encrypted values don't survive a restart. Without `SMTP_URL`, the API writes email as `.eml` files to `MAIL_OUTBOX_DIR` (git-ignored `.mail-outbox/`; the local `.env` points it at the repo root). Staging and production refuse to start without both. Owners and Administrators must set up two-step sign-in (TOTP) before reaching company data, locally too; `MFA_ENFORCEMENT=off` is accepted only with `NODE_ENV=test`, which is the default there.
+`DATA_ENCRYPTION_KEY` (`<key-id>:<32 bytes base64>`) encrypts TOTP secrets and one-time email tokens; without it, development and tests use a per-process key, so encrypted values don't survive a restart. Without `SMTP_URL`, the API writes email as `.eml` files to `MAIL_OUTBOX_DIR` (git-ignored `.mail-outbox/`; the local `.env` points it at the repo root). Staging and production refuse to start without both. Owners, Administrators, HR Managers, Payroll Managers and Accountants must set up two-step sign-in (TOTP) before reaching company data, locally too (`requiresMfa` in `rbac.ts` and `app.standard_roles`); `MFA_ENFORCEMENT=off` is accepted only with `NODE_ENV=test`, which is the default there.
 
 Validation, which must pass before a change is done (export `.env` first so the DB integration suites run instead of being skipped):
 
@@ -71,7 +71,7 @@ Full stack: `docker compose --env-file .env up --detach --build` runs postgres �
 
 **Modular monolith.** One API process and one database. No new services, queues or datastores without an ADR. In `apps/api/src`:
 
-- `modules/<module>/domain` contains pure domain values and lifecycle rules. It has no dependency on Fastify, PostgreSQL, React or Docker. The modules are identity-access, companies, workforce, compensation, payroll, statutory-configuration, notifications, banking and operations. ADR 0016 sets the platform module map (leave, documents, attendance, expenses and loans come later and feed payroll only through approved pay inputs).
+- `modules/<module>/domain` contains pure domain values and lifecycle rules. It has no dependency on Fastify, PostgreSQL, React or Docker. The modules are identity-access, companies, workforce, compensation, payroll, statutory-configuration, notifications, banking, operations and billing. ADR 0016 sets the platform module map (leave, documents, attendance, expenses and loans come later and feed payroll only through approved pay inputs).
 - `modules/payroll/calculation` is the pure, deterministic `PayrollCalculator` (`ZAMBIA-MONTHLY-1`, `ZMW-2DP-HALF-UP`). It doesn't read the clock, the DB or global state. The `*-reference.ts` files are sourced evidence aids for configuration entry, not defaults.
 - `modules/*/application` holds orchestration such as payroll preparation, documents and workspace invitations.
 - `routes/` contains the Fastify HTTP adapters. Keep payroll logic out of handlers and React components.
@@ -113,7 +113,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **Auth** (ADR 0002/0007):
 
-- Passwords are NFC-normalized, 15–128 code points, checked against a blocklist, and stored as Argon2id verifiers.
+- Passwords are NFC-normalized, 8–128 code points; under 15 they must be complex (a letter in any script, a number, and a symbol, mixed case or a caseless script; 5+ different characters). All are checked against the predictable-password blocklist (`common-password-blocklist.ts`) and stored as Argon2id verifiers.
 - Session and CSRF tokens are separate 32-byte random values; only SHA-256 digests are stored. Sessions have idle and absolute expiry.
 - Login failures return one generic response. An account locks for 15 minutes after 5 failures, and public auth endpoints are rate-limited per route (for example, register allows 3 per minute).
 - Audit metadata is a small flat scalar map that never contains secret-like keys or personal values. TypeScript appends only event types from the typed list in `routes/audit.ts`; viewing NRC/TPIN/bank details appends `employee.sensitive-viewed`.
@@ -132,9 +132,11 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **Sealed identifiers** (ADR 0029, `shared/security/sensitive-fields.ts`): NRC, TPIN and account numbers are stored as `enc:v1:` ciphertext (with `nrcIndex`/`tpinIndex` blind indexes); always `sealDetails` before writing `employee_payroll_details.details` and `openDetails`/`openSnapshotIdentity` before using them. Snapshots keep them sealed.
 
-**Employee self routes** (`routes/me.ts`): `/companies/:companyId/me` and `/me/payslips` (list, detail, PDF) never take an employee id from the client. They filter on `app.current_employee_id()` and finalized runs explicitly as well as through RLS, because Owners and Administrators also hold `self.*`. Anything not the caller's own is the same 404. Employees never see employer contributions. Archived employees keep read-only payslip access until HR disables the login (`POST …/employees/:employeeId/login/disable`). Employees change contact details, next of kin and bank account only by request (`routes/profile-requests.ts`, ADR 0020); `app.decide_profile_request` is the only writer, and nobody reviews their own request.
+**Employee self routes** (`routes/me.ts`): `/companies/:companyId/me` (with the latest job), `/me/payslips` (list with tax-year totals, detail, PDF) and `/me/pay-years/:year/pdf` never take an employee id from the client. They filter on `app.current_employee_id()` and finalized runs explicitly as well as through RLS, because Owners and Administrators also hold `self.*`. Anything not the caller's own is the same 404. Employees never see employer contributions. Archived employees keep read-only payslip access until HR disables the login (`POST …/employees/:employeeId/login/disable`). Employees change contact details, next of kin and bank account only by request (`routes/profile-requests.ts`, ADR 0020); `app.decide_profile_request` is the only writer, and nobody reviews their own request.
 
 **Leave** (ADR 0026, `modules/leave/domain/leave.ts`, `routes/leave.ts`): half-day units, company-defined entitlements only (S11), no overlaps (trigger), nobody decides their own leave (route, RLS and trigger); approvers come from `app.leave_approvers`.
+
+**Billing** (ADR 0033, `modules/billing/`, `routes/billing.ts`): an operator issues invoices and records payments with `npm run billing --workspace @zampayroll/api` over the operator connection; there is no payment-provider adapter. Plans, issued invoices and receipts never change (triggers): an invoice is only paid by the receipt trigger or voided with no payments, and a payment can't exceed the balance. The runtime role only reads billing tables, behind `billing.manage` RLS. No VAT is charged until open question P41 is answered.
 
 **Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox the API drains on a timer (not under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`). Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
 

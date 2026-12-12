@@ -8,11 +8,15 @@
  * --brand-accent-dark (set in brand.ts). Semantic names are stable: screens
  * use --bg, --surface, --text, --accent and friends, never raw colours.
  * Every text/background pair below is checked by ui/tokens.test.ts.
+ *
+ * Light and dark are one palette (owner, 12 December 2026): change a light
+ * value and its dark twin together, keeping hue and chroma and mirroring
+ * lightness. Components use the tokens only; no dark-only component rules.
  */
 :root {
   color-scheme: light;
   --brand-accent-light: #0f5c46;
-  --brand-accent-dark: #7fd1ae;
+  --brand-accent-dark: #7bc3a5;
   --brand-ink: #14201b;
   --brand-green: #0f5c46;
   --brand-panel: #0f2a22;
@@ -113,26 +117,36 @@
 }
 
 :root[data-theme='dark'] {
+  /*
+   * Dark is the same paper at night, not a second palette: neutrals keep
+   * the light theme's warm stone hue and low chroma (OKLCH hue ~80-88,
+   * chroma <= 0.01), text is the brand paper colour, muted text and strong
+   * borders keep the ink-green hue, and the accent is the same forest green
+   * lifted for a dark ground. Layers keep their order in both themes:
+   * sunken wells sit below the page, cards above it.
+   */
   color-scheme: dark;
-  --bg: #0c1813;
-  --surface: #13231c;
-  --surface-sunken: #1a2f26;
-  --border: #2b4339;
-  --border-strong: #6f8a7f;
-  --text: #edf1ee;
-  --text-muted: #b2c1ba;
+  --bg: #191714;
+  --surface: #22201c;
+  --surface-sunken: #12100d;
+  --border: #393631;
+  --border-strong: #7e8984;
+  --text: #f2f0eb;
+  --text-muted: #b5c1bb;
   --accent: var(--brand-accent-dark);
-  --accent-contrast: #0c1813;
+  --accent-contrast: #191714;
   --accent-hover: color-mix(in srgb, var(--accent) 85%, #fff);
-  --success-text: #8fd8b2;
-  --success-bg: #173528;
-  --warning-text: #f0c978;
-  --warning-bg: #33260b;
-  --danger-text: #f4a39a;
-  --danger-bg: #3a1815;
-  --info-text: #a9cbe0;
-  --info-bg: #152733;
-  --brand-panel: #0a1f18;
+  --success-text: #a6d8bb;
+  --success-bg: #192b21;
+  --warning-text: #ecc296;
+  --warning-bg: #322313;
+  --danger-text: #ffafa0;
+  --danger-bg: #381f1b;
+  --info-text: #b1cfe2;
+  --info-bg: #1d282f;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --elevation-2: 0 8px 24px rgb(0 0 0 / 0.4);
+  --elevation-3: 0 16px 48px rgb(0 0 0 / 0.5);
 }
 
 @media (min-width: 768px) {

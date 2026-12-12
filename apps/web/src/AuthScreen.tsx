@@ -7,6 +7,7 @@ import { AuthLayout } from './ui/AuthLayout';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { PasswordField, TextField } from './ui/Field';
+import { passwordHint } from './password-hint';
 
 type AccessMode = 'register' | 'sign-in' | 'forgot';
 
@@ -205,11 +206,7 @@ export function AuthScreen({
             <PasswordField
               id="password"
               label="Password"
-              hint={
-                isRegistration
-                  ? 'Use a unique passphrase of at least 15 characters.'
-                  : undefined
-              }
+              hint={isRegistration ? passwordHint : undefined}
               autoComplete={
                 isRegistration ? 'new-password' : 'current-password'
               }

@@ -223,7 +223,10 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     const response = await read(companyA, '/me/payslips', employeeA1);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
-    const { items } = response.json<{ items: { id: string }[] }>();
+    const { items, years } = response.json<{
+      items: { id: string; netPay: string }[];
+      years: { year: string; grossPay: string; netPay: string }[];
+    }>();
     expect(items).toEqual([
       expect.objectContaining({
         id: lines[`${a1}:JAN-2026`],
@@ -233,6 +236,16 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
         grossPay: '11500.00',
       }),
     ]);
+    // The tax year so far adds up the same payslips.
+    expect(years).toEqual([
+      expect.objectContaining({
+        year: '2026',
+        payslips: 1,
+        grossPay: '11500.00',
+        netPay: items[0]!.netPay,
+      }),
+    ]);
+    expect(response.body).not.toMatch(/employer/i);
   });
 
   it('exports the employee’s own data for the Data Protection Act right of access', async () => {
@@ -334,7 +347,7 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     // filter on the session's employee.
     const list = await read(companyA, '/me/payslips', ownerA);
     expect(list.statusCode, list.body).toBe(200);
-    expect(list.json()).toEqual({ items: [] });
+    expect(list.json()).toEqual({ items: [], years: [] });
     const detail = await read(
       companyA,
       `/me/payslips/${lines[`${a1}:JAN-2026`]}`,
@@ -365,7 +378,7 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
     const accountant = sessionOf(join);
     const own = await read(companyA, '/me/payslips', accountant);
     expect(own.statusCode, own.body).toBe(200);
-    expect(own.json()).toEqual({ items: [] });
+    expect(own.json()).toEqual({ items: [], years: [] });
   });
 
   it('downloads the employee’s own payslip as a PDF, recorded in the audit log', async () => {
@@ -422,5 +435,42 @@ describe.runIf(url && migrationUrl)('employee payslips', () => {
         )
       ).statusCode,
     ).toBe(404);
+  });
+
+  it('tells employees their job and gives a year’s pay as one PDF', async () => {
+    const me = await read(companyA, '/me', employeeA1);
+    expect(me.statusCode, me.body).toBe(200);
+    expect(me.json()).toMatchObject({
+      job: { positionTitle: expect.any(String), startsOn: expect.any(String) },
+    });
+    const owner = await read(companyA, '/me', ownerA);
+    expect(owner.json()).toMatchObject({ employee: null, job: null });
+
+    const pdf = await read(companyA, '/me/pay-years/2026/pdf', employeeA1);
+    expect(pdf.statusCode, pdf.body).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toBe(
+      'attachment; filename="pay-summary-2026.pdf"',
+    );
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const audit = await migrator.query<{ metadata: unknown }>(
+      `SELECT metadata FROM app.audit_events
+       WHERE company_id = $1 AND event_type = 'payroll.document-downloaded'
+         AND metadata->>'kind' = 'own-pay-year'`,
+      [companyA],
+    );
+    expect(audit.rows).toEqual([
+      { metadata: { kind: 'own-pay-year', format: 'pdf', payslips: 1 } },
+    ]);
+    // No payslips that year, someone with no employee record, or a bad year.
+    expect(
+      (await read(companyA, '/me/pay-years/2025/pdf', employeeA1)).statusCode,
+    ).toBe(404);
+    expect(
+      (await read(companyA, '/me/pay-years/2026/pdf', ownerA)).statusCode,
+    ).toBe(404);
+    expect(
+      (await read(companyA, '/me/pay-years/26/pdf', employeeA1)).statusCode,
+    ).toBe(400);
   });
 });

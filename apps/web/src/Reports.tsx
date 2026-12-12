@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Section } from './ui/Layout';
 import { download, request, saveFile } from './api';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
@@ -15,6 +16,7 @@ export function Reports({ base, permissions }: CompanyProps) {
     `${base}/payroll-runs?limit=100`,
   );
   const [runId, setRunId] = useState('');
+  const ids = useId();
   const selected =
     runId || (data?.items.find((r) => r.status === 'finalized')?.id ?? '');
   return (
@@ -23,10 +25,14 @@ export function Reports({ base, permissions }: CompanyProps) {
         Reports reconcile to finalized payroll. All values are in Zambian
         kwacha.
       </p>
-      <section className="card">
-        <label>
-          Payroll period
-          <select value={selected} onChange={(e) => setRunId(e.target.value)}>
+      <div className="toolbar">
+        <div className="field">
+          <label htmlFor={`${ids}-period`}>Payroll period</label>
+          <select
+            id={`${ids}-period`}
+            value={selected}
+            onChange={(e) => setRunId(e.target.value)}
+          >
             <option value="">Select finalized payroll</option>
             {data?.items
               .filter((r) => r.status === 'finalized')
@@ -36,9 +42,9 @@ export function Reports({ base, permissions }: CompanyProps) {
                 </option>
               ))}
           </select>
-        </label>
-        {!data && <Loading error={error} />}
-      </section>
+        </div>
+      </div>
+      {!data && <Loading error={error} />}
       {selected ? (
         <ReportDetail
           key={selected}
@@ -55,6 +61,8 @@ export function Reports({ base, permissions }: CompanyProps) {
         )
       )}
       <EntryForm
+        variant="plain"
+        submitVariant="secondary"
         title="Annual employee tax summary"
         submit="Download annual CSV"
         fields={[
@@ -265,31 +273,24 @@ interface FilingEvent {
 export function Filings({ base, csrf }: CompanyProps) {
   const runs = useRemote<{ items: Run[] }>(`${base}/payroll-runs?limit=100`);
   const [selected, setSelected] = useState('');
+  const ids = useId();
   const id =
     selected ||
     (runs.data?.items.find((r) => r.status === 'finalized')?.id ?? '');
   return (
     <>
-      <section className="card">
-        <div className="section-heading">
-          <div>
-            <h2>Statutory filing register</h2>
-            <p>
-              Generate a review schedule, submit through the authority’s portal,
-              then record its reference and response.
-            </p>
-          </div>
-          <span className="badge">Manual submission</span>
-        </div>
-        <p className="notice">
-          Direct submission is not connected. Generated files are reconciliation
-          schedules; the TaxOnline upload format has not been certified. A
-          recorded submission or acceptance is an operator attestation of an
-          external action.
-        </p>
-        <label>
-          Finalized payroll
-          <select value={id} onChange={(e) => setSelected(e.target.value)}>
+      <p className="page-description">
+        Generate a review schedule, submit it through the authority’s portal,
+        then record its reference and response here.
+      </p>
+      <div className="toolbar">
+        <div className="field">
+          <label htmlFor={`${ids}-run`}>Finalized payroll</label>
+          <select
+            id={`${ids}-run`}
+            value={id}
+            onChange={(e) => setSelected(e.target.value)}
+          >
             <option value="">Select payroll</option>
             {runs.data?.items
               .filter((r) => r.status === 'finalized')
@@ -299,8 +300,15 @@ export function Filings({ base, csrf }: CompanyProps) {
                 </option>
               ))}
           </select>
-        </label>
-      </section>
+        </div>
+        <span className="badge toolbar-note">Manual submission</span>
+      </div>
+      <p className="notice">
+        Direct submission is not connected. Generated files are reconciliation
+        schedules; the TaxOnline upload format has not been certified. A
+        recorded submission or acceptance is an operator attestation of an
+        external action.
+      </p>
       {!runs.data && <Loading error={runs.error} />}
       {id ? (
         <FilingDetail key={id} base={base} csrf={csrf} runId={id} />
@@ -318,6 +326,7 @@ export function Filings({ base, csrf }: CompanyProps) {
 function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
   const [revision, setRevision] = useState(0);
   const [authority, setAuthority] = useState('zra');
+  const ids = useId();
   const path = `${base}/payroll-runs/${runId}/filings`;
   const { data, error } = useRemote<{
     items: FilingEvent[];
@@ -327,7 +336,7 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
   const latest = data.items.find((e) => e.authority === authority);
   return (
     <>
-      <section className="card">
+      <Section title="Statutory filing register">
         <DataTable
           columns={['Authority', 'Readiness', 'Filing status', '']}
           rows={['zra', 'napsa', 'nhima'].map((a) => {
@@ -369,21 +378,24 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
             ];
           })}
         />
-      </section>
-      <label className="section-selector">
-        Record an external filing update for
-        <select
-          value={authority}
-          onChange={(e) => setAuthority(e.target.value)}
-        >
-          <option value="zra">ZRA · PAYE</option>
-          <option value="napsa">NAPSA</option>
-          <option value="nhima">NHIMA</option>
-        </select>
-      </label>
+      </Section>
       <EntryForm
         key={`${authority}:${revision}`}
         title="Record portal reference or response"
+        description={
+          <div className="field">
+            <label htmlFor={`${ids}-authority`}>Authority</label>
+            <select
+              id={`${ids}-authority`}
+              value={authority}
+              onChange={(e) => setAuthority(e.target.value)}
+            >
+              <option value="zra">ZRA · PAYE</option>
+              <option value="napsa">NAPSA</option>
+              <option value="nhima">NHIMA</option>
+            </select>
+          </div>
+        }
         submit="Save filing record"
         fields={[
           {
@@ -429,8 +441,7 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
           external portal or authority response.
         </label>
       </EntryForm>
-      <section className="card">
-        <h2>Filing history</h2>
+      <Section title="Filing history" variant="plain">
         <DataTable
           columns={[
             'Recorded',
@@ -452,7 +463,7 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
           ])}
           empty="No files generated or external submissions recorded for this payroll."
         />
-      </section>
+      </Section>
     </>
   );
 }

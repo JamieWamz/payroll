@@ -44,3 +44,7 @@ docs/business-context.md
 
 # Generated fictional import workbooks (scripts/fixtures/generate-workbooks.mts)
 /fixtures-output/
+
+# Screenshots written by tests/e2e/ui-audit.spec.ts and screenshots.spec.ts;
+# regenerate them locally, never commit
+/docs/screenshots/

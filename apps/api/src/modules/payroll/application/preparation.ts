@@ -179,7 +179,7 @@ export function prorationProblem(rule: string): string {
     case 'period_without_basis_days':
       return 'this payroll month has no days to divide pay by under the proration method. Review the period.';
     case 'unsupported_proration_method':
-      return 'the company proration method is not supported. Choose calendar or working days in Payroll.';
+      return 'the company proration method is not supported. Choose calendar or working days in Settings, Partial-month pay.';
     case 'invalid_allocation':
       return 'the monthly amounts could not be allocated to the days worked. Review the amounts and dates.';
     default:

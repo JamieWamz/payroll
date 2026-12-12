@@ -89,7 +89,7 @@ People who start or leave during the month, and salaries, allowances or
 deductions that change on any day, are prorated
 ([ADR 0018](decisions/0018-partial-month-proration.md)).
 
-- **Payroll → Partial-month pay** chooses the method: calendar days (default,
+- **Settings → Partial-month pay** chooses the method: calendar days (default,
   for example 12 of 31 days) or working days (Monday to Friday; public
   holidays are not taken into account). Changing it needs permission to edit
   pay (Payroll Manager, Administrator, Owner) and is audited; others with
@@ -174,7 +174,7 @@ Accountants) gets registers, payslips, the PAYE, NAPSA and NHIMA schedules,
 the employer-cost report, the annual working paper and PAYE-layout templates,
 with TPIN, NAPSA and NHIMA numbers but without bank details. Every download is
 recorded in the audit log. The full table is in
-[the workstream notes](workstreams/payroll-reports.md#who-can-download-what).
+[the workstream notes](archive/workstreams/payroll-reports.md#who-can-download-what).
 
 **ZRA returns** contains the statutory filing register for ZRA, NAPSA and NHIMA.
 Generating a schedule records **Generated** and returns its actual contents.
@@ -320,26 +320,49 @@ invitation. Accepting it links the new login to that employee record. To accept,
 (tell them separately; it is never in the email). Employees land on **My work**
 and see nothing about anyone else: the API refuses company routes, and RLS
 returns only their own rows (their payroll lines only once a run is
-finalized). Leave and documents in My work arrive later in Phase 2.
+finalized).
 
-**Your payslips (My work).** An employee sees what they were last paid (net
-pay, gross pay and total deductions), every finalized month grouped by year,
-and each payslip in full: basic salary, allowances, gross pay, PAYE, NAPSA,
+**The employee's pages.** An employee's whole navigation is their own five
+pages (a bottom bar on phones): **My work**, **Pay**, **Leave**, **Docs** and
+**Details**. Staff who also have an employee record find the same pages as
+tabs under **My Work**. **My work** is the home page: the latest pay, the tax
+year so far, **Things to do** and leave left this year. Things to do lists a
+document HR asked them to confirm, missing bank, next-of-kin or contact
+details (only while they may suggest changes and none is already waiting),
+changes waiting for HR, and leave waiting for approval, each with a link to
+the page where it is done. A former employee sees only My work, Pay and
+Details.
+
+**Your payslips (Pay).** An employee sees what they were last paid (net
+pay, gross pay and total deductions), every finalized month grouped by tax
+year under that year's totals (gross pay, PAYE, NAPSA, NHIMA, other
+deductions and net pay, added up by the API from the same payslips; a tax
+year runs January to December and a payslip counts in the year its pay
+period starts), and each payslip in full: basic salary, allowances, gross pay, PAYE, NAPSA,
 NHIMA, other deductions and net pay. **Download PDF** gives the same payslip
 as a PDF with the company name and "ZamPayroll, by Telos Technologies".
 Employer contributions are not shown to employees. Draft, calculated and
 approved runs never appear; a payslip shows up once its run is finalized.
 
-| Route (under `/api/companies/:companyId`) | Returns                                       |
-| ----------------------------------------- | --------------------------------------------- |
-| `GET /me/payslips`                        | The caller's finalized payslips, newest first |
-| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own   |
-| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download   |
+| Route (under `/api/companies/:companyId`) | Returns                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /me/payslips`                        | The caller's finalized payslips, newest first, and each tax year's totals   |
+| `GET /me/payslips/:payslipId`             | One payslip; 404 for anything not their own                                 |
+| `GET /me/payslips/:payslipId/pdf`         | The PDF (`no-store`), audited as a download                                 |
+| `GET /me/pay-years/:year/pdf`             | One tax year's payslips and totals as a PDF, audited; 404 for an empty year |
 
 The employee always comes from the session. A login without an employee
 record (for example an Owner) gets an empty list.
 
-**Your details (My work).** Employees see their contact details, next of
+**Year summary.** Each tax year on **Pay** has **Download summary (PDF)**: one
+row per finalized payslip (gross, PAYE, NAPSA, NHIMA, other deductions, net)
+and the year's totals, for a bank, landlord or embassy. It says it is not an
+official ZRA, NAPSA or NHIMA form and not proof of payment.
+
+**Your job.** **Details** also shows the employee number, position and start
+(and end) date HR recorded, read-only.
+
+**Your details (Details).** Employees see their contact details, next of
 kin and the bank account their pay goes to (only the last four digits of the
 account number). **Suggest a change** sends a request to HR; nothing changes
 until a reviewer approves it, and the employee can withdraw it while it
@@ -377,11 +400,11 @@ wrong employee numbers end an employee invitation; send a new one.
 
 **Signing in.**
 
-- **Two-step sign-in** with an authenticator app is required for Owners and
-  Administrators, set up at their next sign-in, and optional for everyone
-  else under **Password and sign-in**. Ten single-use recovery codes are
-  shown once. Promoting someone to Administrator applies on their next
-  request.
+- **Two-step sign-in** with an authenticator app is required for everyone who
+  can see pay or bank data (Owners, Administrators, HR Managers, Payroll
+  Managers and Accountants), set up at their next sign-in, and optional for
+  Managers and Employees under **Password and sign-in**. Ten single-use
+  recovery codes are shown once. A role change applies on the next request.
 - **Forgot password?** emails a link that works once for 30 minutes. The
   answer never says whether an account exists, and completing the reset
   signs out every device.
@@ -390,8 +413,21 @@ wrong employee numbers end an employee invitation; send a new one.
 
 **Notifications.** The bell shows unread notifications, for example when a
 payroll is approved or finalized, when an employee asks to change their
-details, and when that change is decided. Emails are queued with the change that
-causes them and retried up to five times.
+details, and when that change is decided. Each one has a button to the page
+where it is dealt with (for example **See payslip** or **Review**); opening it
+marks it read. Emails are queued with the change that causes them and retried
+up to five times.
+
+## Billing
+
+**Company → Billing** (Owners only, `billing.manage`; ADR 0033) shows the
+plan and monthly price, every invoice with its state (due by, overdue since,
+paid on, or void, and what is left after a part payment) and the receipt for
+every payment, each downloadable as a PDF. The Owner, and the billing email if
+one is set, get an email for each new invoice and each receipt. No payment
+provider is connected: ZamPayroll's operator issues invoices and records
+payments (runbook section 9). Invoices charge no VAT until the seller's VAT
+status is confirmed (open question P41).
 
 ## Temporary access for an implementation partner
 
@@ -411,7 +447,7 @@ the company's leave types (paid or unpaid, days each year or no limit, earned at
 the start of the year or month by month) and adjusts a person's balance for
 carried-over or agreed days. Nothing is prefilled from the Employment Code Act
 until S11 is confirmed. Employees ask for leave, see balances and withdraw
-pending requests in **My Work**. Only Monday to Friday count; public holidays are
+pending requests under **Leave** in their own pages. Only Monday to Friday count; public holidays are
 not deducted. Leave does not change pay by itself: deduct unpaid leave as a
 one-off amount in the payroll.
 
@@ -419,7 +455,7 @@ one-off amount in the payroll.
 
 **People → (person) → Documents** keeps PDF, PNG or JPEG files up to 5 MB with the
 record ([ADR 0027](decisions/0027-employee-documents.md)). HR chooses whether the
-employee sees a document in **My Work** and can ask them to confirm they read it.
+employee sees a document under **Docs** and can ask them to confirm they read it.
 Files are checked by content, PDFs with scripts or attachments are refused, and
 downloads are always attachments; no virus scanner is connected. Removing a
 document deletes the file and keeps a note of it.

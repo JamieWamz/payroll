@@ -43,7 +43,7 @@ doesn't own.
 | notifications                                                  | Notification records, deliveries, channels                               |                                      |
 | reports                                                        | Payslips, registers, schedules, bank files                               | Reads finalized runs only            |
 | compliance                                                     | Industry checks, filing register                                         | Reads finalized runs only            |
-| billing (deferred)                                             | Subscription, invoices                                                   |                                      |
+| billing (ADR 0033)                                             | Subscription, invoices, receipts                                         |                                      |
 | audit                                                          | Append-only events, sensitive-field access log                           |                                      |
 
 Each module keeps the existing layout:

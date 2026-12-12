@@ -7,6 +7,7 @@ import type { CompanyProps } from './Workspace';
 import {
   ownerGrantedRoles,
   roleDescriptions,
+  twoStepRoles,
   roleLabels,
   staffRoles,
 } from './roles';
@@ -123,7 +124,11 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
             {offered.map((role) => (
               <div key={role}>
                 <dt>{roleLabels[role]}</dt>
-                <dd>{roleDescriptions[role]}</dd>
+                <dd>
+                  {roleDescriptions[role]}
+                  {twoStepRoles.includes(role) &&
+                    ' Needs an authenticator app to sign in.'}
+                </dd>
               </div>
             ))}
           </dl>

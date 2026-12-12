@@ -15,6 +15,8 @@ export const notificationKinds = [
   'leave.cancelled',
   'payslip.ready',
   'document.shared',
+  'billing.invoice-issued',
+  'billing.payment-received',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 

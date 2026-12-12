@@ -283,6 +283,8 @@ rows now have their own restrictive policy: company-wide reads need
 - Adding a permission or role takes a migration plus a change to `rbac.ts`, and
   the parity test enforces both.
 - Every tenant route has to name a permission from the catalogue.
-- Owners and Administrators need an authenticator app.
+- Owners and Administrators need an authenticator app. Since December 2026 so
+  do HR Managers, Payroll Managers and Accountants, who see company-wide pay
+  and bank data (ADR 0007 amendment).
 - Policies now call small STABLE functions. These are cheap, but row-heavy
   queries should keep company-wide permission checks out of per-row subqueries.

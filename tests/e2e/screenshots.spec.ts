@@ -1,8 +1,9 @@
 /*
- * Review screenshots for the UI redesign (docs/ui-redesign.md §9).
+ * Review screenshots for the UI redesign (docs/archive/ui-redesign.md §9).
  * Runs only with SCREENSHOTS=1 (npm run screenshots). Seeds a synthetic
  * company through the real API, captures each area at 360/768/1280px into
- * docs/screenshots, checks for sideways scrolling, then removes the data.
+ * docs/screenshots (git-ignored), checks for sideways scrolling, then removes
+ * the data.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -17,6 +18,7 @@ import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepByApi } from './helpers/two-step.js';
 import { messyPayrollWorkbook } from '../../apps/api/test/fixtures/import/build-workbooks.js';
 import { testStatutoryConfiguration } from '../../apps/api/test/helpers/test-statutory-configuration.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const widths = [360, 768, 1280] as const;
 // Screenshot runs share the machine with the dev servers; allow slow frames.
@@ -25,14 +27,12 @@ const step = process.env['SCREENSHOT_STEP'] ?? 'step1';
 const outDir = join(process.cwd(), 'docs', 'screenshots');
 
 async function seed(request: APIRequestContext, marker: string) {
-  const registration = await request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Kafue Valley Academy (sample)',
-      displayName: 'Natasha Mwale',
-      email: `${marker}@example.com`,
-      password: 'Correct horse battery staple 2026!',
-    },
+  const registration = await registerWorkspace(request, {
+    companyCode: marker,
+    companyName: 'Kafue Valley Academy (sample)',
+    displayName: 'Natasha Mwale',
+    email: `${marker}@example.com`,
+    password: 'Correct horse battery staple 2026!',
   });
   expect(registration.status(), await registration.text()).toBe(201);
   const session = (await registration.json()) as {
@@ -179,6 +179,10 @@ async function capture(page: Page, name: string) {
     await expect(page.getByText('Loading company records…')).toHaveCount(0, {
       timeout: 30_000,
     });
+    // Every section's own loading state has finished too.
+    await expect(
+      page.getByRole('status').filter({ hasText: /^Loading/ }),
+    ).toHaveCount(0, { timeout: 30_000 });
     // Decorative CDN photos on screen have loaded or fallen back, then
     // decoded at this size and finished fading in.
     await expect(
@@ -261,14 +265,12 @@ test('capture photo screens', async ({ page }) => {
   await captureAccessScreens(page);
 
   const marker = `shots-${randomUUID().slice(0, 8)}`;
-  const registration = await page.request.post('/api/auth/register', {
-    data: {
-      companyCode: marker,
-      companyName: 'Kafue Valley Academy (sample)',
-      displayName: 'Natasha Mwale',
-      email: `${marker}@example.com`,
-      password: 'Correct horse battery staple 2026!',
-    },
+  const registration = await registerWorkspace(page.request, {
+    companyCode: marker,
+    companyName: 'Kafue Valley Academy (sample)',
+    displayName: 'Natasha Mwale',
+    email: `${marker}@example.com`,
+    password: 'Correct horse battery staple 2026!',
   });
   expect(registration.status(), await registration.text()).toBe(201);
   const session = (await registration.json()) as {
@@ -355,6 +357,14 @@ test('capture redesign screenshots', async ({ page }) => {
     await capture(page, 'payroll-prepare');
     await open('Reports');
     await capture(page, 'reports');
+    await open('Reports', 'Filings');
+    await capture(page, 'filings');
+    await open('Reports', 'Bank');
+    await capture(page, 'bank');
+    await open('People', 'Leave');
+    await capture(page, 'leave');
+    await open('Settings');
+    await capture(page, 'settings');
     await open('Settings', 'About ZamPayroll');
     await capture(page, 'about');
   } finally {

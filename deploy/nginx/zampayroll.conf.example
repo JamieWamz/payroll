@@ -23,9 +23,12 @@ server {
   ssl_certificate_key /etc/letsencrypt/live/REPLACE_WITH_DOMAIN/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;
 
-  # Matches the API's 1 MB body limit (a 5,000-employee payroll run request
-  # is about 0.2 MB).
-  client_max_body_size 1m;
+  # Just above the API's largest per-route limit: 5 MB for employee imports,
+  # payroll comparison files and employee documents. The API still holds
+  # every other route to 1 MB and every upload route to its own limit, and
+  # stops reading a body as soon as it passes that limit. At 1 MB here, the
+  # 5 MB uploads the screens offer were refused with a bare 413.
+  client_max_body_size 6m;
 
   location / {
     # Keep at least the bundled web Nginx's API timeout, so a large payroll

@@ -1,6 +1,6 @@
 # Brand integration notes
 
-How the Telos / ZamPayroll brand kit maps onto this codebase. Written during step 1 of `CLAUDE_CODE_PROMPT.md`.
+How the Telos / ZamPayroll brand kit maps onto this codebase. Written during step 1 of the brand rollout prompt (now `docs/archive/brand/brand-rollout-prompt.md`).
 
 ## Frontend stack
 

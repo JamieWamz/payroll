@@ -147,13 +147,13 @@
   font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
+/* Two equal links, stacked when the column is narrow. */
 .last-payroll-links {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--space-2);
 }
 .last-payroll-links button {
-  flex: 1 1 auto;
   white-space: nowrap;
 }
 

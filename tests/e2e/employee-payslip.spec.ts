@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { cleanUpCompany } from './helpers/cleanup.js';
 import { enrolTwoStepInPage } from './helpers/two-step.js';
+import { registerWorkspace } from './helpers/register.js';
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(
@@ -32,14 +33,12 @@ test('an invited employee signs in on their phone, reads their payslip and downl
   try {
     // The employer: a fictional Telos school with verified rules.
     await page.goto('/');
-    const registration = await page.request.post('/api/auth/register', {
-      data: {
-        companyCode: marker,
-        companyName: 'Telos Fixture Academy',
-        displayName: 'Fixture Owner',
-        email: `${marker}@example.com`,
-        password,
-      },
+    const registration = await registerWorkspace(page.request, {
+      companyCode: marker,
+      companyName: 'Telos Fixture Academy',
+      displayName: 'Fixture Owner',
+      email: `${marker}@example.com`,
+      password,
     });
     expect(registration.status(), await registration.text()).toBe(201);
     const session = (await registration.json()) as {
@@ -201,9 +200,7 @@ test('an invited employee signs in on their phone, reads their payslip and downl
     await phone
       .getByRole('button', { name: 'Accept invitation & sign in' })
       .click();
-    await expect(
-      phone.getByRole('heading', { name: 'Hello, Natasha Mwila' }),
-    ).toBeVisible();
+    await expect(phone.getByText('Hello, Natasha.')).toBeVisible();
     userIds.push(
       (
         (await (await phone.request.get('/api/auth/session')).json()) as {
@@ -215,7 +212,16 @@ test('an invited employee signs in on their phone, reads their payslip and downl
     await expect(
       phone.getByRole('heading', { name: 'Your pay for February 2026' }),
     ).toBeVisible();
-    const months = phone.getByRole('list').getByRole('button');
+    await expect(
+      phone.getByRole('heading', { name: 'Tax year 2026' }),
+    ).toBeVisible();
+    await phone.getByRole('button', { name: 'All payslips' }).click();
+    await expect(
+      phone.getByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeVisible();
+    const months = phone
+      .getByRole('list', { name: 'Payslips in 2026' })
+      .getByRole('button');
     await expect(months).toHaveCount(2);
     await expect(months.first()).toContainText('February 2026');
     expect(await noHorizontalScroll(phone)).toBe(true);
@@ -227,6 +233,17 @@ test('an invited employee signs in on their phone, reads their payslip and downl
       path: testInfo.outputPath('my-work-payslips-360.png'),
       fullPage: true,
     });
+
+    // The whole tax year as one PDF, for a bank or landlord.
+    const summary = phone.waitForEvent('download');
+    await phone
+      .getByRole('button', { name: 'Download 2026 summary (PDF)' })
+      .click();
+    const year = await summary;
+    expect(year.suggestedFilename()).toBe('pay-summary-2026.pdf');
+    expect(
+      (await readFile((await year.path())!)).subarray(0, 5).toString(),
+    ).toBe('%PDF-');
 
     await months.first().click();
     await expect(

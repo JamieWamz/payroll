@@ -13,6 +13,7 @@ import type {
 } from '../infrastructure/database.js';
 import {
   toEmployeePayslip,
+  summarizePayYears,
   toEmployeePayslipSummary,
   type EmployeePayslip,
 } from '../modules/payroll/application/employee-payslip.js';
@@ -22,6 +23,7 @@ import {
 } from '../modules/payroll/application/preparation.js';
 import type { PayrollCalculationOutcome } from '../modules/payroll/calculation/types.js';
 import { payrollPdf } from '../modules/payroll/application/documents.js';
+import { payYearPdf } from '../modules/payroll/application/employee-year-summary.js';
 import { ApiError } from './api-error.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import { parse } from './payroll-runs.js';
@@ -29,6 +31,9 @@ import { withAuthorizedCompanyTransaction } from './tenant-authorization.js';
 
 const companyParams = z.object({ companyId: z.uuid() });
 const payslipParams = companyParams.extend({ payslipId: z.uuid() });
+const payYearParams = companyParams.extend({
+  year: z.string().regex(/^[0-9]{4}$/),
+});
 const noQuery = z.object({}).strict();
 
 /** The same answer for every payslip the caller can't have. */
@@ -145,11 +150,26 @@ export const meRoutes: FastifyPluginAsync<{
              WHERE company_id = app.current_company_id()
                AND id = app.current_employee_id()`,
           );
+          // The latest employment: what the employee's job is (or was).
+          const job = await tx.query<{
+            positionTitle: string;
+            startsOn: string;
+            endsOn: string | null;
+          }>(
+            `SELECT position_title AS "positionTitle", starts_on::text AS "startsOn",
+                    ends_on::text AS "endsOn"
+             FROM app.employments
+             WHERE company_id = app.current_company_id()
+               AND employee_id = app.current_employee_id()
+             ORDER BY starts_on DESC
+             LIMIT 1`,
+          );
           return {
             membershipId: principal.membershipId,
             roles: roles.rows.map((row) => row.code),
             permissions: principal.permissionIdentifiers,
             employee: employee.rows[0] ?? null,
+            job: employee.rows[0] ? (job.rows[0] ?? null) : null,
           };
         },
       );
@@ -272,7 +292,7 @@ export const meRoutes: FastifyPluginAsync<{
     async (request, reply) => {
       const { companyId } = parse(companyParams, request.params);
       parse(noQuery, request.query);
-      const items = await withAuthorizedCompanyTransaction(
+      const payslips = await withAuthorizedCompanyTransaction(
         options.database,
         {
           companyId,
@@ -280,12 +300,19 @@ export const meRoutes: FastifyPluginAsync<{
           request,
           permission: 'self.payslips.view',
         },
-        async (tx) =>
-          (await loadOwnPayslips(tx, options.keyring)).map(
-            toEmployeePayslipSummary,
-          ),
+        async (tx) => {
+          const entries = await loadOwnPayslipEntries(tx, options.keyring);
+          return {
+            items: entries.map((entry) =>
+              toEmployeePayslipSummary(
+                toEmployeePayslip(entry.id, entry.input, entry.outcome),
+              ),
+            ),
+            years: summarizePayYears(entries),
+          };
+        },
       );
-      return reply.header('cache-control', 'no-store').send({ items });
+      return reply.header('cache-control', 'no-store').send(payslips);
     },
   );
 
@@ -354,6 +381,52 @@ export const meRoutes: FastifyPluginAsync<{
         )
         .type('application/pdf')
         .send(file);
+    },
+  );
+
+  // A tax year's pay as one PDF, for a bank, landlord or embassy. Built from
+  // the same finalized snapshots as the payslips; employer amounts left out.
+  app.get(
+    '/companies/:companyId/me/pay-years/:year/pdf',
+    { config: { permission: 'self.payslips.view' } },
+    async (request, reply) => {
+      const { companyId, year } = parse(payYearParams, request.params);
+      parse(noQuery, request.query);
+      const entries = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId,
+          environment: options.environment,
+          request,
+          permission: 'self.payslips.view',
+        },
+        async (tx, principal) => {
+          const own = (await loadOwnPayslipEntries(tx, options.keyring)).filter(
+            (entry) => entry.input.period.startsOn.slice(0, 4) === year,
+          );
+          if (!own.length) throw new ApiError(404, payslipNotFound);
+          await appendSuccessfulAuditEvent(tx, principal, request.id, {
+            eventType: 'payroll.document-downloaded',
+            targetType: 'payslip',
+            targetId: own[0]!.id,
+            metadata: {
+              kind: 'own-pay-year',
+              format: 'pdf',
+              payslips: own.length,
+            },
+          });
+          return own;
+        },
+      );
+      return reply
+        .header('cache-control', 'no-store')
+        .header('x-content-type-options', 'nosniff')
+        .header(
+          'content-disposition',
+          `attachment; filename="pay-summary-${year}.pdf"`,
+        )
+        .type('application/pdf')
+        .send(await payYearPdf(year, entries));
     },
   );
 };

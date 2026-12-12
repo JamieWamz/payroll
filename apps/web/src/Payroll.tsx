@@ -10,7 +10,6 @@ import { ExplainNetPay } from './ExplainNetPay';
 import { PayInputs } from './PayInputs';
 import { PayslipDelivery } from './PayslipDelivery';
 import { PayrollComparison } from './PayrollComparison';
-import { ProrationSetting } from './ProrationSetting';
 import {
   currency,
   date,
@@ -59,7 +58,12 @@ export function Payroll({
   csrf,
   navigate,
   permissions,
-}: CompanyProps & { navigate?: Navigate }) {
+  embedded = false,
+}: CompanyProps & {
+  navigate?: Navigate;
+  /** Inside Get set up: the page's own action stays with that page. */
+  embedded?: boolean;
+}) {
   const can = (permission: string) =>
     !permissions || permissions.includes(permission);
   const [revision, setRevision] = useState(0);
@@ -100,7 +104,7 @@ export function Payroll({
     );
   return (
     <div className="payroll">
-      {can('payroll.create') && (
+      {can('payroll.create') && !embedded && (
         <PageActions>
           <Button onClick={() => setPreparing(true)}>Run payroll</Button>
         </PageActions>
@@ -141,12 +145,6 @@ export function Payroll({
               cell: (r) => date(r.paymentDate),
             },
             {
-              key: 'rules',
-              header: 'Rules',
-              phoneHidden: true,
-              cell: (r) => r.configurationVersion,
-            },
-            {
               key: 'status',
               header: 'Status',
               cell: (r) => <RunStatus run={r} />,
@@ -156,15 +154,6 @@ export function Payroll({
       ) : (
         <Loading error={error} />
       )}
-      {/* A setting, not the page's task: its save button is secondary. */}
-      <div className="quiet-actions">
-        <ProrationSetting
-          base={base}
-          csrf={csrf}
-          canView={can('company.view')}
-          canEdit={can('compensation.edit')}
-        />
-      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ and [branches and production preparation](docs/production-readiness.md).
 >
 > Read [Payroll workspace operations](docs/payroll-workflows.md) for supported
 > behavior, setup and integration limitations, and the
-> [product audit](docs/product-audit.md) for the starting architecture and gaps.
+> [product audit](docs/archive/product-audit.md) for the starting architecture and gaps.
 
 ## What exists today
 
@@ -33,9 +33,10 @@ and [branches and production preparation](docs/production-readiness.md).
 - A dated 2026 statutory preset with unchanged PAYE/NHIMA/NAPSA percentages and the revised NAPSA cap.
 - Validated employee CSV imports with review, atomic persistence and duplicate protection.
 - Seven standard roles from one central catalogue (Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee), enforced on every company route and in PostgreSQL row-level security (ADR 0017).
-- Emailed, 48-hour team and employee invitations (employees also confirm their employee number); employees sign in to **My work**, see their own finalized payslips and download them as PDFs, and see nothing about anyone else.
-- Two-step sign-in with an authenticator app (required for Owners and Administrators), password reset by email, password change and session sign-out.
+- Emailed, 48-hour team and employee invitations (employees also confirm their employee number); employees sign in to their own pages (home, pay with tax-year totals, leave, documents and details), see their own finalized payslips and download them as PDFs, and see nothing about anyone else.
+- Two-step sign-in with an authenticator app (required for every role that can see pay or bank data), password reset by email, password change and session sign-out.
 - In-app notifications and an email outbox (SMTP, or `.eml` files in `.mail-outbox/` during development).
+- Subscription billing: numbered invoices and a receipt for every payment, emailed to the Owner and downloadable as PDFs under **Company → Billing**; an operator issues invoices and records payments (no payment provider connected).
 
 - A live payroll overview, URL-backed workspace navigation, searchable/paginated
   employee directory, grouped profiles, salary/component maintenance and settings.
@@ -428,12 +429,19 @@ manager or equivalent deployment mechanism, not a committed `.env` file.
 apps/
   api/                    Fastify API, DB adapter, migrations, and tests
   web/                    React/Vite frontend, tests, and Nginx configuration
+brand/, brand.config.json Product name, logos and the allowed image CDN
+deploy/                   Host Nginx example for the OCI deployment
 docker/postgres/init/     First-volume PostgreSQL role/bootstrap scripts
-docs/architecture.md      Current topology and future architecture constraints
-.github/workflows/        Continuous-integration workflows
+docs/                     Documentation; start at docs/README.md
+scripts/                  CI gates, backups and restores, fixtures, performance
+tests/e2e/                Playwright end-to-end and visual tests
+.github/workflows/        Continuous-integration and release workflows
 compose.yaml              Hardened complete-stack services and segmented networks
 compose.dev.yaml          Local-only PostgreSQL loopback exposure
 ```
+
+[docs/README.md](docs/README.md) lists every document: deployment and
+operations, how the product works, compliance evidence and open questions.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes and
 [SECURITY.md](SECURITY.md) before reporting a vulnerability.

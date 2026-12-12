@@ -11,6 +11,7 @@ import type { Environment } from './config/environment.js';
 import { safeError } from './config/logger.js';
 import { createRequestIdGenerator } from './config/request-id.js';
 import { registerSecurityHeaders } from './config/security-headers.js';
+import { trustImmediatePrivateProxy } from './config/trusted-proxy.js';
 import type { Database } from './infrastructure/database.js';
 import type { PasswordBlocklist } from './modules/identity-access/security/index.js';
 import { DomainError } from './shared/domain/domain-error.js';
@@ -20,6 +21,7 @@ import { compensationRoutes } from './routes/compensation.js';
 import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
+import { billingRoutes } from './routes/billing.js';
 import { meRoutes } from './routes/me.js';
 import { employeeLoginRoutes } from './routes/employee-logins.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
@@ -84,7 +86,9 @@ export async function buildApp({
       disableRequestLogging: true,
     }),
     logger,
-    trustProxy: environment.TRUST_PROXY,
+    // See trusted-proxy.ts: one private hop (the bundled web Nginx), never
+    // the left-most X-Forwarded-For entry, which the client writes itself.
+    trustProxy: environment.TRUST_PROXY ? trustImmediatePrivateProxy : false,
   });
 
   // Route pattern, never the raw URL: paths carry company, employee and run
@@ -158,6 +162,11 @@ export async function buildApp({
     prefix: '/api',
   });
   await app.register(notificationRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+  });
+  await app.register(billingRoutes, {
     database,
     environment,
     prefix: '/api',

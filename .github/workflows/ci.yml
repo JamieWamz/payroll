@@ -27,7 +27,7 @@ jobs:
   # A separate job so a newly published advisory shows as its own red check
   # with the advisory list in the job summary, without hiding the result of
   # the build and test job. Make it a required status check once it is green
-  # (see docs/workstreams/d.md for the advisory open when this was added).
+  # (see docs/archive/workstreams/d.md for the advisory open when this was added).
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04

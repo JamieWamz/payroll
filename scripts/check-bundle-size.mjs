@@ -1,4 +1,4 @@
-// Fails the web build when bundles exceed the budgets in docs/ui-redesign.md §8,
+// Fails the web build when bundles exceed the budgets in docs/archive/ui-redesign.md §8,
 // so the app stays light on weak mobile data.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

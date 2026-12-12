@@ -234,7 +234,7 @@ Where the time goes now, at 5,000:
   this matters.
 - **Run view and overview (14 MB each).** Every employee's identity,
   outcome and proration are returned, also after each step and in the
-  payroll overview (open question in `docs/workstreams/payroll-run-scale.md`).
+  payroll overview (open question in `docs/archive/workstreams/payroll-run-scale.md`).
 
 ### Payroll overview timed out for a newly imported company
 

@@ -668,15 +668,22 @@ describe('employee self-service', () => {
     });
     vi.stubGlobal('fetch', fetcher);
     render(<App />);
-    expect(
-      await screen.findByRole('heading', { name: 'Hello, Alice Fixture' }),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Hello, Alice\./)).toBeTruthy();
+    // Their own pages are the whole navigation: no company areas, no tabs.
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(
       within(nav)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['My Work']);
+    ).toEqual(['My work', 'Pay', 'Leave', 'Docs', 'Details']);
+    expect(
+      screen.queryByRole('navigation', { name: 'My Work sections' }),
+    ).toBeNull();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Pay' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe('#My%20pay');
     expect(
       fetcher.mock.calls.some(([url]) => url.endsWith('/payroll-overview')),
     ).toBe(false);
@@ -730,5 +737,65 @@ describe('employee self-service', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it('opens the page a notification is about and marks it read', async () => {
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/auth/session')) return json(session);
+      if (url.endsWith('/me'))
+        return json({
+          membershipId: 'member-a',
+          roles: ['employee'],
+          permissions: [
+            'self.notifications.view',
+            'self.payslips.view',
+            'self.profile.view',
+          ],
+          employee: {
+            id: 'employee-a',
+            employeeNumber: 'SA-001',
+            givenName: 'Alice',
+            middleName: null,
+            familyName: 'Fixture',
+            status: 'active',
+          },
+        });
+      if (url.endsWith('/notifications/n2/read') && init.method === 'POST')
+        return new Response(null, { status: 204 });
+      if (url.endsWith('/notifications'))
+        return json({
+          unread: 1,
+          items: [
+            {
+              id: 'n2',
+              kind: 'payslip.ready',
+              params: { periodStartsOn: '2026-10-01' },
+              createdAt: '2026-10-31T10:00:00Z',
+              readAt: null,
+            },
+          ],
+        });
+      if (url.endsWith('/me/payslips')) return json({ items: [], years: [] });
+      return json({ message: 'Company access is forbidden' }, 403);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Notifications, 1 unread' }),
+    );
+    expect(
+      await screen.findByText('Your October 2026 payslip is ready.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'See payslip' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'My pay' }),
+    ).toBeTruthy();
+    expect(
+      fetcher.mock.calls.some(
+        ([url, init]) =>
+          url.endsWith('/notifications/n2/read') &&
+          (init as RequestInit).method === 'POST',
+      ),
+    ).toBe(true);
   });
 });
