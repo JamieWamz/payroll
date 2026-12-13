@@ -67,6 +67,8 @@ Migration ordering gotcha: node-pg-migrate reads the 14-digit prefixes `20261003
 
 Full stack: `docker compose --env-file .env up --detach --build` runs postgres → one-shot migrate → api → nginx web.
 
+Production target (ADR 0034, docs/deployment-oci.md): one ARM64 OCI VM, `deploy/oci/compose.production.yaml` (every variable required, no development defaults; staging adds `compose.staging.yaml`), host Nginx (`deploy/oci/nginx/`), self-managed PostgreSQL with pgBackRest (`docker/postgres/Dockerfile`). Operations scripts are in `scripts/ops/oci/`: restores only ever go into a new volume with `archive_mode=off`, and nothing there deletes backups. `scripts/ops/oci/local-drill.sh` runs the whole stack, backup and restore locally with fictional data. On the VM the database is internal-only, so operator commands (`billing`, `workspace-access`, `company-export`) run through `scripts/ops/oci/operator.sh`. Release images are built natively on GitHub's ARM64 runner, and CI runs on amd64 and arm64.
+
 ## Architecture
 
 **Modular monolith.** One API process and one database. No new services, queues or datastores without an ADR. In `apps/api/src`:
@@ -138,7 +140,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 **Billing** (ADR 0033, `modules/billing/`, `routes/billing.ts`): an operator issues invoices and records payments with `npm run billing --workspace @zampayroll/api` over the operator connection; there is no payment-provider adapter. Plans, issued invoices and receipts never change (triggers): an invoice is only paid by the receipt trigger or voided with no payments, and a payment can't exceed the balance. The runtime role only reads billing tables, behind `billing.manage` RLS. No VAT is charged until open question P41 is answered.
 
-**Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox the API drains on a timer (not under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`). Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
+**Notifications** (ADR 0016, `modules/notifications/`): in-app rows only the recipient reads, and a database email outbox drained on a timer by the API, or by the separate worker (`src/worker.ts`) when `BACKGROUND_JOBS=worker` (ADR 0035). Neither runs under `NODE_ENV=test`; tests call `processEmailOutbox` with `createMemoryEmailSender`. The outbox claims one message at a time with a 120-second lease and SMTP timeouts inside it, so two processes never send the same email. Retention runs as a dry run unless `RETENTION_MODE=apply`. Queue email with `enqueueEmail` inside the same transaction as the change. One-time tokens go in `secret`, which is stored encrypted and cleared after sending, never in `params`.
 
 **Web.** `apps/web/src` is a flat set of screen components (`Workspace.tsx` hosts navigation; `Payroll.tsx`, `Employees.tsx`, `Setup.tsx`, `Reports.tsx` and others) and one API client in `api.ts`. The setup/readiness progress shown in the UI is derived from database records, never from client state. Each file may export only components (`react-refresh/only-export-components` is a lint error); put shared constants in a separate module.
 

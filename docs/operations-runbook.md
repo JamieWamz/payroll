@@ -8,6 +8,19 @@ exists and where is in [data-protection.md](data-protection.md).
 Never paste a connection string, password, key or token into a ticket, chat or
 shell history. The scripts below print none.
 
+**On the OCI VM (ADR 0034)**, backups, restores and drills use pgBackRest and
+`scripts/ops/oci/`: see [backup-and-recovery.md](backup-and-recovery.md), and
+[deployment-oci.md](deployment-oci.md) for deploying, releasing and rolling
+back. Sections 1 and 2 below cover the local Compose stack. Their Neon
+instructions are superseded by ADR 0034.
+
+**Operator commands on OCI.** The database is reachable only inside Docker's
+internal network, so on the VM run the operator commands in this runbook
+(`access:workspace`, `billing`, `company:export`) through
+`scripts/ops/oci/operator.sh`. It uses a one-off container from the deployed
+API image, for example:
+`sudo ZAMPAYROLL_ENV_FILE=/etc/zampayroll/production.env scripts/ops/oci/operator.sh billing issue-invoice ...`
+
 ## 1. Backups
 
 ### Local or Compose PostgreSQL
@@ -345,3 +358,78 @@ Invoices and receipts are never edited. A payment recorded against the wrong
 invoice, or a refund, needs a credit note, which does not exist yet: record
 the case and ask engineering. Overdue invoices are shown as overdue to the
 Owner; nothing is suspended automatically.
+
+## 10. The background worker and email (ADR 0035)
+
+On OCI the `worker` container sends email and runs retention;
+`BACKGROUND_JOBS=worker` is set for both the API and the worker.
+
+- **Status:** `docker compose ... ps worker` should say `healthy`. The worker
+  writes a heartbeat every 30 seconds, and the health check fails after 2
+  minutes without one.
+- **What it reports:** every 5 minutes it logs `email_outbox_status` (pending,
+  sending, failed in 24 hours, oldest waiting time), at warning level when
+  something failed or waited over 15 minutes. `health-check.sh` alarms on the
+  same.
+- **Restarting it is safe** (`docker compose ... restart worker`):
+  - a message claimed by a stopped worker becomes due again when its
+    120-second lease ends;
+  - each message is claimed alone, so two workers never send the same one.
+  - **One exception:** a message accepted by the SMTP server in the instant
+    before a crash may be sent twice. This is accepted and documented.
+- **Failed email:** after five attempts a message is `failed`, with an audit
+  event (`notification.email-failed`) and an error code. Fix the cause (SMTP
+  credentials, provider outage), then ask the sender to repeat the action.
+  For payslips, use **Resend** on the run.
+
+## 11. Retention: dry run until approved (ADR 0031)
+
+`RETENTION_MODE=dry-run` (the default) logs `retention_dry_run` once a day
+with what would be removed: notifications over 12 months old, sent email over
+30 and 90 days old, old sessions, reset requests and used recovery codes.
+Nothing is deleted. Payroll, audit records, documents and invoices are never
+in scope. To apply it:
+
+1. The owner approves the periods in writing (open questions P5 and P9).
+2. Read a week of `retention_dry_run` lines and check the counts.
+3. Set `RETENTION_MODE=apply` in the env file, then `up -d` the api and the worker.
+
+## 12. Company data export and closure
+
+**Export** a customer's data (Data Protection Act access, a customer leaving,
+or a lawyer's request). VM, needs approval:
+
+```sh
+cd /opt/zampayroll
+sudo ZAMPAYROLL_ENV_FILE=/etc/zampayroll/production.env \
+  ZAMPAYROLL_EXPORT_DIR=/srv/zampayroll/exports \
+  scripts/ops/oci/operator.sh company-export \
+  --company-code acme --out /exports/acme-CASE-2027-0004 --reference CASE-2027-0004
+```
+
+Locally or from an operator checkout with the operator connection:
+`npm run company:export --workspace @zampayroll/api -- --company-code acme
+--out /secure/acme --reference CASE-2027-0004`.
+
+- **What it writes:** every tenant table as JSON Lines, document files, a
+  members list and `manifest.json` with SHA-256 checksums, from one read-only
+  snapshot. It appends one `company.data-exported` audit event.
+- **What it leaves out:** passwords, tokens, digests and secrets. NRC, TPIN
+  and bank numbers stay sealed unless `--open-identifiers` is given, which
+  needs `DATA_ENCRYPTION_KEY`.
+- **Handing it over:** encrypt the folder before it leaves the VM, for
+  example `tar c acme | openssl cms -encrypt ... customer-cert.pem` or a
+  password-protected archive whose password goes by phone. Delete the plain
+  copy after delivery.
+
+**Closing an account** never deletes payroll history, invoices or receipts:
+
+1. `billing cancel-subscription --company-code acme --operator "Name"`
+   (`npm run billing`, section 9). No further invoices are issued. Settle or
+   void any that are open.
+2. Export the data (above) if the customer wants it.
+3. The Owner removes team members. HR disables employee logins
+   (`POST …/employees/:id/login/disable`) so former staff lose access.
+4. Records stay for the statutory retention period, still to be set (P5).
+   Anonymising or deleting them later is a separate, approved procedure that
+   does not exist yet. Nothing is deleted automatically.

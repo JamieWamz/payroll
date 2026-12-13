@@ -85,7 +85,7 @@ returns); listed as P-new-D2 in `docs/archive/workstreams/d.md`.
 
 Operators with database access (the migration role or the PostgreSQL
 superuser) can read everything, including backups. Their access is outside the
-application's audit trail; see `docs/runbook.md`.
+application's audit trail; see `docs/operations-runbook.md`.
 
 ## 4. Where it is stored or travels
 
@@ -109,16 +109,18 @@ application's audit trail; see `docs/runbook.md`.
   the URL nor the client address. No bodies, cookies or headers are logged.
   This is tested by `apps/api/test/log-privacy.integration.test.ts`, which
   drives a failed sign-in, a password reset, NRC/TPIN/bank details and a
-  payslip PDF and finds none of the fictional values in the output. The outer
-  OCI Nginx (deploy/nginx) uses the default access log format, which **does**
-  record client IP addresses and full URLs; the operator should set a format
-  like the bundled one, or decide a retention period for it.
+  payslip PDF and finds none of the fictional values in the output. The host
+  Nginx on the OCI VM (`deploy/oci/nginx`) logs time, client address, method,
+  status, size, duration and request id, never the URL. Ubuntu's logrotate
+  keeps 14 days.
 
 ## 5. Proposed retention defaults (for the owner and a lawyer)
 
-**In force since 9 December 2026 (ADR 0031):** `app.apply_retention()` runs
-daily and applies the notification, email outbox, session, password reset and
-recovery code periods below. The other rows remain proposals for the owner and
+**Built 9 December 2026 (ADR 0031), dry run since 13 December 2026:** the
+daily job reports what `app.apply_retention()` would remove for the
+notification, email outbox, session, password reset and recovery code periods
+below. It deletes nothing until `RETENTION_MODE=apply` is set with the
+owner's approval (ADR 0031 amendment). The other rows remain proposals for the owner and
 a lawyer. The runtime role still has no `DELETE` privilege; the retention
 function and the import undo are the only sanctioned runtime deletes.
 
@@ -170,3 +172,25 @@ runtime deletes; Accountant access to identifiers through reports; subject
 access and correction requests (who handles them, and how corrections interact
 with immutable finalized payroll); breach notification duty and timeline; the
 outer Nginx access log format.
+
+## 7. The January 2027 hosting arrangement (to confirm with counsel)
+
+Everything in this section is an engineering description for the owner and a
+lawyer. **None of it has been confirmed against the Data Protection Act 2021,
+the Data Protection Commission's guidance or a lawyer's advice**, and the
+Johannesburg arrangement is **not** legally approved. No real customer data
+may be loaded until the items marked "confirm" are cleared.
+
+| Topic                    | Arrangement                                                                                                                                                                                                                                                                        | Confirm                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ZamPayroll's role        | **Processor** for customers' employee and payroll data. Processes it on each customer's instructions to run payroll, payslips, leave and documents. **Controller** for its own customer-account and billing records.                                                               | Confirm both roles, and whether the Act requires ZamPayroll's registration as a processor or controller (open question P6).                        |
+| Customers' role          | **Controllers** of their employees' data. They decide what is entered, who gets access and how long records are kept. They are responsible for their own lawful basis and notices to employees.                                                                                    | A data-processing agreement in the customer terms setting this out.                                                                                |
+| Categories processed     | Section 2: identity (name, NRC, passport, TPIN), contact and next of kin, employment, pay and deductions, bank details, statutory numbers, leave, uploaded documents, sign-in and audit records.                                                                                   | Whether any category is "sensitive" under the Act, and what extra conditions apply.                                                                |
+| Where data is stored     | One OCI VM and block volume in **Johannesburg, South Africa** (`af-johannesburg-1`). Email passes through the chosen SMTP provider.                                                                                                                                                | Provider location of the SMTP service.                                                                                                             |
+| Where backups are stored | OCI Object Storage in **Johannesburg**, encrypted before it leaves the VM (pgBackRest AES-256; logical dumps to an offline-held key).                                                                                                                                              | Whether a second region is wanted later, and where.                                                                                                |
+| Cross-border transfer    | Hosting and backups in South Africa are a transfer of Zambian personal data **outside Zambia**.                                                                                                                                                                                    | The lawful basis (for example contract terms, consent, an adequacy position or Commission authorization), and any notice or registration it needs. |
+| Sub-processors           | Oracle (OCI hosting), the SMTP provider, GitHub (source code and container images only, no customer data).                                                                                                                                                                         | List them in the customer terms.                                                                                                                   |
+| Retention and deletion   | Operational data: the section 5 periods, running as a **dry run** (nothing deleted). Payroll, audit, documents and invoices: kept until periods are set (P5, P9). Backups: no automatic expiry yet (`backup-and-recovery.md`).                                                     | Periods for payroll and tax records (ZRA), employment records, audit logs and backups.                                                             |
+| Breach response          | 1. Contain (revoke sessions, rotate keys: `operations-runbook.md` sections 3 to 5). 2. Assess what data and which customers. 3. Tell affected customers without delay, so they can meet their duties as controllers. 4. Notify the Commission if required. 5. Record the incident. | The Act's notification duty and deadline for processors and controllers (P18).                                                                     |
+| Customer data export     | Employees: **My work → Download my data**. Whole company: the operator export (`operations-runbook.md` section 12), delivered encrypted.                                                                                                                                           | Response times for access requests.                                                                                                                |
+| Account cancellation     | Cancelling a subscription removes nothing (`operations-runbook.md` section 12). Deletion or anonymisation after the retention period is a future, approved procedure.                                                                                                              | What must be returned or deleted when a customer leaves.                                                                                           |

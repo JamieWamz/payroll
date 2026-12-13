@@ -430,10 +430,10 @@ apps/
   api/                    Fastify API, DB adapter, migrations, and tests
   web/                    React/Vite frontend, tests, and Nginx configuration
 brand/, brand.config.json Product name, logos and the allowed image CDN
-deploy/                   Host Nginx example for the OCI deployment
+deploy/oci/               OCI production and staging: Compose, host Nginx, pgBackRest, systemd
 docker/postgres/init/     First-volume PostgreSQL role/bootstrap scripts
 docs/                     Documentation; start at docs/README.md
-scripts/                  CI gates, backups and restores, fixtures, performance
+scripts/                  CI gates, OCI operations (scripts/ops/oci), fixtures, performance
 tests/e2e/                Playwright end-to-end and visual tests
 .github/workflows/        Continuous-integration and release workflows
 compose.yaml              Hardened complete-stack services and segmented networks

@@ -6,11 +6,21 @@ checks and reviews.
 
 ## Deploy and operate
 
-- [DEPLOYMENT.md](../DEPLOYMENT.md): the OCI Compute + Neon deployment runbook.
+- [DEPLOYMENT.md](../DEPLOYMENT.md): where to start; links to everything below.
+- [deployment-oci.md](deployment-oci.md): the OCI ARM64 VM: architecture,
+  ARM64 compatibility, resources, cost estimate, provisioning, TLS, releases,
+  rollback and monitoring.
+- [backup-and-recovery.md](backup-and-recovery.md): pgBackRest backups, RPO
+  and RTO, key management, restores and the drill record.
+- [staging-environment.md](staging-environment.md): the staging VM and
+  release rehearsal.
+- [production-security-checklist.md](production-security-checklist.md):
+  what must be true before real data, and how each secret is handled.
 - [production-readiness.md](production-readiness.md): branches, release flow
   and what must be true before production.
-- [runbook.md](runbook.md): backups and restores, key and password rotation,
-  incidents, stuck email and logs.
+- [operations-runbook.md](operations-runbook.md): key and password rotation,
+  incidents, email and the worker, retention, billing, company export and
+  closure.
 - [performance.md](performance.md): measured baselines and how to rerun them.
 - [SECURITY.md](../SECURITY.md): reporting a vulnerability and the security
   controls in place.
