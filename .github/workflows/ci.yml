@@ -146,6 +146,7 @@ jobs:
             # two-step sign-in enforced and the email outbox running.
             printf 'NODE_ENV=development\n'
             printf 'DATA_ENCRYPTION_KEY=%s\n' "$data_key"
+            printf 'CI_UID=%s\nCI_GID=%s\n' "$(id -u)" "$(id -g)"
             printf 'SESSION_COOKIE_SECURE=false\n'
             printf 'COMPOSE_DATABASE_MIGRATION_URL=postgresql://zampayroll_migrator:%s@postgres:5432/zampayroll_ci\n' "$migration_password"
             printf 'COMPOSE_DATABASE_URL=postgresql://zampayroll_app:%s@postgres:5432/zampayroll_ci\n' "$app_password"
@@ -280,8 +281,12 @@ jobs:
       - name: Start built stack on isolated test HTTP transport
         run: |
           set -Eeuo pipefail
-          # The API (uid 1000) writes email here for the reset-link spec.
-          mkdir -p .mail-outbox && chmod 0777 .mail-outbox
+          # The API writes email here for the reset-link spec, as this user.
+          mkdir -p .mail-outbox .ci
+          # The real web Nginx config with only the per-client rate raised
+          # (compose.ci.yaml explains why); fail if the line ever changes.
+          sed 's/rate=10r\/s;/rate=1000r\/s;/' apps/web/docker/nginx.conf > .ci/nginx.conf
+          grep -q 'rate=1000r/s;' .ci/nginx.conf
           docker compose \
             --project-name "$CI_COMPOSE_PROJECT" \
             --env-file "$CI_ENV_FILE" \

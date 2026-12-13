@@ -48,3 +48,6 @@ docs/business-context.md
 # Screenshots written by tests/e2e/ui-audit.spec.ts and screenshots.spec.ts;
 # regenerate them locally, never commit
 /docs/screenshots/
+
+# CI-generated files (compose.ci.yaml)
+/.ci/

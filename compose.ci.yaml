@@ -1,9 +1,17 @@
-# CI only (the browser step in .github/workflows/ci.yml): the API writes
-# email as .eml files into the checkout's .mail-outbox/, where the browser
-# specs read password-reset links, as they do against `npm run dev`.
+# CI only (the browser step in .github/workflows/ci.yml).
+# - The API runs as the runner's user and writes email as .eml files into the
+#   checkout's .mail-outbox/, where the browser specs read password-reset
+#   links, as they do against `npm run dev`.
+# - The web container uses .ci/nginx.conf: the real apps/web/docker/nginx.conf
+#   with only the per-client API rate raised, because one fast test client
+#   would otherwise hit the limit meant for people. Production keeps 10 r/s.
 services:
   api:
+    user: '${CI_UID:?CI_UID is required}:${CI_GID:?CI_GID is required}'
     environment:
       MAIL_OUTBOX_DIR: /mail-outbox
     volumes:
       - ./.mail-outbox:/mail-outbox
+  web:
+    volumes:
+      - ./.ci/nginx.conf:/etc/nginx/nginx.conf:ro
