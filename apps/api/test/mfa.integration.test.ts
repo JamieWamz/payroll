@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
+import { skippedDatabaseUrl } from './helpers/skipped-database.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import {
   decodeBase32,
@@ -26,7 +27,7 @@ describe.runIf(url && migrationUrl)('two-step sign-in (TOTP)', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let migrator: Pool;
   const environment = loadEnvironment({
-    DATABASE_URL: url,
+    DATABASE_URL: url ?? skippedDatabaseUrl,
     NODE_ENV: 'test',
     MFA_ENFORCEMENT: 'required',
   });

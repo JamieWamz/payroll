@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
+import { skippedDatabaseUrl } from './helpers/skipped-database.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { createMemoryEmailSender } from '../src/modules/notifications/email-sender.js';
 import { processEmailOutbox } from '../src/modules/notifications/outbox.js';
@@ -22,7 +23,7 @@ describe.runIf(url && migrationUrl)('notifications and email outbox', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let migrator: Pool;
   const environment = loadEnvironment({
-    DATABASE_URL: url,
+    DATABASE_URL: url ?? skippedDatabaseUrl,
     NODE_ENV: 'test',
     WEB_ORIGIN: 'https://payroll.example.com',
   });

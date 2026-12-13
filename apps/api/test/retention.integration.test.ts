@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadEnvironment } from '../src/config/environment.js';
+import { skippedDatabaseUrl } from './helpers/skipped-database.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { applyRetention } from '../src/modules/operations/retention.js';
 
@@ -20,7 +21,10 @@ describe.runIf(url && migrationUrl)('retention', () => {
     pending: randomUUID(),
     recent: randomUUID(),
   };
-  const environment = loadEnvironment({ DATABASE_URL: url, NODE_ENV: 'test' });
+  const environment = loadEnvironment({
+    DATABASE_URL: url ?? skippedDatabaseUrl,
+    NODE_ENV: 'test',
+  });
   const database = createPostgresDatabase(environment);
 
   beforeAll(async () => {

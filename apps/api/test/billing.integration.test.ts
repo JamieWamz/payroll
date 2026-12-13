@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
+import { skippedDatabaseUrl } from './helpers/skipped-database.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import {
   addPlan,
@@ -32,7 +33,10 @@ describe.runIf(url && migrationUrl)('subscription billing (ADR 0033)', () => {
   const keyring = createDataKeyring(
     `test:${randomBytes(32).toString('base64')}`,
   );
-  const environment = loadEnvironment({ DATABASE_URL: url, NODE_ENV: 'test' });
+  const environment = loadEnvironment({
+    DATABASE_URL: url ?? skippedDatabaseUrl,
+    NODE_ENV: 'test',
+  });
   const marker = `bill-${randomUUID().slice(0, 8)}`;
   const ownerEmail = `${marker}-owner@example.com`;
   const accountsEmail = `${marker}-accounts@example.com`;

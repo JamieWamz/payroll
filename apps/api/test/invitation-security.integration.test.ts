@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
+import { skippedDatabaseUrl } from './helpers/skipped-database.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import {
   canGrantRole,
@@ -48,7 +49,7 @@ describe.runIf(url && migrationUrl)('invitation and reset security', () => {
   let runtime: Pool;
   const logs: string[] = [];
   const environment = loadEnvironment({
-    DATABASE_URL: url,
+    DATABASE_URL: url ?? skippedDatabaseUrl,
     NODE_ENV: 'test',
     WEB_ORIGIN: 'https://payroll.example.com',
   });
