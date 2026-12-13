@@ -5,8 +5,27 @@
 ```sh
 nvm use
 npm ci
-cp .env.example .env
+cp .env.example .env && chmod 600 .env
 ```
+
+Then open `.env` and replace each `..._change_me` password: in the three
+`*_PASSWORD` lines and in the database URLs that repeat them.
+
+### Ports
+
+Every port comes from `.env`; the API and the browser's `/api` proxy both
+read it. The defaults are 3000 (API), 5173 (browser) and 5432 (PostgreSQL).
+If another program already uses one, change it in `.env`. For example, on a
+machine where 3000 and 5432 are taken:
+
+```sh
+PORT=3100
+API_PORT=3100
+API_PROXY_TARGET=http://127.0.0.1:3100
+POSTGRES_PORT=55433   # use the same port in every database URL too
+```
+
+`PORT`, `API_PORT` and `API_PROXY_TARGET` must name the same port.
 
 ## Start the system
 
@@ -32,15 +51,15 @@ curl --fail http://127.0.0.1:5173/api/health/ready
 
 It is ready when the response includes `"status":"ready"`.
 
-## If port 3000 is already in use
-
-Stop the previous `npm run dev` command, then run this instead:
+## After pulling new work
 
 ```sh
-PORT=3100 API_PROXY_TARGET=http://127.0.0.1:3100 npm run dev
+npm ci
+npm run db:migrate
 ```
 
-The browser address remains <http://127.0.0.1:5173>.
+New dependencies or database changes are the usual reason the API stops at
+start-up.
 
 ## Stop the system
 
@@ -51,6 +70,19 @@ npm run db:down
 ```
 
 This stops PostgreSQL but keeps your local database data.
+
+## If it does not start
+
+- **The page loads but sign-in fails, or the ready check prints "Upgrade
+  Required".** The browser's `/api` proxy is reaching another program.
+  Make `API_PROXY_TARGET` in `.env` use the API's `PORT`.
+- **"password authentication failed".** The database keeps the passwords
+  from its very first start. Editing them in `.env` later does not change
+  them in the database; put the original passwords back in `.env`.
+- **"Some emails could not be sent yet" every few seconds.** Emails queued
+  by automated test runs against the same database cannot be read by your
+  server. They are fictional, nothing is sent, and the warnings stop when
+  their retries run out.
 
 ## Run the CI checks locally
 
