@@ -13,6 +13,10 @@ import {
  * changes, email failures) are listed in docs/architecture.md.
  */
 export const auditEventTypes = [
+  'bank-payment.format-submitted',
+  'bank-payment.template-bank-tested',
+  'bank-payment.template-retired',
+  'bank-payment.template-saved',
   'billing.document-downloaded',
   'company.profile-updated',
   'compensation.component-created',

@@ -345,3 +345,36 @@ Invoices and receipts are never edited. A payment recorded against the wrong
 invoice, or a refund, needs a credit note, which does not exist yet: record
 the case and ask engineering. Overdue invoices are shown as overdue to the
 Owner; nothing is suspended automatically.
+
+## 10. Bank Format Library: reviewing submissions (ADR 0036)
+
+Companies can offer an uploaded bank layout (structure only) to the shared
+library. Nothing is listed for other companies until an operator approves
+it. Run from the operator machine with the operator connection
+(`DATABASE_MIGRATION_URL`):
+`npm run bank-formats --workspace @zampayroll/api -- <command> [options]`.
+
+1. **List pending submissions:** `submissions`.
+2. **Inspect one** (headings, mappings and rules; no company values):
+   `show --submission <id>`. Check that headings name a real bank product,
+   that no fixed text holds anything company-specific, and that the mandatory
+   fields are mapped. Ask the bank or the customer for the source template
+   if in doubt.
+3. **Approve** under a stable key for that bank product; a later approval
+   under the same key becomes the next version:
+   ```sh
+   npm run bank-formats --workspace @zampayroll/api -- approve \
+     --submission <id> --key examplebank-bulk-salary-csv --operator "Your name"
+   ```
+   Approval validates the structure again, refuses any heading, fixed text
+   or name holding a long number or email address, and lists it as
+   Structurally validated. Or **reject** with a reason the company sees:
+   `reject --submission <id> --reason "..." --operator "Your name"`.
+4. **Bank tested** only with evidence that the bank accepted a file in this
+   layout (for example the bank's confirmation reference from a customer's
+   recorded acceptance). A valid CSV is not evidence:
+   `bank-tested --format <id> --evidence "..." --operator "Your name"`.
+5. **Deprecate** a format the bank no longer accepts:
+   `deprecate --format <id> --operator "Your name"`. Companies already using
+   it keep their pinned copy; it is no longer offered to new companies.
+6. `formats` lists every library format and its status.

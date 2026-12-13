@@ -472,6 +472,39 @@ Evidence reviewed 6 September 2026:
 
 Reference retrieval writes nothing. Saving creates a draft through the existing authorized API; recorded verification is still required before calculation. The preset never updates existing configurations or finalized snapshots, and never serves as a calculator fallback. Do not extend its dates into 2027 without a new annual review.
 
+## Bank payment templates
+
+**Bank batches → Salary files** turns finalized payroll into a CSV in your
+bank's own layout (ADR 0036). Set it up once, optionally during **Setup**
+(the optional "Bank payment file" step):
+
+1. Choose your bank. Formats already approved for that bank, and the generic
+   ZamPayroll layout, are listed with their status. Pick one and enter only
+   your company's values (for example your debit account): no upload.
+2. Or upload your bank's blank CSV template (or a few sample rows, at most
+   256 KB, UTF-8). ZamPayroll detects the separator, encoding and headings,
+   suggests what each column holds, and you confirm or change each one.
+   **Check template** must pass before **Save template**. You can offer the
+   layout's structure (never your values) to other companies at that bank;
+   ZamPayroll reviews it before it is listed.
+3. Under **Bank file from finalized payroll**, choose the payroll and the
+   template. The review shows employees paid and excluded (with reasons),
+   the total in ZMW, the template and format version, warnings such as two
+   employees paid into one account, and the reconciliation: file total plus
+   excluded pay equals approved net pay. A file that does not reconcile
+   cannot be downloaded. Confirm the review, download, then upload the file
+   in your bank's channel and authorise payment there.
+4. After your bank accepts a file, **Record bank acceptance** with the
+   bank's reference: the template becomes "Bank tested". **New version**
+   keeps the old version and its download history.
+
+Status means: Unverified (not checked), Structurally validated (complete,
+and a test file reads back exactly; not proof the bank accepts it), Bank
+tested (a bank accepted a file, with a recorded reference), Deprecated
+(replaced or retired; kept for history). Everything here needs
+`payments.export`. Templates with rows above the headings are not supported
+yet; FNB Zambia keeps its own file tool below.
+
 ## Bank access and statement reconciliation
 
 **Bank batches** now includes Bank access, Salary files and Reconciliation. The

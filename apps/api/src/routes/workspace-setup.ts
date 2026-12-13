@@ -25,7 +25,7 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
           request,
           permission: 'payroll.view',
         },
-        async (tx) => {
+        async (tx, principal) => {
           const counts = (
             await tx.query<{
               business: boolean;
@@ -79,8 +79,28 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
               complete: counts.finalized > 0,
             },
           ];
+          // Optional and not counted: shown only to people who can make
+          // bank payment files (payments.export), whose view RLS allows.
+          const optional = (
+            principal.permissionIdentifiers as readonly string[]
+          ).includes('payments.export')
+            ? [
+                {
+                  id: 'bank-payments',
+                  title: 'Bank payment file',
+                  description:
+                    'Optional. Save your bank’s CSV layout so each payroll downloads as a file your bank accepts.',
+                  complete: (
+                    await tx.query<{ saved: boolean }>(
+                      `SELECT EXISTS(SELECT 1 FROM app.bank_payment_configurations WHERE company_id=app.current_company_id() AND status<>'deprecated') AS saved`,
+                    )
+                  ).rows[0]!.saved,
+                },
+              ]
+            : [];
           return {
             steps,
+            optional,
             completed: steps.filter((s) => s.complete).length,
             total: steps.length,
             counts,
