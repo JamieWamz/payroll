@@ -27,6 +27,7 @@ describe('loadEnvironment', () => {
       WEB_ORIGIN: 'http://127.0.0.1:5173',
       BACKGROUND_JOBS: 'in-process',
       RETENTION_MODE: 'dry-run',
+      SELF_SIGNUP: 'open',
       EMAIL_OUTBOX_POLL_MS: 5_000,
       MAIL_FROM: 'ZamPayroll <no-reply@zampayroll.invalid>',
       MAIL_OUTBOX_DIR: '.mail-outbox',

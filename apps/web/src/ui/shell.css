@@ -781,3 +781,12 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+/* Support contact in the footer and on the sign-in page (when configured). */
+.support-contact {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+.support-contact a {
+  color: inherit;
+}

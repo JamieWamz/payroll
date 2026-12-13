@@ -87,6 +87,17 @@ const invalidInvitationMessage =
   'This invitation is invalid, expired or revoked. Ask the company owner for a new link.';
 const dummyPassword = 'zampayroll-timing-equalizer' as ValidatedPassword;
 
+/** Sign-up from the sign-in page is closed (SELF_SIGNUP=invitation-only). */
+export const selfSignupClosedMessage =
+  'New workspaces are set up by invitation. Ask us for one, then use the link in the email.';
+
+/**
+ * The same words whether the email already has an account or not, so the
+ * answer does not confirm who uses ZamPayroll (audit finding S1).
+ */
+export const registrationRefusedMessage =
+  'We couldn’t create this workspace with these details. If you already use ZamPayroll, sign in or reset your password.';
+
 export const authenticationRoutes: FastifyPluginAsync<
   AuthenticationRoutesOptions
 > = async (app, options) => {
@@ -127,6 +138,9 @@ export const authenticationRoutes: FastifyPluginAsync<
       const session = createNewSession(options.environment);
 
       if (!body.inviteToken) {
+        // Controlled launch: workspaces come only from operator invitations.
+        if (options.environment.SELF_SIGNUP === 'invitation-only')
+          throw new ApiError(403, selfSignupClosedMessage);
         try {
           const passwordHash = await hashPassword(
             await validateNewPassword(body.password, passwordBlocklist),
@@ -138,10 +152,7 @@ export const authenticationRoutes: FastifyPluginAsync<
                 user.email,
               );
               if (existing !== undefined)
-                throw new ApiError(
-                  409,
-                  'An account already exists for this email. Sign in instead.',
-                );
+                throw new ApiError(409, registrationRefusedMessage);
 
               await transaction.query(
                 `SELECT app.register_company_owner(

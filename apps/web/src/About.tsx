@@ -1,8 +1,11 @@
 import { Attribution } from './Brand';
 import { brand } from './brand';
 import { Photo } from './ui/Photo';
+import { usePublicSettings } from './public-settings';
+import { SupportContact } from './SupportContact';
 
 export function About() {
+  const support = usePublicSettings()?.support;
   return (
     <section className="card about">
       <Photo
@@ -22,6 +25,14 @@ export function About() {
           <dt>Currency</dt>
           <dd>Zambian kwacha (ZMW)</dd>
         </div>
+        {support && (
+          <div>
+            <dt>Support</dt>
+            <dd>
+              <SupportContact prefix="" />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Licence</dt>
           <dd>Apache License 2.0</dd>

@@ -193,6 +193,35 @@ export async function subscribe(
   });
 }
 
+/**
+ * Ends a company's subscription: no further invoices can be issued. Nothing
+ * else changes: the company, its users, payroll records, invoices and
+ * receipts all stay (a cancellation is never a deletion; company closure is
+ * the documented procedure in docs/operations-runbook.md).
+ */
+export async function cancelSubscription(
+  pool: Pool,
+  input: { companyCode: string; operator: string },
+): Promise<{ openInvoices: number }> {
+  operatorName(input.operator);
+  return transaction(pool, null, async (client) => {
+    const company = await companyByCode(client, input.companyCode);
+    const cancelled = await client.query(
+      `UPDATE app.company_subscriptions
+       SET status = 'cancelled', updated_at = statement_timestamp()
+       WHERE company_id = $1 AND status = 'active'`,
+      [company.id],
+    );
+    if (cancelled.rowCount !== 1)
+      throw new Error(`${input.companyCode} has no active subscription.`);
+    const open = await client.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM app.billing_invoices WHERE company_id = $1 AND status = 'open'",
+      [company.id],
+    );
+    return { openInvoices: open.rows[0]!.count };
+  });
+}
+
 export interface IssuedInvoice {
   id: string;
   number: string;

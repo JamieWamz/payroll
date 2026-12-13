@@ -119,6 +119,18 @@ const environmentSchema = z
      * this is set to "apply" deliberately.
      */
     RETENTION_MODE: z.enum(['dry-run', 'apply']).default('dry-run'),
+    /**
+     * Whether anyone may create a workspace from the sign-in page, or only
+     * someone holding an operator's workspace invitation (controlled launch).
+     */
+    SELF_SIGNUP: z.enum(['open', 'invitation-only']).default('open'),
+    /** Shown on the sign-in page, About and the footer when set. */
+    SUPPORT_EMAIL: z.email().optional(),
+    SUPPORT_PHONE: z
+      .string()
+      .trim()
+      .regex(/^[+0-9 ()-]{6,30}$/)
+      .optional(),
     EMAIL_OUTBOX_POLL_MS: z.coerce
       .number()
       .int()

@@ -7,6 +7,7 @@ import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import {
   addPlan,
+  cancelSubscription,
   issueInvoice,
   recordPayment,
   setSeller,
@@ -397,5 +398,33 @@ describe.runIf(url && migrationUrl)('subscription billing (ADR 0033)', () => {
     expect(
       overview.invoices.find((invoice) => invoice.number === second.number),
     ).toMatchObject({ state: 'void' });
+  });
+
+  it('cancels a subscription without removing anything, and stops new invoices', async () => {
+    const before = await billing();
+    const result = await cancelSubscription(migrator, {
+      companyCode: marker,
+      operator: 'Fixture Operator',
+    });
+    expect(result.openInvoices).toBe(0);
+    const after = await billing();
+    expect(after.invoices).toEqual(before.invoices);
+    expect(after.receipts).toEqual(before.receipts);
+    expect(after.subscription).toMatchObject({ planName: 'Fixture Standard' });
+    await expect(
+      issueInvoice(migrator, keyring, {
+        companyCode: marker,
+        periodStartsOn: '2027-07-01',
+        operator: 'Fixture Operator',
+      }),
+    ).rejects.toThrow('no active subscription');
+    await expect(
+      cancelSubscription(migrator, {
+        companyCode: marker,
+        operator: 'Fixture Operator',
+      }),
+    ).rejects.toThrow('no active subscription');
+    // The company and its people are untouched.
+    expect((await read('/billing', owner)).statusCode).toBe(200);
   });
 });

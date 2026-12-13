@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { Button } from './ui/Button';
 import { Drawer } from './ui/Drawer';
 import { EmptyState, Notice } from './ui/Feedback';
+import { SupportContact } from './SupportContact';
 import { TextField } from './ui/Field';
 import { Form } from './ui/Form';
 import { PageActions, Section } from './ui/Layout';
@@ -552,6 +553,7 @@ export function Workspace({
         </PageActionSlot.Provider>
         <footer className="app-footer">
           <Attribution />
+          <SupportContact />
           <button
             type="button"
             className="text-button"

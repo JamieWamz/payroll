@@ -6,6 +6,10 @@ import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { permissions } from '../src/modules/identity-access/domain/rbac.js';
+import {
+  registrationRefusedMessage,
+  selfSignupClosedMessage,
+} from '../src/routes/authentication.js';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const testDatabaseMigrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -104,6 +108,76 @@ describe.runIf(
       companies: [{ code: selfServiceCompanyCode }],
       user: { email: selfServiceEmail },
     });
+  });
+
+  it('does not say whether an email already has an account', async () => {
+    const again = await requireApp().inject({
+      method: 'POST',
+      payload: {
+        companyCode: `${selfServiceCompanyCode}-again`,
+        companyName: 'Self Service Route Company Again',
+        displayName: 'Someone Else',
+        email: selfServiceEmail,
+        password: 'Kafue7#Rv',
+      },
+      remoteAddress: '192.0.2.22',
+      url: '/api/auth/register',
+    });
+    expect(again.statusCode).toBe(409);
+    expect(again.json<{ message: string }>().message).toBe(
+      registrationRefusedMessage,
+    );
+    expect(again.body).not.toMatch(/already exists|already has an account/i);
+  });
+
+  it('closes sign-up without an invitation when SELF_SIGNUP is invitation-only', async () => {
+    const environment = loadEnvironment({
+      DATABASE_URL: testDatabaseUrl,
+      NODE_ENV: 'test',
+      SELF_SIGNUP: 'invitation-only',
+      SUPPORT_EMAIL: 'support@example.com',
+    });
+    const closed = await buildApp({
+      database: createPostgresDatabase(environment),
+      environment,
+    });
+    try {
+      const settings = await closed.inject({
+        method: 'GET',
+        url: '/api/public/settings',
+      });
+      expect(settings.json()).toEqual({
+        selfSignup: 'invitation-only',
+        support: { email: 'support@example.com', phone: null },
+      });
+      const refused = await closed.inject({
+        method: 'POST',
+        payload: {
+          companyCode: 'closed-signup-company',
+          companyName: 'Closed Signup Company',
+          displayName: 'Closed Owner',
+          email: 'closed-signup@example.com',
+          password: 'Kafue7#Rv',
+        },
+        remoteAddress: '192.0.2.23',
+        url: '/api/auth/register',
+      });
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json<{ message: string }>().message).toBe(
+        selfSignupClosedMessage,
+      );
+      const nobody = await migrationPool!.query(
+        "SELECT 1 FROM app.user_accounts WHERE email = 'closed-signup@example.com'",
+      );
+      expect(nobody.rowCount).toBe(0);
+    } finally {
+      await closed.close();
+    }
+    const open = await requireApp().inject({
+      method: 'GET',
+      url: '/api/public/settings',
+    });
+    expect(open.json()).toEqual({ selfSignup: 'open', support: null });
   });
 
   it('registers, restores a session, enforces CSRF, logs out, and logs in', async () => {

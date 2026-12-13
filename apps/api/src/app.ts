@@ -22,6 +22,7 @@ import { gratuityPolicyRoutes } from './routes/gratuity-policies.js';
 import { bankingRoutes } from './routes/banking.js';
 import { teamRoutes } from './routes/team.js';
 import { billingRoutes } from './routes/billing.js';
+import { publicSettingsRoutes } from './routes/public-settings.js';
 import { meRoutes } from './routes/me.js';
 import { employeeLoginRoutes } from './routes/employee-logins.js';
 import { accountSecurityRoutes } from './routes/account-security.js';
@@ -41,6 +42,7 @@ import {
   startOutboxMonitor,
 } from './modules/notifications/outbox.js';
 import { startRetention } from './modules/operations/retention.js';
+import { registerExpensiveRequestLimit } from './routes/expensive-request-limit.js';
 import { registerRouteAccessGuard } from './routes/route-access.js';
 import { employeeImportRoutes } from './routes/employee-import.js';
 import { employeeImportWizardRoutes } from './routes/employee-imports.js';
@@ -140,6 +142,7 @@ export async function buildApp({
     },
   );
 
+  registerExpensiveRequestLimit(app);
   registerRouteAccessGuard(app, { database, environment });
   await app.register(bankingRoutes, {
     database,
@@ -169,6 +172,7 @@ export async function buildApp({
     environment,
     prefix: '/api',
   });
+  await app.register(publicSettingsRoutes, { environment, prefix: '/api' });
   await app.register(billingRoutes, {
     database,
     environment,

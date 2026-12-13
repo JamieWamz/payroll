@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 
 import {
   addPlan,
+  cancelSubscription,
   issueInvoice,
   recordPayment,
   retirePlan,
@@ -108,6 +109,16 @@ async function main() {
         });
         console.info('Subscription saved.');
         break;
+      case 'cancel-subscription': {
+        const result = await cancelSubscription(pool, {
+          companyCode: required('company-code'),
+          operator: required('operator'),
+        });
+        console.info(
+          `Subscription cancelled. No data was removed. Open invoices still to settle or void: ${result.openInvoices}.`,
+        );
+        break;
+      }
       case 'issue-invoice': {
         const months = whole('months');
         const dueDays = whole('due-days');
@@ -147,7 +158,7 @@ async function main() {
         break;
       default:
         throw new Error(
-          'Use set-seller, add-plan, retire-plan, subscribe, issue-invoice, record-payment or void-invoice. See docs/runbook.md section 9.',
+          'Use set-seller, add-plan, retire-plan, subscribe, cancel-subscription, issue-invoice, record-payment or void-invoice. See docs/operations-runbook.md section 9.',
         );
     }
   } finally {

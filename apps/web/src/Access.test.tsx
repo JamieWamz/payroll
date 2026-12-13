@@ -169,6 +169,29 @@ describe('account access', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Wamz/)).not.toBeInTheDocument();
   });
+  it('offers no sign-up when workspaces are by invitation, and shows support', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/public/settings')
+          ? json({
+              selfSignup: 'invitation-only',
+              support: { email: 'support@example.com', phone: null },
+            })
+          : json({ message: 'Authentication is required' }, 401),
+      ),
+    );
+    render(<App />);
+    expect(
+      await screen.findByText(/Workspaces are set up by invitation/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create your workspace' }),
+    ).toBeNull();
+    expect(
+      await screen.findByRole('link', { name: 'support@example.com' }),
+    ).toHaveAttribute('href', 'mailto:support@example.com');
+  });
   it('submits a self-service workspace registration', async () => {
     const session = {
       companies: [],

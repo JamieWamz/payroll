@@ -8,6 +8,8 @@ import { Button } from './ui/Button';
 import { Notice } from './ui/Feedback';
 import { PasswordField, TextField } from './ui/Field';
 import { passwordHint } from './password-hint';
+import { usePublicSettings } from './public-settings';
+import { SupportContact } from './SupportContact';
 
 type AccessMode = 'register' | 'sign-in' | 'forgot';
 
@@ -35,6 +37,7 @@ export function AuthScreen({
   toggleTheme: () => void;
 }) {
   const [mode, setMode] = useState<AccessMode>('sign-in');
+  const settings = usePublicSettings();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -105,6 +108,9 @@ export function AuthScreen({
     }
   };
 
+  // Only an explicit "invitation-only" hides sign-up; the API refuses it
+  // anyway (SELF_SIGNUP), so a failed settings request changes nothing.
+  const signupClosed = settings?.selfSignup === 'invitation-only';
   const isRegistration = mode === 'register';
   const isForgot = mode === 'forgot';
   const mismatch =
@@ -279,6 +285,11 @@ export function AuthScreen({
             >
               Sign in
             </button>
+          </>
+        ) : signupClosed ? (
+          <>
+            New to {brand.productName}? Workspaces are set up by invitation.{' '}
+            <SupportContact prefix="Contact us:" />
           </>
         ) : (
           <>
