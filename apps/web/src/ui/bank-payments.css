@@ -1,0 +1,118 @@
+/* Banking → Salary files: bank payment templates. Plain rows, no cards. */
+.bank-template-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.bank-template-setup > .notice,
+.bank-template-setup .issue-list > .notice,
+.payment-file-review > .notice {
+  margin: 0;
+}
+.issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.format-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.format-choice legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+.choice-row {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.choice-row input {
+  width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+}
+.choice-row small {
+  display: block;
+  margin-top: var(--space-1);
+}
+.mapping-table th[scope='row'] {
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+.mapping-table select {
+  min-width: 13rem;
+  margin: 0;
+}
+.mapping-table input:not([type='checkbox']) {
+  min-width: 10rem;
+  margin: 0;
+}
+.mapping-table input[type='number'] {
+  min-width: 0;
+  width: 9rem;
+}
+.button-row.compact {
+  margin-top: 0;
+  gap: var(--space-3);
+}
+.button-row.compact .text-button {
+  padding: 0;
+}
+.payment-file-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.summary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+.summary-list dt {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.summary-list dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.payment-file-review ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.inline-form {
+  margin-top: var(--space-4);
+}
+.setup-optional {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 var(--space-5);
+}
+.setup-optional .selected {
+  text-decoration: underline;
+}
+.other-tools {
+  margin-top: var(--space-6);
+}
+.other-tools > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: var(--space-3) 0;
+}
+.column-editor .table-wrap + .fields {
+  margin-top: var(--space-5);
+}

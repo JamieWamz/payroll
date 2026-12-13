@@ -11,6 +11,7 @@
   },
   "scripts": {
     "access:workspace": "node --env-file-if-exists=../../.env --import tsx src/scripts/workspace-access.ts",
+    "bank-formats": "node --env-file-if-exists=../../.env --import tsx src/scripts/bank-formats.ts",
     "billing": "node --env-file-if-exists=../../.env --import tsx src/scripts/billing.ts",
     "build": "tsc --project tsconfig.build.json",
     "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/node-pg-migrate/bin/node-pg-migrate.js up --database-url-var DATABASE_MIGRATION_URL --migrations-dir migrations --migrations-schema zampayroll_internal --create-migrations-schema --migrations-table schema_migrations --check-order --single-transaction --advisory-lock-mode fail",
@@ -28,6 +29,8 @@
     "@fastify/helmet": "13.1.1",
     "@fastify/rate-limit": "10.3.0",
     "@node-rs/argon2": "2.2.0",
+    "csv-parse": "7.0.3",
+    "csv-stringify": "6.9.0",
     "fastify": "5.12.8",
     "fflate": "0.8.3",
     "nodemailer": "10.6.1",

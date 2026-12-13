@@ -61,6 +61,14 @@ const ownerMe = {
   ],
   employee: null,
 };
+/** The bank payment templates list with nothing saved yet. */
+const noBankTemplates = {
+  banks: ['Example bank'],
+  libraryBank: 'Any bank',
+  formats: [],
+  configurations: [],
+  submissions: [],
+};
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -187,6 +195,7 @@ describe('authenticated payroll workspace', () => {
         });
       if (url.endsWith('/export-preview'))
         return json({ message: 'Account number is missing or invalid' }, 400);
+      if (url.endsWith('/bank-payments')) return json(noBankTemplates);
       return json({
         items: [
           {
@@ -602,23 +611,28 @@ describe('authenticated payroll workspace', () => {
           ? json(session)
           : url.endsWith('/me')
             ? json(ownerMe)
-            : url.endsWith('/payroll-overview')
-              ? json({
-                  counts: {
-                    employees: 0,
-                    missingSalaries: 0,
-                    verifiedRules: 0,
-                    periods: 0,
-                  },
-                  runs: [],
-                  latest: null,
-                })
-              : json({
-                  items: [],
-                  banks: [
-                    { name: 'Example bank', connectionStatus: 'not_connected' },
-                  ],
-                }),
+            : url.endsWith('/bank-payments')
+              ? json(noBankTemplates)
+              : url.endsWith('/payroll-overview')
+                ? json({
+                    counts: {
+                      employees: 0,
+                      missingSalaries: 0,
+                      verifiedRules: 0,
+                      periods: 0,
+                    },
+                    runs: [],
+                    latest: null,
+                  })
+                : json({
+                    items: [],
+                    banks: [
+                      {
+                        name: 'Example bank',
+                        connectionStatus: 'not_connected',
+                      },
+                    ],
+                  }),
       ),
     );
     render(<App />);

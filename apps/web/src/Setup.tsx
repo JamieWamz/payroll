@@ -4,16 +4,20 @@ import { ActionButton, Loading } from './components';
 import { useRemote } from './useRemote';
 import { Photo } from './ui/Photo';
 import { Settings, StatutoryRules } from './Settings';
+import { BankPaymentTemplates } from './BankPaymentTemplates';
 import { Employees } from './Employees';
 import { Payroll } from './Payroll';
 import { Periods, type CompanyProps, type Page } from './Workspace';
+interface SetupStep {
+  id: string;
+  title: string;
+  description: string;
+  complete: boolean;
+}
 interface SetupStatus {
-  steps: {
-    id: string;
-    title: string;
-    description: string;
-    complete: boolean;
-  }[];
+  steps: SetupStep[];
+  /** Not counted in completion; shown when the member may use them. */
+  optional?: SetupStep[];
   completed: number;
   total: number;
   counts: { employees: number; salaries: number };
@@ -31,8 +35,12 @@ export function Setup({
   if (!data) return <Loading error={error} />;
   const active =
     selected ?? data.steps.find((step) => !step.complete)?.id ?? 'payroll';
+  const optional = data.optional ?? [];
   const index = data.steps.findIndex((step) => step.id === active);
-  const current = data.steps[index]!;
+  const current =
+    data.steps[index] ??
+    optional.find((step) => step.id === active) ??
+    data.steps[0]!;
   return (
     <>
       <section className="setup-heading">
@@ -95,6 +103,24 @@ export function Setup({
           </li>
         ))}
       </ol>
+      {optional.length > 0 && (
+        <div className="setup-optional">
+          <span className="muted">Optional</span>
+          {optional.map((step) => (
+            <button
+              key={step.id}
+              className={
+                active === step.id ? 'text-button selected' : 'text-button'
+              }
+              aria-current={active === step.id ? 'step' : undefined}
+              onClick={() => setSelected(step.id)}
+            >
+              {step.title}
+              {step.complete ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="setup-workspace">
         <div className="section-heading">
           <div>
@@ -124,6 +150,9 @@ export function Setup({
         {active === 'period' && <Periods {...props} />}
         {active === 'rules' && <StatutoryRules {...props} />}
         {active === 'payroll' && <Payroll {...props} embedded />}
+        {active === 'bank-payments' && (
+          <BankPaymentTemplates {...props} setupOnly />
+        )}
       </div>
       <div className="setup-controls">
         <button className="text-button" onClick={() => navigate('Overview')}>
@@ -132,6 +161,12 @@ export function Setup({
         <ActionButton
           className="primary"
           action={async () => {
+            if (index < 0) {
+              // An optional step: nothing to require, back to the steps.
+              setSelected(undefined);
+              setRevision((v) => v + 1);
+              return;
+            }
             const latest = await request<SetupStatus>(`${props.base}/setup`);
             setRevision((v) => v + 1);
             if (!latest.steps[index]?.complete)
@@ -143,9 +178,11 @@ export function Setup({
             else navigate('Overview');
           }}
         >
-          {index === data.steps.length - 1
-            ? 'Finish setup'
-            : 'Save progress & continue →'}
+          {index < 0
+            ? 'Back to setup steps'
+            : index === data.steps.length - 1
+              ? 'Finish setup'
+              : 'Save progress & continue →'}
         </ActionButton>
       </div>
     </>

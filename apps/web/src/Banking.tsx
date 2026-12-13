@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { download, message, request, saveFile } from './api';
 import { ActionButton, DataTable, Loading } from './components';
+import { BankPaymentTemplates } from './BankPaymentTemplates';
 import { ExportWorkspace } from './exports';
 import { useRemote } from './useRemote';
 import { currency, type Run } from './payroll-types';
@@ -80,7 +81,17 @@ export function Banking(props: CompanyProps) {
         ))}
       </div>
       {tab === 'Salary files' ? (
-        <ExportWorkspace {...props} purpose="salary_batch" />
+        <>
+          <BankPaymentTemplates {...props} />
+          {/* Earlier tools, kept working: the FNB batch file and
+              operator-defined column layouts (ADR 0036). */}
+          <details className="other-tools">
+            <summary>
+              Other salary file tools: FNB batch file and column layouts
+            </summary>
+            <ExportWorkspace {...props} purpose="salary_batch" />
+          </details>
+        </>
       ) : !catalog.data ? (
         <Loading error={catalog.error} />
       ) : (

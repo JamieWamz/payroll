@@ -12,6 +12,9 @@ export async function cleanUpCompany(
   try {
     await client.query('BEGIN');
     for (const table of [
+      'bank_payment_exports',
+      'bank_payment_configurations',
+      'bank_format_submissions',
       'billing_receipts',
       'billing_invoices',
       'company_subscriptions',
