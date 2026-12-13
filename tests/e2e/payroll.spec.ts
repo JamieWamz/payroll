@@ -404,7 +404,18 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await statutory
       .getByLabel('NHIMA number', { exact: true })
       .fill('TEST-NHIMA');
+    // Each section saves the whole record with its version, so wait for this
+    // save to finish before editing the next section (otherwise the second
+    // save is correctly refused with 409 and one section is lost).
+    const savedPayrollDetails = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().includes('/payroll-details') &&
+          response.request().method() === 'PUT',
+      );
+    const statutorySaved = savedPayrollDetails();
     await statutory.getByRole('button', { name: 'Save details' }).click();
+    expect((await statutorySaved).status()).toBe(200);
     await expect(statutory.getByLabel('Employee TPIN')).toHaveValue(
       '1000000001',
     );
@@ -419,7 +430,9 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await banking
       .getByLabel('Account number', { exact: true })
       .fill('0012345678');
+    const bankingSaved = savedPayrollDetails();
     await banking.getByRole('button', { name: 'Save details' }).click();
+    expect((await bankingSaved).status()).toBe(200);
     await page.getByRole('button', { name: 'All people' }).click();
     await page.getByLabel('Search employees').fill('Chipo Jane');
     await expect(
