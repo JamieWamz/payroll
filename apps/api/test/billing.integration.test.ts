@@ -16,6 +16,7 @@ import {
 import { createMemoryEmailSender } from '../src/modules/notifications/email-sender.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
+import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -32,7 +33,10 @@ describe.runIf(url && migrationUrl)('subscription billing (ADR 0033)', () => {
   const keyring = createDataKeyring(
     `test:${randomBytes(32).toString('base64')}`,
   );
-  const environment = loadEnvironment({ DATABASE_URL: url, NODE_ENV: 'test' });
+  const environment = loadEnvironment({
+    DATABASE_URL: url ?? unusedDatabaseUrl,
+    NODE_ENV: 'test',
+  });
   const marker = `bill-${randomUUID().slice(0, 8)}`;
   const ownerEmail = `${marker}-owner@example.com`;
   const accountsEmail = `${marker}-accounts@example.com`;

@@ -19,6 +19,7 @@ import { processEmailOutbox } from '../src/modules/notifications/outbox.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
 import { reassignRole } from './helpers/roles.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
+import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -48,7 +49,7 @@ describe.runIf(url && migrationUrl)('invitation and reset security', () => {
   let runtime: Pool;
   const logs: string[] = [];
   const environment = loadEnvironment({
-    DATABASE_URL: url,
+    DATABASE_URL: url ?? unusedDatabaseUrl,
     NODE_ENV: 'test',
     WEB_ORIGIN: 'https://payroll.example.com',
   });
