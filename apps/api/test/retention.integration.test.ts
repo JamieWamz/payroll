@@ -8,6 +8,7 @@ import {
   applyRetention,
   previewRetention,
 } from '../src/modules/operations/retention.js';
+import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -23,7 +24,10 @@ describe.runIf(url && migrationUrl)('retention', () => {
     pending: randomUUID(),
     recent: randomUUID(),
   };
-  const environment = loadEnvironment({ DATABASE_URL: url, NODE_ENV: 'test' });
+  const environment = loadEnvironment({
+    DATABASE_URL: url ?? unusedDatabaseUrl,
+    NODE_ENV: 'test',
+  });
   const database = createPostgresDatabase(environment);
 
   beforeAll(async () => {

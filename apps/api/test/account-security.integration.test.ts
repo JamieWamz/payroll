@@ -9,6 +9,7 @@ import { createMemoryEmailSender } from '../src/modules/notifications/email-send
 import { processEmailOutbox } from '../src/modules/notifications/outbox.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
+import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -22,7 +23,7 @@ describe.runIf(url && migrationUrl)('account security', () => {
   let app: Awaited<ReturnType<typeof buildApp>>;
   let migrator: Pool;
   const environment = loadEnvironment({
-    DATABASE_URL: url,
+    DATABASE_URL: url ?? unusedDatabaseUrl,
     NODE_ENV: 'test',
     WEB_ORIGIN: 'https://payroll.example.com',
   });

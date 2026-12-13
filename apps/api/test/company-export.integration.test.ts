@@ -11,6 +11,7 @@ import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { exportCompany } from '../src/modules/operations/company-export.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
+import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -21,7 +22,10 @@ describe.runIf(url && migrationUrl)('company data export (finding R1)', () => {
   const keyring = createDataKeyring(
     `test:${randomBytes(32).toString('base64')}`,
   );
-  const environment = loadEnvironment({ DATABASE_URL: url, NODE_ENV: 'test' });
+  const environment = loadEnvironment({
+    DATABASE_URL: url ?? unusedDatabaseUrl,
+    NODE_ENV: 'test',
+  });
   const marker = `export-${randomUUID().slice(0, 8)}`;
   const directories: string[] = [];
   let companyId = '';
