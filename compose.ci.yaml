@@ -1,0 +1,9 @@
+# CI only (the browser step in .github/workflows/ci.yml): the API writes
+# email as .eml files into the checkout's .mail-outbox/, where the browser
+# specs read password-reset links, as they do against `npm run dev`.
+services:
+  api:
+    environment:
+      MAIL_OUTBOX_DIR: /mail-outbox
+    volumes:
+      - ./.mail-outbox:/mail-outbox
