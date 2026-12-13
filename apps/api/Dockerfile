@@ -9,7 +9,9 @@ COPY apps/web/package.json apps/web/package.json
 
 FROM base AS dependencies
 ENV NODE_ENV=development
-RUN npm ci
+# npm's download cache lives in a BuildKit cache mount, never in a layer:
+# rebuilds and retries after a network failure fetch only what is missing.
+RUN --mount=type=cache,target=/root/.npm npm ci --fetch-retries=5
 
 FROM dependencies AS build
 COPY tsconfig.base.json brand.config.json ./
@@ -38,9 +40,9 @@ COPY apps/web/package.json apps/web/package.json
 # loads it on first use. Reading text does not need it (ADR 0022), so it is
 # removed rather than loaded into the API. Other optional packages (argon2's
 # native builds) stay, so --omit=optional cannot be used.
-RUN npm ci --omit=dev --workspace @zampayroll/api \
-  && rm -rf node_modules/@napi-rs/canvas node_modules/@napi-rs/canvas-* \
-  && npm cache clean --force
+RUN --mount=type=cache,target=/root/.npm \
+  npm ci --omit=dev --workspace @zampayroll/api --fetch-retries=5 \
+  && rm -rf node_modules/@napi-rs/canvas node_modules/@napi-rs/canvas-*
 
 COPY --chown=node:node brand.config.json ./
 COPY --from=build --chown=node:node /workspace/apps/api/dist ./apps/api/dist

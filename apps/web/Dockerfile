@@ -6,9 +6,11 @@ WORKDIR /workspace
 COPY package.json package-lock.json tsconfig.base.json brand.config.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci --fetch-retries=5
 
 COPY apps/web ./apps/web
+# The build ends with the bundle-size budget check (scripts/check-bundle-size.mjs).
+COPY scripts/check-bundle-size.mjs ./scripts/check-bundle-size.mjs
 RUN npm run build --workspace @zampayroll/web
 
 FROM nginx:1.29.1-alpine AS web
