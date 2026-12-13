@@ -4,7 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
-import { applyRetention } from '../src/modules/operations/retention.js';
+import {
+  applyRetention,
+  previewRetention,
+} from '../src/modules/operations/retention.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const migrationUrl = process.env.TEST_DATABASE_MIGRATION_URL;
@@ -53,9 +56,24 @@ describe.runIf(url && migrationUrl)('retention', () => {
     await database.close();
   });
 
+  it('previews what it would remove and changes nothing (the default dry run)', async () => {
+    const preview = await previewRetention(database);
+    expect(preview.outboxDeleted).toBeGreaterThanOrEqual(1);
+    expect(preview.outboxCleared).toBeGreaterThanOrEqual(1);
+    const rows = await migrator.query<{ to_address: string }>(
+      'SELECT to_address FROM app.email_outbox WHERE id = ANY($1::uuid[]) ORDER BY to_address',
+      [Object.values(ids)],
+    );
+    expect(rows.rows.map((row) => row.to_address)).toEqual(
+      ['a', 'b', 'c', 'd'].map((letter) => `${marker}-${letter}@example.com`),
+    );
+  });
+
   it('clears and deletes old sent email but keeps pending and recent mail', async () => {
+    const preview = await previewRetention(database);
     const counts = await applyRetention(database);
-    expect(counts).toHaveProperty('notifications');
+    // The preview names exactly what applying changes.
+    expect(counts).toEqual(preview);
     const rows = (
       await migrator.query<{ id: string; to_address: string; params: object }>(
         'SELECT id, to_address, params FROM app.email_outbox WHERE id = ANY($1::uuid[])',

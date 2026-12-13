@@ -109,6 +109,16 @@ const environmentSchema = z
     MAIL_OUTBOX_DIR: z.string().trim().min(1).max(500).default('.mail-outbox'),
     /** Two-step sign-in for Owners, Administrators and enrolled users. */
     MFA_ENFORCEMENT: z.enum(['required', 'off']).optional(),
+    /**
+     * Where email sending and the daily retention job run (ADR 0035):
+     * inside the API process, or in the separate worker (`dist/worker.js`).
+     */
+    BACKGROUND_JOBS: z.enum(['in-process', 'worker']).default('in-process'),
+    /**
+     * ADR 0031 amendment: retention only reports what it would remove unless
+     * this is set to "apply" deliberately.
+     */
+    RETENTION_MODE: z.enum(['dry-run', 'apply']).default('dry-run'),
     EMAIL_OUTBOX_POLL_MS: z.coerce
       .number()
       .int()

@@ -49,8 +49,26 @@ export function createFileEmailSender(
   };
 }
 
+/**
+ * SMTP timeouts that keep one send well inside the outbox lease (120 s), so a
+ * message is never sent twice by two processes (ADR 0035). A value already
+ * in the URL wins.
+ */
+export const smtpTimeouts = {
+  connectionTimeout: '10000',
+  greetingTimeout: '10000',
+  socketTimeout: '30000',
+} as const;
+
+export function smtpUrlWithTimeouts(url: string): string {
+  const parsed = new URL(url);
+  for (const [key, value] of Object.entries(smtpTimeouts))
+    if (!parsed.searchParams.has(key)) parsed.searchParams.set(key, value);
+  return parsed.toString();
+}
+
 export function createSmtpEmailSender(url: string, from: string): EmailSender {
-  const transport = nodemailer.createTransport(url);
+  const transport = nodemailer.createTransport(smtpUrlWithTimeouts(url));
   return {
     kind: 'smtp',
     async send(message) {

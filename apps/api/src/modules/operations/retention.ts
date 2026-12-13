@@ -20,14 +20,43 @@ export async function applyRetention(
   );
 }
 
-/** Runs retention daily from the API process; stops when the app closes. */
-export function startRetention(app: FastifyInstance, database: Database): void {
+/** What retention would remove now; changes nothing. */
+export async function previewRetention(
+  database: Database,
+): Promise<Record<string, number>> {
+  return database.withSystemTransaction(
+    async (transaction) =>
+      (
+        await transaction.query<{ result: Record<string, number> }>(
+          'SELECT app.preview_retention() AS result',
+        )
+      ).rows[0]!.result,
+  );
+}
+
+/**
+ * Runs retention daily from whichever process runs background jobs (the API
+ * or the worker, ADR 0035); stops when the app closes. In "dry-run" mode, the
+ * default, it only logs what it would remove.
+ */
+export function startRetention(
+  app: FastifyInstance,
+  database: Database,
+  mode: 'dry-run' | 'apply',
+): void {
   const run = () =>
-    void applyRetention(database)
+    void (
+      mode === 'apply' ? applyRetention(database) : previewRetention(database)
+    )
       .then((counts) =>
         app.log.info(
-          { event: 'retention_applied', ...counts },
-          'Retention applied',
+          {
+            event: mode === 'apply' ? 'retention_applied' : 'retention_dry_run',
+            ...counts,
+          },
+          mode === 'apply'
+            ? 'Retention applied'
+            : 'Retention dry run: nothing was removed',
         ),
       )
       .catch(() =>

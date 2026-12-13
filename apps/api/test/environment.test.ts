@@ -25,6 +25,8 @@ describe('loadEnvironment', () => {
       SESSION_IDLE_TTL_SECONDS: 1_800,
       TRUST_PROXY: false,
       WEB_ORIGIN: 'http://127.0.0.1:5173',
+      BACKGROUND_JOBS: 'in-process',
+      RETENTION_MODE: 'dry-run',
       EMAIL_OUTBOX_POLL_MS: 5_000,
       MAIL_FROM: 'ZamPayroll <no-reply@zampayroll.invalid>',
       MAIL_OUTBOX_DIR: '.mail-outbox',
@@ -177,5 +179,17 @@ describe('loadEnvironment', () => {
         SESSION_IDLE_TTL_SECONDS: '1800',
       }),
     ).toThrow('SESSION_ABSOLUTE_TTL_SECONDS');
+  });
+
+  it('runs background jobs in the API unless a separate worker is chosen', () => {
+    const base = {
+      DATABASE_URL: 'postgresql://app:test@localhost:5432/zampayroll',
+    };
+    expect(
+      loadEnvironment({ ...base, BACKGROUND_JOBS: 'worker' }),
+    ).toMatchObject({ BACKGROUND_JOBS: 'worker' });
+    expect(() => loadEnvironment({ ...base, BACKGROUND_JOBS: 'cron' })).toThrow(
+      'BACKGROUND_JOBS',
+    );
   });
 });

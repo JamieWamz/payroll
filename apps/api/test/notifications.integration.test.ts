@@ -6,7 +6,10 @@ import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { createMemoryEmailSender } from '../src/modules/notifications/email-sender.js';
-import { processEmailOutbox } from '../src/modules/notifications/outbox.js';
+import {
+  emailOutboxStatus,
+  processEmailOutbox,
+} from '../src/modules/notifications/outbox.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 
@@ -213,6 +216,36 @@ describe.runIf(url && migrationUrl)('notifications and email outbox', () => {
     ]);
     expect(ours(address)).toEqual([]);
     sender.failNext = 0;
+  });
+
+  it('sends each email once when two workers drain at the same time, and reports the outbox state', async () => {
+    const owners = new Pool({ connectionString: migrationUrl, max: 1 });
+    const addresses = Array.from(
+      { length: 6 },
+      (_, index) => `${marker}-dup-${index}@example.com`,
+    );
+    try {
+      for (const address of addresses)
+        await owners.query(
+          `INSERT INTO app.email_outbox (id, to_address, template, params)
+           VALUES ($1, $2, 'password-changed', '{"companyName":"Fixture"}')`,
+          [randomUUID(), address],
+        );
+      const status = await emailOutboxStatus(database);
+      expect(status.pending).toBeGreaterThanOrEqual(6);
+      expect(Object.keys(status).sort()).toEqual([
+        'failedLast24Hours',
+        'leaseExpired',
+        'oldestWaitingSeconds',
+        'pending',
+        'sending',
+      ]);
+      // Two processes (an API and a worker, or two workers in a deploy).
+      await Promise.all([drain(), drain()]);
+      for (const address of addresses) expect(ours(address)).toHaveLength(1);
+    } finally {
+      await owners.end();
+    }
   });
 
   it('gives the runtime role no direct access to the outbox', async () => {
