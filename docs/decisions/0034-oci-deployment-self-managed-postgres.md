@@ -61,9 +61,17 @@ Self-managing PostgreSQL makes those our responsibility.
    - **No expiry:** no backup is deleted automatically until the owner
      approves retention.
      `archive_command` is a small wrapper (`docker/postgres/zampayroll-pgbackrest.sh`)
-     that hands WAL to pgBackRest only after `backup.sh init` has created the
-     stanza and switched archiving on. Otherwise the first initialization would
-     wait on a repository that does not exist yet; the local drill caught this.
+     that fails closed: it always hands WAL to pgBackRest, except while a
+     bootstrap flag exists. The first initialization creates that flag
+     (otherwise it would wait on a repository that does not exist yet; the
+     local drill caught this), `backup.sh init` removes it, and the health
+     check alerts while it exists. A deleted or missing file therefore never
+     stops archiving silently (review finding OCI-03).
+   - **PostgreSQL is not PID 1.** The postgres service runs with `init: true`.
+     As PID 1 the postmaster adopts pgBackRest's background archive process
+     and treats its failure as a crash, restarting the database about every
+     10 seconds while Object Storage is unreachable (review finding OCI-01,
+     reproduced and fixed in the local drill).
 6. **Restores never touch the live database.** `pitr-prepare.sh` restores
    into a new volume, on a network of its own, with `archive_mode=off`;
    switching production to a restored copy is a separate, approved step.

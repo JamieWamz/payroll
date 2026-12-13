@@ -13,13 +13,13 @@ Commands are marked:
 
 ## What is backed up, where
 
-| Copy                | Tool                                                          | Schedule                                                                        | Encryption                                                                   | Where                                                     |
-| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------- |
-| WAL (every change)  | pgBackRest `archive-push`                                     | Continuously; a segment closes at least every 5 minutes (`archive_timeout=300`) | AES-256-CBC, repository passphrase                                           | OCI Object Storage bucket, Johannesburg                   |
-| Full base backup    | `scripts/ops/oci/backup.sh full`                              | Sundays 01:00                                                                   | Same                                                                         | Same                                                      |
-| Differential backup | `backup.sh diff`                                              | Monday to Saturday 01:00                                                        | Same                                                                         | Same                                                      |
-| Logical dump        | `scripts/ops/oci/dump-encrypted.sh`                           | Daily 02:30                                                                     | OpenSSL CMS (AES-256) to a recipient certificate; the private key is offline | `DUMP_DIR` on the VM, and the `DUMP_BUCKET` bucket if set |
-| Integrity check     | `scripts/ops/oci/verify.sh` (`pgbackrest check` and `verify`) | Sundays 04:00                                                                   | n/a                                                                          | n/a                                                       |
+| Copy                | Tool                                                                                     | Schedule                                                                        | Encryption                                                                   | Where                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------- |
+| WAL (every change)  | pgBackRest `archive-push`                                                                | Continuously; a segment closes at least every 5 minutes (`archive_timeout=300`) | AES-256-CBC, repository passphrase                                           | OCI Object Storage bucket, Johannesburg                   |
+| Full base backup    | `scripts/ops/oci/backup.sh full`                                                         | Sundays 01:00                                                                   | Same                                                                         | Same                                                      |
+| Differential backup | `backup.sh diff`                                                                         | Monday to Saturday 01:00                                                        | Same                                                                         | Same                                                      |
+| Logical dump        | `scripts/ops/oci/dump-encrypted.sh`                                                      | Daily 02:30                                                                     | OpenSSL CMS (AES-256) to a recipient certificate; the private key is offline | `DUMP_DIR` on the VM, and the `DUMP_BUCKET` bucket if set |
+| Integrity check     | `scripts/ops/oci/verify.sh` (`pgbackrest check` and `verify`; fails on any invalid file) | Sundays 04:00                                                                   | n/a                                                                          | n/a                                                       |
 
 Employee documents are stored in PostgreSQL (ADR 0027), so every copy above
 includes them. The schedules are systemd timers in `deploy/oci/systemd/`.
@@ -70,11 +70,19 @@ sudo -E ZAMPAYROLL_ENV_FILE=/etc/zampayroll/production.env \
   /opt/zampayroll/scripts/ops/oci/restore-drill.sh
 ```
 
-It restores the latest backup into a new volume and network with archiving
-off, compares the schema version and record counts with the live database,
-writes a report to `/var/lib/zampayroll/restore-drill-*.txt`, and prints the
-commands to remove the drill copy. Record the time it took in the table at
-the end of this document.
+It first notes the live database's WAL position, closes that WAL segment and
+waits until it is archived (it changes no data). It then restores the latest
+backup into a new volume and network with archiving off. The drill passes
+only if:
+
+- the restored copy replayed WAL at least up to that position, so a gap in
+  the archive or a damaged backup fails it;
+- its schema version matches the live database.
+
+It writes a report with both WAL positions and the record counts to
+`/var/lib/zampayroll/restore-drill-*.txt`, alerts on any failure, and prints
+the commands to remove the drill copy. Record the time it took in the table
+at the end of this document.
 
 ### 2. Point-in-time recovery (a mistake at a known time)
 
@@ -109,11 +117,22 @@ inspection. Then either:
 6. Point DNS at the new VM's reserved public IP (or move the reserved IP).
 
 Expected data loss: at most 5 minutes, provided archiving was healthy before
-the loss. The health check alarms when it is not.
+the loss. What the health check does and does not catch:
+
+- **Caught within 5 minutes:**
+  - the backup repository unreachable or refusing the key (`status.sh`);
+  - archiving not switched on (the bootstrap flag is present).
+- **Caught by the nightly backup:** archiving failing while the repository
+  stays readable, because the backup waits for its WAL and fails.
+- **Not monitored yet:** how far archiving lags (review finding OCI-06).
+  Until it is, check the archive with `scripts/ops/oci/status.sh` after any
+  storage incident.
 
 ### 4. Backup storage is unavailable
 
-- **PostgreSQL keeps running.** WAL waits in the spool on the block volume.
+- **PostgreSQL keeps running** (with `init: true` on the postgres service;
+  see ADR 0034). WAL that cannot be archived waits in `pg_wal` on the data
+  block volume. pgBackRest's spool holds only its status files.
 - **Up to 4 GiB of waiting WAL** (`archive-push-queue-max`), nothing is lost
   and archiving catches up when the bucket returns.
 - **Beyond 4 GiB,** pgBackRest drops the oldest waiting WAL to protect the
@@ -121,8 +140,10 @@ the loss. The health check alarms when it is not.
   backup, so take one (`backup.sh full`) as soon as storage returns.
 - **The nightly logical dump still lands in `DUMP_DIR`**, so a recent full
   copy exists either way.
-- **Alarms:** `health-check.sh` raises "backup is stale" within 26 hours, and
-  the archiving failures appear in the postgres container log.
+- **Alarms:** `health-check.sh` raises "backup is stale or the repository is
+  not ok" at its next run, because `pgbackrest info` cannot reach the
+  repository. The archiving failures also appear in the postgres container
+  log.
 
 ### 5. Decrypting a logical dump (on the offline machine only)
 
@@ -148,6 +169,14 @@ for Object Storage and Mailpit for SMTP:
 5. **Worker restart:** restarts the worker with email waiting and checks each
    message is delivered once.
 6. **Logical dump:** writes and decrypts an encrypted dump.
+7. **Object Storage outage:** stops the stand-in storage while writing, then
+   checks the database did not restart, archive failures were counted, the
+   health check alerted, and archiving caught up when storage returned.
+8. **Archive gap:** switches archiving off with the bootstrap flag, checks
+   the health check alerts, writes across the gap, switches it back on, and
+   checks the restore drill **fails** because the restored copy stops early.
+9. **Damaged backup:** changes 64 bytes of one backup file in storage and
+   checks `verify.sh` fails and alerts.
 
 Build the images first:
 
@@ -165,8 +194,9 @@ publishing images.
 
 ## Drill record
 
-| Date        | Environment                                    | Kind                                          | Result             | Restore time                        | Notes                                                                                                                                                                                                               |
-| ----------- | ---------------------------------------------- | --------------------------------------------- | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 13 Dec 2026 | Local laptop (amd64), MinIO for Object Storage | `local-drill.sh`, everything in "Local drill" | **Passed**         | Latest: 398 s; point in time: 283 s | Restored copies had the expected rows (200 and 100), archiving off and the live database untouched. Most of each restore is pgBackRest waiting for a WAL segment that does not exist yet at the end of the archive. |
-| _pending_   | Staging (OCI ARM64)                            | `restore-drill.sh`                            | Not run: no VM yet |                                     |                                                                                                                                                                                                                     |
-| _pending_   | Production (OCI ARM64)                         | `restore-drill.sh`                            | Not run: no VM yet |                                     |                                                                                                                                                                                                                     |
+| Date        | Environment                                    | Kind                                                   | Result             | Restore time                        | Notes                                                                                                                                                                                                                                                                          |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------ | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 13 Dec 2026 | Local laptop (amd64), MinIO for Object Storage | `local-drill.sh`, everything in "Local drill"          | **Passed**         | Latest: 398 s; point in time: 283 s | Restored copies had the expected rows (200 and 100), archiving off and the live database untouched. Most of each restore is pgBackRest waiting for a WAL segment that does not exist yet at the end of the archive.                                                            |
+| 13 Dec 2026 | Local laptop (amd64), MinIO for Object Storage | `local-drill.sh` after the review fixes (steps 1 to 9) | **Passed**         | Latest: 170 s; point in time: 151 s | The restore drill reached the required WAL position. Storage outage: no database restarts, 11 archive failures counted, alert raised, archiving caught up. Archive gap: alert raised and the restore drill failed as intended. Damaged backup: `verify.sh` failed and alerted. |
+| _pending_   | Staging (OCI ARM64)                            | `restore-drill.sh`                                     | Not run: no VM yet |                                     |                                                                                                                                                                                                                                                                                |
+| _pending_   | Production (OCI ARM64)                         | `restore-drill.sh`                                     | Not run: no VM yet |                                     |                                                                                                                                                                                                                                                                                |

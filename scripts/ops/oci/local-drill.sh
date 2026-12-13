@@ -13,7 +13,14 @@
 #   5. restarts the worker with email waiting and checks each message is
 #      delivered exactly once;
 #   6. writes an encrypted logical dump (OpenSSL CMS), decrypts it with the
-#      offline key, reads it with pg_restore, and runs the health check.
+#      offline key, reads it with pg_restore;
+#   7. stops the stand-in storage while writing: the database must not
+#      restart, archive failures must be counted, the health check must
+#      alert, and archiving must catch up when storage returns;
+#   8. switches archiving off with the bootstrap flag, writes across the gap,
+#      and checks the health check alerts and the restore drill FAILS;
+#   9. runs the health check, then damages one backup file in storage and
+#      checks verify.sh fails and alerts.
 # It never touches any other Compose project, volume or database. At the end
 # it removes only what it created (the drill project, its volumes and the
 # restore containers), unless --keep is given.
@@ -185,7 +192,10 @@ docker run --rm -v "$drill/exports:/exports:ro" --entrypoint cat zampayroll-post
 echo "registered a company, set the seller and exported the company through operator.sh"
 
 step "Stanza, WAL archiving check and a full backup"
+archiving_flag() { oci_compose exec -T postgres sh -c 'test -f "$PGDATA/zampayroll-archiving-bootstrap"'; }
+archiving_flag || fail "first initialization did not create the archiving bootstrap flag"
 "$here/backup.sh" init
+! archiving_flag || fail "backup.sh init did not switch archiving on"
 "$here/backup.sh" full
 
 step "Write marker rows, note a recovery point, write more"
@@ -254,7 +264,80 @@ docker run --rm -v "$drill/state:/state:ro" --entrypoint pg_restore zampayroll-p
 rm -f "$drill/state/decrypted.dump"
 echo "dump decrypts with the offline key and pg_restore can read it"
 
+step "Object Storage outage: the database keeps running and archiving catches up"
+pg_container="$(oci_compose ps -q postgres)"
+crash_restarts() { docker logs "$pg_container" 2>&1 | grep -c 'terminating any other active server processes' || true; }
+restarts_before="$(crash_restarts)"
+failed_before="$(sql 'SELECT failed_count FROM pg_stat_archiver')"
+oci_compose stop objectstorage >/dev/null
+for n in 1 2 3; do
+  sql "INSERT INTO public.drill_marker (n) SELECT generate_series(1000 * $n + 1, 1000 * $n + 50)"
+  sql "SELECT pg_switch_wal()" >/dev/null
+  sleep 5
+done
+sleep 60
+restarts="$(crash_restarts)"
+[[ "$restarts" == "$restarts_before" ]] \
+  || fail "PostgreSQL restarted $((restarts - restarts_before)) times while storage was unavailable"
+failed_now="$(sql 'SELECT failed_count FROM pg_stat_archiver')"
+((failed_now > failed_before)) || fail "archive failures were not counted during the outage"
+if "$here/health-check.sh" >"$drill/state/health-outage.txt" 2>&1; then
+  fail "the health check did not alert during the outage"
+fi
+grep -q 'repository is not ok' "$drill/state/health-outage.txt" \
+  || fail "the health check did not report the unreachable repository"
+oci_compose start objectstorage >/dev/null
+waiting=unknown
+for _ in $(seq 1 60); do
+  waiting="$(oci_compose exec -T postgres sh -c 'ls "$PGDATA/pg_wal/archive_status" | grep -c "\.ready$" || true')"
+  [[ "$waiting" == 0 ]] && break
+  sleep 5
+done
+[[ "$waiting" == 0 ]] || fail "$waiting WAL segments still waiting after storage returned"
+oci_pgbackrest check >/dev/null || fail "pgbackrest check failed after storage returned"
+echo "outage: no database restarts, $((failed_now - failed_before)) archive failures counted, health check alerted, archiving caught up"
+
+step "Archive gap: archiving switched off is alerted, and the restore drill fails"
+oci_compose exec -T --user postgres postgres sh -c 'touch "$PGDATA/zampayroll-archiving-bootstrap"'
+"$here/health-check.sh" >"$drill/state/health-gap.txt" 2>&1 || true
+grep -q 'WAL archiving is not switched on' "$drill/state/health-gap.txt" \
+  || fail "the health check did not alert while archiving was switched off"
+sql "INSERT INTO public.drill_marker (n) SELECT generate_series(5001, 5050)"
+sql "SELECT pg_switch_wal()" >/dev/null
+sleep 5
+"$here/backup.sh" init >/dev/null
+sql "INSERT INTO public.drill_marker (n) SELECT generate_series(5051, 5100)"
+if "$here/restore-drill.sh" >"$drill/state/drill-gap.txt" 2>&1; then
+  fail "the restore drill passed although the archived WAL has a gap"
+fi
+grep -q 'before the required position' "$drill/state/drill-gap.txt" \
+  || fail "the restore drill failed for another reason: $(tail -3 "$drill/state/drill-gap.txt")"
+echo "gap: the health check alerted, and the restore drill failed because the restored copy stopped early"
+
 step "Health check"
 "$here/health-check.sh" || echo "(health check reported problems above; on a laptop memory and disk alarms are expected)"
+
+step "Damaged backup: verify.sh fails and alerts"
+mc_drill() {
+  docker run --rm -i --network zampayroll-drill_backup --entrypoint sh minio/mc:RELEASE.2025-04-16T18-13-26Z -c \
+    "mc alias set drill https://objectstorage.drill.invalid:9000 $s3_key $(oci_env_value PGBACKREST_REPO1_S3_KEY_SECRET) --insecure >/dev/null && $1"
+}
+prefix=drill/zampayroll-drill/zampayroll/drill/backup/zampayroll
+mc_drill "mc ls -r --json --insecure $prefix/" >"$drill/state/objects.json"
+object="$(python3 -c '
+import json, sys
+files = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+files = [f for f in files if f.get("type") == "file" and "backup.manifest" not in f["key"]]
+print(max(files, key=lambda f: f["size"])["key"])' "$drill/state/objects.json")"
+mc_drill "mc cat --insecure '$prefix/$object'" >"$drill/state/object.bin"
+dd if=/dev/urandom of="$drill/state/object.bin" bs=1 count=64 seek=4096 conv=notrunc 2>/dev/null
+mc_drill "mc pipe --insecure '$prefix/$object'" <"$drill/state/object.bin" >/dev/null
+rm -f "$drill/state/object.bin"
+if "$here/verify.sh" >"$drill/state/verify-damaged.txt" 2>&1; then
+  fail "verify.sh passed a damaged backup"
+fi
+grep -q 'backup verification failed' "$drill/state/verify-damaged.txt" \
+  || fail "verify.sh failed without alerting"
+echo "damaged backup: verify.sh failed and alerted ($object)"
 
 step "DRILL PASSED"

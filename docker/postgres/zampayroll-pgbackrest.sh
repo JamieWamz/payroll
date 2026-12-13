@@ -2,13 +2,16 @@
 # archive_command wrapper for ZamPayroll (ADR 0034), called exactly like
 # pgBackRest: zampayroll-pgbackrest --stanza=zampayroll archive-push %p
 #
-# WAL goes to pgBackRest only once `scripts/ops/oci/backup.sh init` has
-# created the stanza and switched archiving on with a marker in the data
-# directory. Before that (first initialization, when no base backup exists
-# for WAL to apply to) WAL is accepted without archiving, so initialization
-# never waits on a repository that does not exist yet.
+# Fail closed: WAL always goes to pgBackRest, except while the bootstrap flag
+# exists. That flag is created only when the database is first initialized
+# (docker/postgres/init/000-archiving-bootstrap.sh), before any stanza exists
+# for WAL to go to, and `scripts/ops/oci/backup.sh init` deletes it once the
+# stanza is ready. A missing or deleted file therefore means "archive", never
+# "skip", and the health check alerts for as long as the flag exists (review
+# finding OCI-03).
 set -eu
-if [ -f "$PGDATA/zampayroll-archiving-enabled" ]; then
-  exec pgbackrest "$@"
+if [ -f "$PGDATA/zampayroll-archiving-bootstrap" ]; then
+  echo "zampayroll: WAL archiving is not switched on yet; run scripts/ops/oci/backup.sh init" >&2
+  exit 0
 fi
-exit 0
+exec pgbackrest "$@"

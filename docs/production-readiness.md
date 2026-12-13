@@ -34,16 +34,34 @@ gh api --method PUT repos/JamieWamz/payroll/branches/main/protection \
   --input .github/branch-protection.json
 ```
 
-The proposed policy requires the unique `Verify and smoke test` status, a fresh
+The proposed policy requires both CI matrix checks,
+`Verify and smoke test (amd64)` and `Verify and smoke test (arm64)`, a fresh
 review from another collaborator, resolved conversations, linear history, and
 blocks force pushes/deletion, including administrator bypass. A sole maintainer
 needs another reviewer to use that policy. These commands have not been applied
 by this change; SSH push access alone does not provide repository administration.
 
 Create `staging` and `production` GitHub environments before enabling releases.
-Restrict staging to `staging` and production to `main`, and configure production
-reviewers. A workflow referencing a missing environment can create it without
-protection, so the workflow name alone is not an approval gate.
+Each needs a required reviewer and a deployment-branch rule: staging only from
+`staging`, production only from `main`. Replace `REVIEWER_ID` with the
+reviewer's numeric GitHub user id (`gh api users/LOGIN --jq .id`):
+
+```sh
+for pair in staging:staging production:main; do
+  environment="${pair%%:*}"; branch="${pair##*:}"
+  gh api --method PUT "repos/JamieWamz/payroll/environments/$environment" --input - <<JSON
+{"reviewers":[{"type":"User","id":REVIEWER_ID}],
+ "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+  gh api --method POST "repos/JamieWamz/payroll/environments/$environment/deployment-branch-policies" \
+    -f name="$branch" -f type=branch
+done
+```
+
+The release workflow enforces this: its first job reads the branch and the
+environment from GitHub and refuses to publish unless the branch is protected
+and the environment requires a reviewer and restricts deployment branches. Until
+both are set up, every release run stops at that step, as intended.
 
 ## Release artifacts
 

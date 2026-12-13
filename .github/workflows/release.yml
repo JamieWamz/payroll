@@ -14,12 +14,42 @@ jobs:
   branch:
     name: Check release branch
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Allow tested staging and production branches
         env:
           RELEASE_BRANCH: ${{ github.ref }}
         run: |
           [[ "$RELEASE_BRANCH" == refs/heads/main || "$RELEASE_BRANCH" == refs/heads/staging ]]
+      # Only reviewed commits may be published (review finding OCI-05): the
+      # branch must be protected on GitHub, and its environment must require a
+      # reviewer and restrict which branches may deploy. These are GitHub
+      # settings, not files, so the release reads them and refuses without
+      # them (docs/production-readiness.md, "Repository administration").
+      - name: Require branch protection and an approval-gated environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          RELEASE_BRANCH_NAME: ${{ github.ref_name }}
+          RELEASE_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: |
+          set -Eeuo pipefail
+          protected="$(gh api "repos/$RELEASE_REPOSITORY/branches/$RELEASE_BRANCH_NAME" --jq .protected)"
+          if [[ "$protected" != true ]]; then
+            echo "::error::Branch $RELEASE_BRANCH_NAME is not protected. Apply .github/branch-protection.json first."
+            exit 1
+          fi
+          if ! gh api "repos/$RELEASE_REPOSITORY/environments/$RELEASE_ENVIRONMENT" > environment.json; then
+            echo "::error::Environment $RELEASE_ENVIRONMENT does not exist. Create it with reviewers and a branch rule first."
+            exit 1
+          fi
+          if ! jq -e '([.protection_rules[]?.type] | index("required_reviewers")) != null and .deployment_branch_policy != null' environment.json >/dev/null; then
+            echo "::error::Environment $RELEASE_ENVIRONMENT must require a reviewer and restrict deployment branches."
+            exit 1
+          fi
+          echo "Branch $RELEASE_BRANCH_NAME is protected; environment $RELEASE_ENVIRONMENT requires a reviewer."
 
   verify:
     needs: branch

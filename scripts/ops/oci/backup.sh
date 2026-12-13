@@ -13,8 +13,9 @@ kind="${1:?usage: backup.sh init|full|diff|incr}"
 case "$kind" in
   init)
     oci_pgbackrest stanza-create
-    # Switch WAL archiving on (docker/postgres/zampayroll-pgbackrest.sh), then prove it.
-    oci_compose exec -T --user postgres postgres sh -c 'touch "$PGDATA/zampayroll-archiving-enabled"'
+    # Switch WAL archiving on by removing the first-initialization flag
+    # (docker/postgres/zampayroll-pgbackrest.sh), then prove it.
+    oci_compose exec -T --user postgres postgres sh -c 'rm -f "$PGDATA/zampayroll-archiving-bootstrap"'
     oci_pgbackrest check
     oci_log "pgBackRest stanza ready and WAL archiving checked."
     ;;

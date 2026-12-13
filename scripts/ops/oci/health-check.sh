@@ -41,6 +41,12 @@ bad = status.get("failedLast24Hours", 1) > 0 or status.get("oldestWaitingSeconds
 sys.exit(1 if bad else 0)
 PY
 
+# WAL archiving switched on: the first-initialization flag stops archiving
+# until backup.sh init removes it (docker/postgres/zampayroll-pgbackrest.sh).
+if oci_compose exec -T postgres sh -c 'test -f "$PGDATA/zampayroll-archiving-bootstrap"' 2>/dev/null; then
+  problem "WAL archiving is not switched on: run scripts/ops/oci/backup.sh init"
+fi
+
 # Backups: newest backup within 26 hours, stanza ok.
 "$(dirname "$0")/status.sh" >/dev/null 2>&1 || problem "backup is stale or the repository is not ok (scripts/ops/oci/status.sh)"
 

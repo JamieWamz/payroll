@@ -10,6 +10,11 @@ Tick every item before real customer data is loaded. Items marked
       settled (`data-protection.md`). No real customer data before this.
 - [ ] Branch protection on `main`, `staging` and `development`. Production
       images are built only by the release workflow from protected branches.
+- [ ] GitHub environments `staging` and `production` with a required reviewer
+      and a deployment-branch rule (`production-readiness.md`). The release
+      workflow refuses to publish without them.
+- [ ] The health check shows no "WAL archiving is not switched on" alert
+      after `backup.sh init`.
 - [ ] `SELF_SIGNUP=invitation-only` in production. Workspaces come from
       operator invitations only.
 - [ ] `RETENTION_MODE=dry-run` until the owner approves retention periods.
