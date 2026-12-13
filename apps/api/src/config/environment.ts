@@ -69,7 +69,7 @@ const environmentSchema = z
     ),
     /**
      * Retired keys, comma-separated, same format: still used to decrypt values
-     * written before a rotation, never to encrypt (docs/runbook.md).
+     * written before a rotation, never to encrypt (docs/operations-runbook.md).
      */
     DATA_ENCRYPTION_PREVIOUS_KEYS: z.preprocess(
       blankToUndefined,
@@ -124,13 +124,26 @@ const environmentSchema = z
      * someone holding an operator's workspace invitation (controlled launch).
      */
     SELF_SIGNUP: z.enum(['open', 'invitation-only']).default('open'),
+    /** Per-session budget for PDFs, files, exports and calculation. */
+    EXPENSIVE_REQUESTS_PER_MINUTE: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .max(600)
+      .default(30),
     /** Shown on the sign-in page, About and the footer when set. */
-    SUPPORT_EMAIL: z.email().optional(),
-    SUPPORT_PHONE: z
-      .string()
-      .trim()
-      .regex(/^[+0-9 ()-]{6,30}$/)
-      .optional(),
+    SUPPORT_EMAIL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.email().optional(),
+    ),
+    SUPPORT_PHONE: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .trim()
+        .regex(/^[+0-9 ()-]{6,30}$/)
+        .optional(),
+    ),
     EMAIL_OUTBOX_POLL_MS: z.coerce
       .number()
       .int()

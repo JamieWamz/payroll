@@ -1,0 +1,290 @@
+# ZamPayroll on one OCI VM (ADR 0034): PostgreSQL with pgBackRest, a one-shot
+# migration, the API, the background worker (ADR 0035) and the web container.
+# The host's Nginx terminates TLS and is the only thing listening publicly; it
+# proxies to the web container on 127.0.0.1. PostgreSQL has no published port:
+# the app reaches it on the internal `database` network, and its only other
+# network (`backup`) is for outbound backup traffic to Object Storage.
+#
+# Every setting is required: a missing variable stops `docker compose` before
+# anything starts. There are no development defaults in this file.
+#
+#   docker compose --env-file /etc/zampayroll/production.env \
+#     -f deploy/oci/compose.production.yaml up -d
+#
+# Staging uses the same file plus compose.staging.yaml (smaller limits).
+
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-hardening: &hardening
+  init: true
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
+# The API and the worker share one image and one set of settings.
+x-application-environment: &application-environment
+  NODE_ENV: production
+  DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:?DEPLOYMENT_ENV is required (staging or production)}
+  TZ: UTC
+  LOG_LEVEL: ${LOG_LEVEL:?LOG_LEVEL is required}
+  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+  DATABASE_SSL: 'false'
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:?DATABASE_POOL_MAX is required}
+  DATABASE_CONNECTION_TIMEOUT_MS: '5000'
+  DATABASE_IDLE_TIMEOUT_MS: '30000'
+  DATABASE_STATEMENT_TIMEOUT_MS: ${DATABASE_STATEMENT_TIMEOUT_MS:?DATABASE_STATEMENT_TIMEOUT_MS is required}
+  WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+  SESSION_COOKIE_SECURE: 'true'
+  SESSION_IDLE_TTL_SECONDS: ${SESSION_IDLE_TTL_SECONDS:?SESSION_IDLE_TTL_SECONDS is required}
+  SESSION_ABSOLUTE_TTL_SECONDS: ${SESSION_ABSOLUTE_TTL_SECONDS:?SESSION_ABSOLUTE_TTL_SECONDS is required}
+  TRUST_PROXY: 'true'
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?DATA_ENCRYPTION_KEY is required}
+  DATA_ENCRYPTION_PREVIOUS_KEYS: ${DATA_ENCRYPTION_PREVIOUS_KEYS?DATA_ENCRYPTION_PREVIOUS_KEYS must be set, empty when there are none}
+  SMTP_URL: ${SMTP_URL:?SMTP_URL is required}
+  MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is required}
+  MAIL_OUTBOX_DIR: /tmp/unused-mail-outbox
+  BACKGROUND_JOBS: worker
+  RETENTION_MODE: ${RETENTION_MODE:?RETENTION_MODE is required (dry-run until the owner approves retention)}
+  SELF_SIGNUP: ${SELF_SIGNUP:?SELF_SIGNUP is required (invitation-only for a controlled launch)}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL?SUPPORT_EMAIL must be set (may be empty)}
+  SUPPORT_PHONE: ${SUPPORT_PHONE?SUPPORT_PHONE must be set (may be empty)}
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?POSTGRES_IMAGE is required (the release digest)}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8 --auth-host=scram-sha-256 --data-checksums
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?MIGRATION_DB_PASSWORD is required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+      TZ: UTC
+      PGBACKREST_STANZA: zampayroll
+      PGBACKREST_PG1_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      PGBACKREST_REPO1_TYPE: ${PGBACKREST_REPO1_TYPE:?PGBACKREST_REPO1_TYPE is required}
+      PGBACKREST_REPO1_PATH: ${PGBACKREST_REPO1_PATH:?PGBACKREST_REPO1_PATH is required}
+      PGBACKREST_REPO1_S3_BUCKET: ${PGBACKREST_REPO1_S3_BUCKET:?PGBACKREST_REPO1_S3_BUCKET is required}
+      PGBACKREST_REPO1_S3_ENDPOINT: ${PGBACKREST_REPO1_S3_ENDPOINT:?PGBACKREST_REPO1_S3_ENDPOINT is required}
+      PGBACKREST_REPO1_S3_REGION: ${PGBACKREST_REPO1_S3_REGION:?PGBACKREST_REPO1_S3_REGION is required}
+      PGBACKREST_REPO1_S3_KEY: ${PGBACKREST_REPO1_S3_KEY:?PGBACKREST_REPO1_S3_KEY is required}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${PGBACKREST_REPO1_S3_KEY_SECRET:?PGBACKREST_REPO1_S3_KEY_SECRET is required}
+      PGBACKREST_REPO1_CIPHER_PASS: ${PGBACKREST_REPO1_CIPHER_PASS:?PGBACKREST_REPO1_CIPHER_PASS is required}
+    command:
+      - postgres
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - timezone=UTC
+      # Continuous WAL archiving to the encrypted pgBackRest repository; a
+      # segment is closed at least every 5 minutes (the recovery point).
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      # A no-op until backup.sh init has created the stanza (zampayroll-pgbackrest.sh).
+      - archive_command=/usr/local/bin/zampayroll-pgbackrest --stanza=zampayroll archive-push %p
+      - -c
+      - archive_timeout=300
+      - -c
+      - wal_compression=zstd
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - min_wal_size=256MB
+      - -c
+      - checkpoint_timeout=15min
+      # Memory, sized per environment (docs/deployment-oci.md, resources).
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:?POSTGRES_MAX_CONNECTIONS is required}
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:?POSTGRES_SHARED_BUFFERS is required}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:?POSTGRES_EFFECTIVE_CACHE_SIZE is required}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM:?POSTGRES_WORK_MEM is required}
+      - -c
+      - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:?POSTGRES_MAINTENANCE_WORK_MEM is required}
+      - -c
+      - random_page_cost=1.1
+      # Slow and blocked statements, never their parameters.
+      - -c
+      - log_min_duration_statement=2000
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_checkpoints=on
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready --host=127.0.0.1 --username="$${POSTGRES_USER}"
+          --dbname="$${POSTGRES_DB}" --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    shm_size: 512mb
+    stop_grace_period: 60s
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql:uid=999,gid=999,mode=0775
+      - /tmp:mode=1777
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          pids: 300
+          cpus: ${POSTGRES_CPUS:?POSTGRES_CPUS is required}
+          memory: ${POSTGRES_MEMORY_LIMIT:?POSTGRES_MEMORY_LIMIT is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - pgbackrest_spool:/var/spool/pgbackrest
+      - ../../docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - database
+      # Outbound only, for pgBackRest to reach Object Storage (archive-push
+      # runs inside this container). No port is published and nothing on
+      # this network is reachable from outside the VM.
+      - backup
+
+  migrate:
+    <<: *hardening
+    image: ${MIGRATE_IMAGE:?MIGRATE_IMAGE is required (the release digest)}
+    environment:
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:?DATABASE_MIGRATION_URL is required}
+      NPM_CONFIG_CACHE: /tmp/.npm
+      TZ: UTC
+    depends_on:
+      postgres:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700
+    restart: 'no'
+    deploy:
+      resources:
+        limits:
+          pids: 100
+          cpus: '1'
+          memory: 512m
+    networks:
+      - database
+
+  api:
+    <<: *hardening
+    image: ${API_IMAGE:?API_IMAGE is required (the release digest)}
+    restart: unless-stopped
+    environment:
+      <<: *application-environment
+      HOST: 0.0.0.0
+      PORT: '3000'
+      NODE_OPTIONS: --max-old-space-size=${API_HEAP_MB:?API_HEAP_MB is required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    tmpfs:
+      - /tmp:mode=1777
+    deploy:
+      resources:
+        limits:
+          pids: 200
+          cpus: ${API_CPUS:?API_CPUS is required}
+          memory: ${API_MEMORY_LIMIT:?API_MEMORY_LIMIT is required}
+    networks:
+      - database
+      - application
+
+  worker:
+    <<: *hardening
+    image: ${API_IMAGE:?API_IMAGE is required (the release digest)}
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    # Time to finish the email being sent (SMTP timeouts total 50 s).
+    stop_grace_period: 60s
+    environment:
+      <<: *application-environment
+      NODE_OPTIONS: --max-old-space-size=${WORKER_HEAP_MB:?WORKER_HEAP_MB is required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # The worker writes /tmp/worker-heartbeat every 30 seconds (ADR 0035).
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const age = Date.now() - Number(require('node:fs').readFileSync('/tmp/worker-heartbeat', 'utf8')); process.exit(age < 120000 ? 0 : 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    tmpfs:
+      - /tmp:mode=1777
+    deploy:
+      resources:
+        limits:
+          pids: 100
+          cpus: ${WORKER_CPUS:?WORKER_CPUS is required}
+          memory: ${WORKER_MEMORY_LIMIT:?WORKER_MEMORY_LIMIT is required}
+    networks:
+      - database
+      # Outbound SMTP; the database network has no route out.
+      - outbound
+
+  web:
+    <<: *hardening
+    image: ${WEB_IMAGE:?WEB_IMAGE is required (the release digest)}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700
+    deploy:
+      resources:
+        limits:
+          pids: 100
+          cpus: '1'
+          memory: 128m
+    # Only the host's Nginx reaches this, on loopback.
+    ports:
+      - 127.0.0.1:${WEB_PORT:?WEB_PORT is required}:8080
+    networks:
+      - application
+
+volumes:
+  # Both live on the database block volume (docs/deployment-oci.md).
+  postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?DATA_DIR is required}/postgres
+  pgbackrest_spool:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:?DATA_DIR is required}/pgbackrest-spool
+
+networks:
+  database:
+    internal: true
+  application:
+  outbound:
+  backup:

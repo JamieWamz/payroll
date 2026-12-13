@@ -18,7 +18,7 @@ const keyringFor = (variables: Record<string, string>) => {
   );
 };
 
-describe('DATA_ENCRYPTION_KEY rotation (docs/runbook.md)', () => {
+describe('DATA_ENCRYPTION_KEY rotation (docs/operations-runbook.md)', () => {
   it('decrypts values from retired keys and encrypts only with the new one', () => {
     const before = keyringFor({ DATA_ENCRYPTION_KEY: k1 });
     const old = before.encrypt('fixture-totp-secret', 'mfa');

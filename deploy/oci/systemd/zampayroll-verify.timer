@@ -1,0 +1,10 @@
+[Unit]
+Description=Run ZamPayroll verify on schedule
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

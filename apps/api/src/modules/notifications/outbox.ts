@@ -72,13 +72,15 @@ export interface OutboxDependencies {
 export async function processEmailOutbox(
   dependencies: OutboxDependencies,
   batchSize = 10,
+  /** Checked before each claim; false stops cleanly (shutdown). */
+  keepGoing: () => boolean = () => true,
 ): Promise<{ sent: number; failed: number }> {
   let sent = 0;
   let failed = 0;
   // One message per claim: its 120-second lease always outlasts one send
   // (SMTP timeouts total at most 50 s), so a second process can never pick
   // up a message that is still being sent (ADR 0035).
-  for (let index = 0; index < batchSize; index += 1) {
+  for (let index = 0; index < batchSize && keepGoing(); index += 1) {
     const message = (
       await dependencies.database.withSystemTransaction(
         async (transaction) =>
@@ -145,18 +147,18 @@ export function startEmailOutbox(
   app: FastifyInstance,
   dependencies: OutboxDependencies,
 ): void {
-  let running = false;
+  let current: Promise<void> | undefined;
+  let stopping = false;
   const tick = () => {
-    if (running) return;
-    running = true;
-    void processEmailOutbox(dependencies)
+    if (current || stopping) return;
+    current = processEmailOutbox(dependencies, 10, () => !stopping)
       .then(({ failed }) => {
         if (failed > 0)
           app.log.warn({ failed }, 'Some emails could not be sent yet');
       })
       .catch(() => app.log.error('Email outbox run failed'))
       .finally(() => {
-        running = false;
+        current = undefined;
       });
   };
   const timer = setInterval(
@@ -164,7 +166,13 @@ export function startEmailOutbox(
     dependencies.environment.EMAIL_OUTBOX_POLL_MS,
   );
   timer.unref();
-  app.addHook('onClose', async () => clearInterval(timer));
+  // On shutdown, claim nothing new and finish the message being sent, so a
+  // restart never leaves one waiting out its lease (ADR 0035).
+  app.addHook('onClose', async () => {
+    stopping = true;
+    clearInterval(timer);
+    await current;
+  });
 }
 
 /** Counts and ages only: no addresses, templates or companies. */

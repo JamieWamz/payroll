@@ -46,7 +46,7 @@ async function main() {
   try {
     if (positionals.length !== 1)
       throw new Error(
-        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/runbook.md.',
+        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/operations-runbook.md.',
       );
     if (positionals[0] === 'create') {
       const origin = process.env.WEB_ORIGIN;
@@ -101,10 +101,10 @@ async function main() {
         expires_at,issued_by FROM app.workspace_invitations ORDER BY created_at DESC LIMIT 100`);
       console.table(result.rows);
     } else if (positionals[0] === 'reset-two-step') {
-      // ADR 0030: only after the identity check in docs/runbook.md section 8.
+      // ADR 0030: only after the identity check in docs/operations-runbook.md section 8.
       if (values.confirm !== 'identity-checked')
         throw new Error(
-          'Add --confirm identity-checked once the identity check in docs/runbook.md section 8 is complete and recorded.',
+          'Add --confirm identity-checked once the identity check in docs/operations-runbook.md section 8 is complete and recorded.',
         );
       const result = (
         await pool.query<{
@@ -175,7 +175,7 @@ async function main() {
       );
     } else
       throw new Error(
-        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/runbook.md.',
+        'Use create, list, revoke, reset-two-step or reseal-identifiers. See docs/invite-only-access.md and docs/operations-runbook.md.',
       );
   } finally {
     await pool.end();

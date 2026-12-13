@@ -57,13 +57,25 @@ jobs:
         run: bash scripts/ci/npm-audit-gate.sh
 
   verify:
-    name: Verify and smoke test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # Everything runs natively on both architectures: production is an ARM64
+    # OCI VM (ADR 0034), so native modules (argon2), the images, migrations
+    # and the browser workflow (sign-in, payroll, imports, PDFs, exports) are
+    # all proven on linux/arm64, not only declared in the lockfile.
+    name: Verify and smoke test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     env:
       CI: 'true'
-      CI_COMPOSE_PROJECT: zampayroll-ci-${{ github.run_id }}-${{ github.run_attempt }}
-      CI_ENV_FILE: /tmp/zampayroll-ci-${{ github.run_id }}-${{ github.run_attempt }}.env
+      CI_COMPOSE_PROJECT: zampayroll-ci-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_ENV_FILE: /tmp/zampayroll-ci-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}.env
     defaults:
       run:
         shell: bash
@@ -151,6 +163,29 @@ jobs:
             --file compose.yaml \
             --file compose.dev.yaml \
             config --quiet
+
+      - name: Validate the OCI deployment files
+        run: |
+          set -Eeuo pipefail
+          docker compose --env-file deploy/oci/production.env.example \
+            --file deploy/oci/compose.production.yaml config --quiet
+          docker compose --env-file deploy/oci/staging.env.example \
+            --file deploy/oci/compose.production.yaml \
+            --file deploy/oci/compose.staging.yaml config --quiet
+          # A missing required value must stop Compose.
+          grep -v '^SMTP_URL=' deploy/oci/production.env.example > /tmp/missing.env
+          ! docker compose --env-file /tmp/missing.env \
+            --file deploy/oci/compose.production.yaml config --quiet 2>/dev/null
+          for script in scripts/ops/oci/*.sh; do bash -n "$script"; done
+          certs="$(mktemp -d)"
+          mkdir -p "$certs/live/app.example.invalid" "$certs/conf.d"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=app.example.invalid \
+            -keyout "$certs/live/app.example.invalid/privkey.pem" \
+            -out "$certs/live/app.example.invalid/fullchain.pem" 2>/dev/null
+          cp deploy/oci/nginx/zampayroll.conf deploy/oci/nginx/zampayroll-limits.conf "$certs/conf.d/"
+          chmod -R a+rX "$certs"
+          docker run --rm -v "$certs/conf.d:/etc/nginx/conf.d:ro" \
+            -v "$certs/live:/etc/letsencrypt/live:ro" nginx:1.29.1-alpine nginx -t
 
       - name: Build production images
         run: |

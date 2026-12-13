@@ -1,5 +1,5 @@
 // Operator billing commands (ADR 0033). Run with the deployment operator
-// connection; see docs/runbook.md section 9.
+// connection; see docs/operations-runbook.md section 9.
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { Pool } from 'pg';

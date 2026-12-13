@@ -28,10 +28,15 @@ jobs:
       contents: read
 
   publish:
-    name: Publish verified images
+    # Production is an ARM64 OCI VM (ADR 0034): images are built natively on
+    # GitHub's ARM64 runner, checked to be linux/arm64, and exercised by the
+    # full local drill (stack start, migrations, backup, verify, restore,
+    # worker restart) before anything is pushed. The CI matrix this job
+    # depends on has already run the browser workflow on ARM64.
+    name: Publish verified ARM64 images
     needs: verify
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -41,7 +46,44 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and publish immutable commit tags
+      - name: Build the images and check their architecture
+        env:
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          version="$(node -p "require('./package.json').version")"
+          for component in api migrate web postgres; do
+            case "$component" in
+              web) args=(--file apps/web/Dockerfile --target web) ;;
+              postgres) args=(--file docker/postgres/Dockerfile) ;;
+              *) args=(--file apps/api/Dockerfile --target "$component") ;;
+            esac
+            docker build --pull --platform linux/arm64 "${args[@]}" \
+              --tag "zampayroll-$component:local" \
+              --label "org.opencontainers.image.source=https://github.com/$RELEASE_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$RELEASE_SHA" \
+              --label "org.opencontainers.image.version=$version" \
+              --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+            platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "zampayroll-$component:local")"
+            if [[ "$platform" != linux/arm64 ]]; then
+              echo "zampayroll-$component is $platform, not linux/arm64; refusing to publish." >&2
+              exit 1
+            fi
+          done
+          # Native modules load and work on ARM64 inside the image itself.
+          docker run --rm --entrypoint node zampayroll-api:local -e "
+            const { hash, verify } = require('@node-rs/argon2');
+            (async () => {
+              const digest = await hash('arm64 smoke 2026');
+              if (!(await verify(digest, 'arm64 smoke 2026'))) process.exit(1);
+              console.log('argon2 ok on', process.arch);
+            })();"
+
+      - name: Run the backup and recovery drill on ARM64
+        run: scripts/ops/oci/local-drill.sh
+
+      - name: Publish immutable commit tags
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
@@ -52,18 +94,14 @@ jobs:
           registry="ghcr.io/${RELEASE_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          printf '## Verified image digests\n\n' >> "$GITHUB_STEP_SUMMARY"
-          for component in api migrate web; do
-            dockerfile=apps/api/Dockerfile
-            if [[ "$component" == web ]]; then dockerfile=apps/web/Dockerfile; fi
+          printf '## Verified linux/arm64 image digests\n\n' >> "$GITHUB_STEP_SUMMARY"
+          for component in api migrate web postgres; do
             image="$registry/$component:$RELEASE_SHA"
-            docker build --pull --file "$dockerfile" --target "$component" --tag "$image" \
-              --label "org.opencontainers.image.source=https://github.com/$RELEASE_REPOSITORY" \
-              --label "org.opencontainers.image.revision=$RELEASE_SHA" .
+            docker tag "zampayroll-$component:local" "$image"
             docker push "$image"
             digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$image")"
             [[ "$digest" == "$registry/$component@sha256:"* ]]
             printf '%s_IMAGE=%s\n' "${component^^}" "$digest" >> release-images.env
             printf -- '- `%s`\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
           done
-          printf '\nImage publication does not deploy a server. Follow docs/production-readiness.md.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\nCopy these digests into the environment file. Image publication does not deploy a server: follow docs/deployment-oci.md.\n' >> "$GITHUB_STEP_SUMMARY"

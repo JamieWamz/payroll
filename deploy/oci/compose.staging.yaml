@@ -1,0 +1,24 @@
+# Staging overrides for compose.production.yaml, on its own smaller VM
+# (docs/staging-environment.md). Limits and names come from
+# /etc/zampayroll/staging.env; this file adds only what must differ in kind.
+#
+#   docker compose --env-file /etc/zampayroll/staging.env \
+#     -f deploy/oci/compose.production.yaml -f deploy/oci/compose.staging.yaml up -d
+#
+# Staging has its own project name, volumes, secrets and backup bucket, and
+# holds synthetic data only: never restore a production backup into it.
+
+services:
+  postgres:
+    labels:
+      zampayroll.environment: staging
+  api:
+    labels:
+      zampayroll.environment: staging
+  worker:
+    labels:
+      zampayroll.environment: staging
+  web:
+    labels:
+      zampayroll.environment: staging
+    # The web container's own limits are already small; nothing else differs.

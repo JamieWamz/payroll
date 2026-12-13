@@ -142,7 +142,7 @@ export async function buildApp({
     },
   );
 
-  registerExpensiveRequestLimit(app);
+  registerExpensiveRequestLimit(app, environment.EXPENSIVE_REQUESTS_PER_MINUTE);
   registerRouteAccessGuard(app, { database, environment });
   await app.register(bankingRoutes, {
     database,

@@ -28,6 +28,7 @@ describe('loadEnvironment', () => {
       BACKGROUND_JOBS: 'in-process',
       RETENTION_MODE: 'dry-run',
       SELF_SIGNUP: 'open',
+      EXPENSIVE_REQUESTS_PER_MINUTE: 30,
       EMAIL_OUTBOX_POLL_MS: 5_000,
       MAIL_FROM: 'ZamPayroll <no-reply@zampayroll.invalid>',
       MAIL_OUTBOX_DIR: '.mail-outbox',

@@ -24,8 +24,14 @@ export const expensiveRequestLimit = { max: 30, windowMs: 60_000 } as const;
  * expensiveRequestLimit across all expensive routes, on top of Nginx's
  * per-address limit (audit finding S2). In memory, per API process.
  */
-export function registerExpensiveRequestLimit(app: FastifyInstance): void {
-  const limiter = createKeyedRateLimiter(expensiveRequestLimit);
+export function registerExpensiveRequestLimit(
+  app: FastifyInstance,
+  perMinute: number = expensiveRequestLimit.max,
+): void {
+  const limiter = createKeyedRateLimiter({
+    max: perMinute,
+    windowMs: expensiveRequestLimit.windowMs,
+  });
   app.addHook('onRequest', async (request, reply) => {
     if (!isExpensiveRoute(request.routeOptions.url)) return;
     const session = request.cookies?.[sessionCookieName];
