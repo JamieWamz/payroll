@@ -125,10 +125,12 @@ jobs:
           admin_password="$(openssl rand -hex 32)"
           migration_password="$(openssl rand -hex 32)"
           app_password="$(openssl rand -hex 32)"
+          data_key="ci:$(openssl rand -base64 32)"
 
           printf '::add-mask::%s\n' "$admin_password"
           printf '::add-mask::%s\n' "$migration_password"
           printf '::add-mask::%s\n' "$app_password"
+          printf '::add-mask::%s\n' "$data_key"
 
           {
             printf 'APP_DB_PASSWORD=%s\n' "$app_password"
@@ -140,7 +142,10 @@ jobs:
             printf 'API_PORT=0\n'
             printf 'WEB_PORT=58080\n'
             printf 'COMPOSE_WEB_ORIGIN=http://127.0.0.1:58080\n'
-            printf 'NODE_ENV=test\n'
+            # Development mode, as the browser specs run against `npm run dev`:
+            # two-step sign-in enforced and the email outbox running.
+            printf 'NODE_ENV=development\n'
+            printf 'DATA_ENCRYPTION_KEY=%s\n' "$data_key"
             printf 'SESSION_COOKIE_SECURE=false\n'
             printf 'COMPOSE_DATABASE_MIGRATION_URL=postgresql://zampayroll_migrator:%s@postgres:5432/zampayroll_ci\n' "$migration_password"
             printf 'COMPOSE_DATABASE_URL=postgresql://zampayroll_app:%s@postgres:5432/zampayroll_ci\n' "$app_password"
@@ -275,11 +280,14 @@ jobs:
       - name: Start built stack on isolated test HTTP transport
         run: |
           set -Eeuo pipefail
+          # The API (uid 1000) writes email here for the reset-link spec.
+          mkdir -p .mail-outbox && chmod 0777 .mail-outbox
           docker compose \
             --project-name "$CI_COMPOSE_PROJECT" \
             --env-file "$CI_ENV_FILE" \
             --file compose.yaml \
             --file compose.dev.yaml \
+            --file compose.ci.yaml \
             up --detach --no-build api web
 
       - name: Smoke-test healthy API and web containers
@@ -353,6 +361,7 @@ jobs:
           [[ "$postgres_port" =~ ^[0-9]+$ ]]
           source "$CI_ENV_FILE"
           TEST_DATABASE_MIGRATION_URL="postgresql://zampayroll_migrator:${MIGRATION_DB_PASSWORD}@127.0.0.1:${postgres_port}/${POSTGRES_DB}" \
+          DATA_ENCRYPTION_KEY="$DATA_ENCRYPTION_KEY" \
           E2E_BASE_URL=http://127.0.0.1:58080 E2E_LIVE_CDN=0 npm run test:e2e
 
       - name: Tear down isolated Compose environment
