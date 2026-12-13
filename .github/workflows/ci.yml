@@ -362,7 +362,7 @@ jobs:
           source "$CI_ENV_FILE"
           TEST_DATABASE_MIGRATION_URL="postgresql://zampayroll_migrator:${MIGRATION_DB_PASSWORD}@127.0.0.1:${postgres_port}/${POSTGRES_DB}" \
           DATA_ENCRYPTION_KEY="$DATA_ENCRYPTION_KEY" \
-          E2E_BASE_URL=http://127.0.0.1:58080 E2E_LIVE_CDN=0 npm run test:e2e
+          E2E_BASE_URL=http://127.0.0.1:58080 E2E_LIVE_CDN=0 npm run test:e2e -- --reporter=list,github
 
       - name: Tear down isolated Compose environment
         if: always()
