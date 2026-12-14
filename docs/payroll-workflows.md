@@ -403,8 +403,15 @@ wrong employee numbers end an employee invitation; send a new one.
 - **Two-step sign-in** with an authenticator app is required for everyone who
   can see pay or bank data (Owners, Administrators, HR Managers, Payroll
   Managers and Accountants), set up at their next sign-in, and optional for
-  Managers and Employees under **Password and sign-in**. Ten single-use
-  recovery codes are shown once. A role change applies on the next request.
+  Managers and Employees under **Password and sign-in**. Setup shows a QR
+  code to scan with the app, with a link and a key to type as
+  alternatives. Ten single-use recovery codes are shown once. A role change
+  applies on the next request.
+- **Remember this device for 30 days** is ticked under the code (untick it
+  on a shared computer): that browser then skips the code, never the
+  password, for 30 days. Changing or resetting the password, or setting up
+  the authenticator again, ends every remembered device; **Password and
+  sign-in** lists them, with **Forget all devices** (ADR 0037).
 - **Forgot password?** emails a link that works once for 30 minutes. The
   answer never says whether an account exists, and completing the reset
   signs out every device.

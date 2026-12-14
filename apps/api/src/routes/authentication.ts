@@ -31,6 +31,7 @@ import {
 import { ApiError } from './api-error.js';
 import { mfaStatusFor } from './mfa-status.js';
 import { csrfCookieName, sessionCookieName } from './authentication-cookies.js';
+import { applyRememberedDevice } from './remembered-device.js';
 
 interface AuthenticationRoutesOptions {
   database: Database;
@@ -426,6 +427,12 @@ export const authenticationRoutes: FastifyPluginAsync<
             record.userAccountId,
             session,
             request.id,
+          );
+          // ADR 0037: a device remembered after two-step skips the code.
+          await applyRememberedDevice(
+            transaction,
+            request,
+            session.secrets.sessionTokenDigest,
           );
           const memberships = await findMemberships(
             transaction,

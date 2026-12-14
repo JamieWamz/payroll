@@ -704,6 +704,23 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* Devices that skip the two-step code (ADR 0037) */
+.remembered-devices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  align-self: stretch;
+  margin-top: var(--space-4);
+}
+.remembered-devices h3 {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+.remembered-devices .session-list {
+  align-self: stretch;
+  margin: 0;
+}
 
 /* Settings-style pages: plain sections separated by space and rules */
 .settings-stack {

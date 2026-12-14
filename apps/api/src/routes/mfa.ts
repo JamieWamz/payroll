@@ -19,9 +19,16 @@ import type { DataKeyring } from '../shared/security/data-encryption.js';
 import { authenticateSessionRequest } from './account-security.js';
 import { ApiError } from './api-error.js';
 import { mfaStatusFor } from './mfa-status.js';
+import {
+  clearRememberedDeviceCookie,
+  presentedDeviceDigest,
+  rememberDevice,
+} from './remembered-device.js';
 
 const secretPurpose = 'totp-secret';
-const codeSchema = z.object({ code: z.string().max(32) }).strict();
+const codeSchema = z
+  .object({ code: z.string().max(32), remember: z.boolean().optional() })
+  .strict();
 const limited = { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } };
 
 function parseBody<Schema extends z.ZodType>(
@@ -123,7 +130,7 @@ export const mfaRoutes: FastifyPluginAsync<{
   });
 
   app.post('/auth/mfa/enrol/confirm', limited, async (request, reply) => {
-    const { code } = parseBody(codeSchema, request.body);
+    const { code, remember } = parseBody(codeSchema, request.body);
     const authenticated = await session(request, true);
     const { row, locked } = await loadSecret(authenticated.tokenDigest);
     if (locked)
@@ -156,12 +163,21 @@ export const mfaRoutes: FastifyPluginAsync<{
             ],
           )
         ).rows[0]!.ok;
-        if (ok)
+        if (ok) {
           await enqueueEmail(tx, options.keyring, {
             companyId: null,
             to: authenticated.session.email,
             template: 'mfa-enabled',
           });
+          if (remember)
+            await rememberDevice(
+              tx,
+              reply,
+              options.environment,
+              request,
+              authenticated.tokenDigest,
+            );
+        }
         return ok;
       },
     );
@@ -170,7 +186,7 @@ export const mfaRoutes: FastifyPluginAsync<{
   });
 
   app.post('/auth/mfa/verify', limited, async (request, reply) => {
-    const { code } = parseBody(codeSchema, request.body);
+    const { code, remember } = parseBody(codeSchema, request.body);
     const authenticated = await session(request, true);
     const { row, locked } = await loadSecret(authenticated.tokenDigest);
     if (locked)
@@ -188,21 +204,29 @@ export const mfaRoutes: FastifyPluginAsync<{
     );
     const accepted =
       step !== null &&
-      (await options.database.withSystemTransaction(
-        async (tx) =>
-          (
-            await tx.query<{ ok: boolean }>(
-              'SELECT app.accept_mfa_step($1, $2, $3, $4, $5) AS ok',
-              [authenticated.tokenDigest, step, [], randomUUID(), request.id],
-            )
-          ).rows[0]!.ok,
-      ));
+      (await options.database.withSystemTransaction(async (tx) => {
+        const ok = (
+          await tx.query<{ ok: boolean }>(
+            'SELECT app.accept_mfa_step($1, $2, $3, $4, $5) AS ok',
+            [authenticated.tokenDigest, step, [], randomUUID(), request.id],
+          )
+        ).rows[0]!.ok;
+        if (ok && remember)
+          await rememberDevice(
+            tx,
+            reply,
+            options.environment,
+            request,
+            authenticated.tokenDigest,
+          );
+        return ok;
+      }));
     if (!accepted) throw await failed(authenticated.tokenDigest, request.id);
     return reply.status(204).header('cache-control', 'no-store').send();
   });
 
   app.post('/auth/mfa/recovery', limited, async (request, reply) => {
-    const { code } = parseBody(codeSchema, request.body);
+    const { code, remember } = parseBody(codeSchema, request.body);
     const authenticated = await session(request, true);
     const { locked } = await loadSecret(authenticated.tokenDigest);
     if (locked)
@@ -223,13 +247,22 @@ export const mfaRoutes: FastifyPluginAsync<{
             ],
           )
         ).rows[0]!.remaining;
-        if (left !== null)
+        if (left !== null) {
           await enqueueEmail(tx, options.keyring, {
             companyId: null,
             to: authenticated.session.email,
             template: 'recovery-code-used',
             params: { remaining: String(left) },
           });
+          if (remember)
+            await rememberDevice(
+              tx,
+              reply,
+              options.environment,
+              request,
+              authenticated.tokenDigest,
+            );
+        }
         return left;
       },
     );
@@ -262,4 +295,53 @@ export const mfaRoutes: FastifyPluginAsync<{
     }
     return reply.header('cache-control', 'no-store').send({ recoveryCodes });
   });
+
+  app.get('/auth/mfa/remembered-devices', async (request, reply) => {
+    const authenticated = await session(request, false);
+    const rows = await options.database.withSystemTransaction(
+      async (tx) =>
+        (
+          await tx.query<{
+            id: string;
+            label: string;
+            created_at: Date;
+            last_used_at: Date | null;
+            expires_at: Date;
+            current: boolean;
+          }>(
+            'SELECT id, label, created_at, last_used_at, expires_at, current FROM app.list_remembered_mfa_devices($1, $2)',
+            [authenticated.tokenDigest, presentedDeviceDigest(request) ?? ''],
+          )
+        ).rows,
+    );
+    return reply.header('cache-control', 'no-store').send({
+      devices: rows.map((row) => ({
+        id: row.id,
+        label: row.label,
+        rememberedAt: row.created_at.toISOString(),
+        lastUsedAt: row.last_used_at?.toISOString() ?? null,
+        expiresAt: row.expires_at.toISOString(),
+        current: row.current,
+      })),
+    });
+  });
+
+  app.post(
+    '/auth/mfa/remembered-devices/forget',
+    limited,
+    async (request, reply) => {
+      const authenticated = await session(request, true);
+      const forgotten = await options.database.withSystemTransaction(
+        async (tx) =>
+          (
+            await tx.query<{ forgotten: number }>(
+              'SELECT app.forget_remembered_mfa_devices($1, $2, $3) AS forgotten',
+              [authenticated.tokenDigest, randomUUID(), request.id],
+            )
+          ).rows[0]!.forgotten,
+      );
+      clearRememberedDeviceCookie(reply, options.environment);
+      return reply.header('cache-control', 'no-store').send({ forgotten });
+    },
+  );
 };

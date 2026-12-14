@@ -1,100 +1,87 @@
 import type { ReactNode } from 'react';
 
 import { Attribution, Brand } from '../Brand';
-import { brand } from '../brand';
 import { ThemeToggle, type Theme } from '../ThemeToggle';
 import { PhotoSlideshow } from './PhotoSlideshow';
 import './auth.css';
 
+/** Hyphenated words ("two-step", "sign-in") never break across lines. */
+function keepHyphenatedWords(title: string): ReactNode[] {
+  return title
+    .split(/(\S+-\S+)/u)
+    .filter((part) => part !== '')
+    .map((part, index) =>
+      part.includes('-') ? (
+        <span key={index} className="auth-word">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
+}
+
 /**
  * The frame for every signed-out moment: sign-in, sign-up, invitations,
- * password reset and two-step sign-in. One form column on the left (all a
- * phone shows); from 1024px, the dark green brand panel on the right with
- * a clear path to pay day. Photos appear on sign-in and sign-up only.
+ * password reset and two-step sign-in. One frosted card over the sign-in
+ * photos, and nothing else (owner, 14 December 2026: minimal, no clutter;
+ * keep the ZamPayroll and Telos marks and what every month covers).
+ * Portrait screens download a small portrait crop, wide screens a
+ * landscape one; the other stays hidden and is never fetched.
  */
 export function AuthLayout({
   title,
   lead,
   children,
-  photos = false,
   theme,
   toggleTheme,
 }: {
   title: string;
   lead?: ReactNode;
   children: ReactNode;
-  /** The sign-in photo slideshow (owner decision; see docs/design). */
-  photos?: boolean;
   theme?: Theme;
   toggleTheme?: () => void;
 }) {
   return (
     <main className="auth">
-      <div className="auth-column">
+      <div className="auth-backdrop">
+        <PhotoSlideshow
+          name="access"
+          className="auth-photo auth-photo--tall"
+          crop={{ ratio: 0.6, widths: [360, 540, 720] }}
+          // Decorative and tinted: half the screen width is plenty, and
+          // keeps a phone's download small.
+          sizes="50vw"
+        />
+        <PhotoSlideshow
+          name="access"
+          className="auth-photo auth-photo--wide"
+          crop={{ ratio: 1.6, widths: [800, 1200] }}
+          // Tinted and half covered by the card: capped at 1200px so a
+          // laptop on mobile data pays about as much as a phone.
+          sizes="75vw"
+        />
+      </div>
+      <div className="auth-card">
         <header className="auth-top">
           <Brand />
           {theme && toggleTheme && (
             <ThemeToggle theme={theme} toggle={toggleTheme} compact />
           )}
         </header>
-        <div className="auth-body">
-          {photos && (
-            <PhotoSlideshow
-              name="access"
-              className="auth-band access-band"
-              crop={{ ratio: 2.4, widths: [480, 720, 1080] }}
-              sizes="(min-width: 432px) 400px, calc(100vw - 32px)"
-            />
-          )}
-          <h1>{title}</h1>
-          {lead && <div className="auth-lead">{lead}</div>}
-          {children}
-        </div>
+        <h1>{keepHyphenatedWords(title)}</h1>
+        {lead && <div className="auth-lead">{lead}</div>}
+        {children}
         <footer className="auth-foot">
+          <ul className="auth-covers" aria-label="Covered every month">
+            <li>PAYE</li>
+            <li>NAPSA</li>
+            <li>NHIMA</li>
+            <li>Payslips</li>
+          </ul>
           <Attribution />
         </footer>
       </div>
-      <aside className="auth-panel" aria-label={`About ${brand.productName}`}>
-        <div className="auth-panel-intro">
-          <p className="auth-panel-kicker">Made for working life in Zambia</p>
-          <h2>Good payroll. Peace of mind.</h2>
-          <p>
-            From your first employee to your next pay day. Keep every record,
-            review and payslip in one place.
-          </p>
-        </div>
-        {photos && (
-          <PhotoSlideshow
-            name="access"
-            className="auth-panel-photo access-story-photo"
-            crop={{ ratio: 1.6, widths: [600, 900, 1200] }}
-            sizes="40vw"
-          />
-        )}
-        <section className="auth-path" aria-labelledby="auth-path-title">
-          <h3 id="auth-path-title">A clear path to pay day</h3>
-          <ol>
-            <li>
-              <span>Bring your people together</span>
-              <span className="auth-path-area">People</span>
-            </li>
-            <li>
-              <span>Review the details</span>
-              <span className="auth-path-area">Payroll</span>
-            </li>
-            <li>
-              <span>Keep a clear record</span>
-              <span className="auth-path-area">Reports</span>
-            </li>
-          </ol>
-        </section>
-        <ul className="auth-panel-foot" aria-label="Covered every month">
-          <li>PAYE</li>
-          <li>NAPSA</li>
-          <li>NHIMA</li>
-          <li>Payslips</li>
-        </ul>
-      </aside>
     </main>
   );
 }

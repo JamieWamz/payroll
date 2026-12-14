@@ -330,6 +330,13 @@ events.
   resolver reports whether two-step is required and passed, and company
   access is refused until it is. `MFA_ENFORCEMENT=off` is accepted only with
   `NODE_ENV=test`.
+- Setup shows the authenticator link as a QR code drawn in the browser
+  (`ui/QrCode.tsx`, `uqr`). After a correct code a person may have this
+  browser remembered for 30 days (ADR 0037): an HttpOnly `zampayroll_device`
+  cookie for `/api/auth`, its digest in `app.mfa_remembered_devices`. At
+  sign-in, after the password, a usable device of the same person passes
+  the second step; devices older than the last password change or
+  authenticator setup no longer count.
 
 **Notifications.** In-app notifications are rows only the recipient reads
 (`app.notifications`). Email goes through `app.email_outbox`, which the
@@ -347,6 +354,7 @@ personal values. These are appended inside security-definer functions:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `authentication.registration`, `authentication.login`, `authentication.logout`                                                                                              | Sign-up, sign-in (succeeded or denied) and sign-out                                              |
 | `authentication.password-reset-requested`, `authentication.password-reset-completed`, `authentication.password-changed`, `authentication.sessions-revoked`                  | Password and session changes                                                                     |
+| `authentication.mfa-device-remembered`, `authentication.mfa-remembered-device-used`, `authentication.mfa-devices-forgotten`                                                 | Remembered devices (ADR 0037)                                                                    |
 | `authentication.mfa-enrolled`, `authentication.mfa-verified`, `authentication.mfa-failed`, `authentication.mfa-recovery-used`, `authentication.mfa-recovery-codes-replaced` | Two-step sign-in                                                                                 |
 | `team.invitation-accepted`, `team.role-changed`                                                                                                                             | Team changes                                                                                     |
 | `team.invitation-number-rejected`, `team.employee-login-disabled`                                                                                                           | A wrong employee number on an employee invitation (count only); HR disabling an employee's login |

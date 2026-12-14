@@ -69,6 +69,7 @@ export async function cleanUpCompany(
       [userIds],
     );
     for (const table of [
+      'mfa_remembered_devices',
       'mfa_recovery_codes',
       'mfa_totp_credentials',
       'password_reset_requests',

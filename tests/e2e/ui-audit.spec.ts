@@ -271,6 +271,10 @@ test('capture account screens for the UI audit', async ({ browser }) => {
     await newcomer.getByLabel('Setup key').evaluate((element) => {
       element.textContent = 'ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567';
     });
+    // The QR code holds the same secret: show an empty square instead.
+    await newcomer
+      .getByRole('img', { name: 'QR code for your authenticator app' })
+      .evaluate((svg) => svg.querySelector('path')?.setAttribute('d', ''));
     await capture(newcomer, 'two-step-setup');
 
     // The owner signs in through the page and enters a code.

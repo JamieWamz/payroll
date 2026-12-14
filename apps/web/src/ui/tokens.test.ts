@@ -111,6 +111,27 @@ describe.each([
     ).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(['--text', '--text-muted', '--accent', '--danger-text'])(
+    '%s on the sign-in glass is at least 4.5:1 over any photo',
+    (fg) => {
+      // --glass is the page colour mixed with transparency; whatever shows
+      // through, the worst cases are a black and a white photo.
+      const glass =
+        /^color-mix\(in srgb,\s*var\((--[\w-]+)\)\s+(\d+)%,\s*transparent\)$/.exec(
+          values['--glass'] ?? '',
+        );
+      expect(glass, '--glass keeps its color-mix form').not.toBeNull();
+      for (const photo of ['#000000', '#ffffff'])
+        expect(
+          contrast(
+            resolve(values, fg),
+            mix(resolve(values, glass![1]!), Number(glass![2]) / 100, photo),
+          ),
+          `over ${photo}`,
+        ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it('keeps control outlines and focus at least 3:1 (WCAG 1.4.11)', () => {
     for (const bg of ['--surface', '--bg'])
       for (const fg of ['--border-strong', '--accent'])

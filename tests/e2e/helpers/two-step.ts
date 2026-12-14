@@ -62,8 +62,16 @@ export async function enrolTwoStepByApi(
   return secret;
 }
 
-/** Completes the "Turn on two-step sign-in" screen like a person would. */
-export async function enrolTwoStepInPage(page: Page): Promise<string> {
+/**
+ * Completes the "Turn on two-step sign-in" screen like a person would.
+ * "Remember this device" is ticked on screen; specs untick it unless they
+ * ask, so later sign-ins in the same browser still ask for a code
+ * (two-step-remember.spec.ts covers remembering).
+ */
+export async function enrolTwoStepInPage(
+  page: Page,
+  { remember = false }: { remember?: boolean } = {},
+): Promise<string> {
   await expect(
     page.getByRole('heading', { name: 'Turn on two-step sign-in.' }),
   ).toBeVisible();
@@ -72,6 +80,9 @@ export async function enrolTwoStepInPage(page: Page): Promise<string> {
     .click();
   const secret = (await page.getByLabel('Setup key').innerText()).trim();
   await page.getByLabel('Six-digit code').fill(await freshCode(secret));
+  await page
+    .getByLabel('Remember this device for 30 days')
+    .setChecked(remember);
   await page.getByRole('button', { name: 'Turn on two-step sign-in' }).click();
   await expect(page.getByText('Save these recovery codes')).toBeVisible();
   await page.getByRole('button', { name: 'I’ve saved my codes' }).click();
@@ -79,10 +90,17 @@ export async function enrolTwoStepInPage(page: Page): Promise<string> {
 }
 
 /** Answers the "Enter your code." screen after a password sign-in. */
-export async function enterTwoStepCode(page: Page, secret: string) {
+export async function enterTwoStepCode(
+  page: Page,
+  secret: string,
+  { remember = false }: { remember?: boolean } = {},
+) {
   await expect(
     page.getByRole('heading', { name: 'Enter your code.' }),
   ).toBeVisible();
   await page.getByLabel('Six-digit code').fill(await freshCode(secret));
+  await page
+    .getByLabel('Remember this device for 30 days')
+    .setChecked(remember);
   await page.getByRole('button', { name: 'Continue' }).click();
 }

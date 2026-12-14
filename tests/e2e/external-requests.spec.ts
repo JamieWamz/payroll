@@ -39,7 +39,7 @@ const fitsWidth = (page: Page) =>
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
 
-test('sign-in on a phone fetches band-cropped photos one at a time', async ({
+test('sign-in on a phone fetches small portrait photos one at a time', async ({
   page,
   baseURL,
 }) => {
@@ -50,13 +50,13 @@ test('sign-in on a phone fetches band-cropped photos one at a time', async ({
   await expect(
     page.getByRole('heading', { name: 'Welcome back.' }),
   ).toBeVisible();
-  await expect(page.locator('.access-band')).toHaveAttribute(
+  await expect(page.locator('.auth-photo--tall')).toHaveAttribute(
     'data-photo-state',
     'image',
   );
   await page.waitForLoadState('networkidle');
 
-  // The photo on show plus the next one; never the wide-screen panel crops.
+  // The photo on show plus the next one; never the wide-screen crops.
   expect(external.length).toBeGreaterThanOrEqual(1);
   expect(external.length).toBeLessThanOrEqual(2);
   for (const photo of external) {
@@ -73,7 +73,9 @@ test('sign-in on a phone fetches band-cropped photos one at a time', async ({
     ]);
     expect(
       Number(url.searchParams.get('w')) / Number(url.searchParams.get('h')),
-    ).toBeCloseTo(2.4, 1);
+    ).toBeCloseTo(0.6, 1);
+    // Weak mobile data: a phone never downloads more than the 720px crop.
+    expect(Number(url.searchParams.get('w'))).toBeLessThanOrEqual(720);
     const headers = await photo.allHeaders();
     expect(headers['referer']).toBeUndefined();
     expect(headers['cookie']).toBeUndefined();
@@ -93,7 +95,7 @@ test('sign-in stays usable when the photo CDN fails', async ({ page }) => {
   await stubCdn(page, 'failure');
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
-  const band = page.locator('.access-band');
+  const band = page.locator('.auth-photo--tall');
   await expect(band).toHaveAttribute('data-photo-state', 'fallback');
   await expect(band).toBeHidden();
   await page.getByLabel('Email address').fill('photo-fallback@example.com');
@@ -106,14 +108,15 @@ test('sign-in stays usable when the photo CDN fails', async ({ page }) => {
   expect(await fitsWidth(page)).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.locator('.access-story-photo')).toHaveAttribute(
+  await expect(page.locator('.auth-photo--wide')).toHaveAttribute(
     'data-photo-state',
     'fallback',
   );
   await expect(
-    page.getByRole('heading', {
-      name: 'Good payroll. Peace of mind.',
-    }),
+    page.getByRole('heading', { name: 'Welcome back.' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Covered every month' }),
   ).toBeVisible();
 });
 
@@ -134,7 +137,7 @@ test('a phone that saves data downloads no photos', async ({
   await expect(
     page.getByRole('heading', { name: 'Welcome back.' }),
   ).toBeVisible();
-  await expect(page.locator('.access-band')).toHaveAttribute(
+  await expect(page.locator('.auth-photo--tall')).toHaveAttribute(
     'data-photo-state',
     'fallback',
   );
@@ -147,7 +150,7 @@ test('the sign-in photos change on their own', async ({ page }) => {
   await stubCdn(page, 'image');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const panel = page.locator('.access-story-photo');
+  const panel = page.locator('.auth-photo--wide');
   await expect(panel).toHaveAttribute('data-photo-state', 'image');
   const first = await panel
     .locator('.slide[data-slide="current"] img')
@@ -171,7 +174,7 @@ test('people who ask for less motion see one still photo', async ({
   await stubCdn(page, 'image');
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
-  const band = page.locator('.access-band');
+  const band = page.locator('.auth-photo--tall');
   await expect(band).toHaveAttribute('data-photo-state', 'image');
   await expect(band).toHaveAttribute('data-moving', 'false');
   await page.clock.runFor(30000);
@@ -186,7 +189,7 @@ test('the live CDN serves the sign-in photo', async ({ page }) => {
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  const photo = page.locator('.access-story-photo');
+  const photo = page.locator('.auth-photo--wide');
   await expect(photo).toHaveAttribute('data-photo-state', 'image', {
     timeout: 30000,
   });

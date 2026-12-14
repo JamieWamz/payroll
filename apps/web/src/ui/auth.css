@@ -1,48 +1,136 @@
 /*
- * Signed-out screens (ui/AuthLayout.tsx). Phones: brand and theme in one
- * row, then one left-aligned form column. From 1024px: the form column
- * beside the dark green brand panel (docs/design/login-concept.html).
+ * Signed-out screens (ui/AuthLayout.tsx): one frosted card, centred over
+ * the sign-in photos under a flat tint (owner, 14 December 2026: minimal
+ * and calm). The card is the only thing on the page: brand and theme at
+ * the top, the task, then what ZamPayroll covers and the maker. Without
+ * photos (Save-Data, CDN down) the brand green shows behind the card.
  */
 .auth {
-  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-4) var(--space-3);
+  background: var(--brand-panel);
+}
+.auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.auth-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--photo-tint);
+}
+.auth-backdrop .auth-photo {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+.auth-backdrop .auth-photo[data-photo-state='fallback'] {
+  display: none;
+}
+/* Portrait screens fetch the portrait crop, wide screens the landscape. */
+.auth-backdrop .auth-photo--wide {
+  display: none;
+}
+@media (min-width: 640px) and (orientation: landscape) {
+  .auth-backdrop .auth-photo--tall {
+    display: none;
+  }
+  .auth-backdrop .auth-photo--wide {
+    display: block;
+  }
+}
+
+.auth-card {
+  width: min(100%, 26rem);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(160%);
+  animation: auth-card-in 520ms var(--ease-out) both;
+}
+@media (min-width: 640px) {
+  .auth-card {
+    padding: var(--space-6) var(--space-6) var(--space-5);
+  }
+}
+/* No photo to show (Save-Data, CDN down): the card is plain paper. */
+.auth:has(.auth-photo--tall[data-photo-state='fallback']) .auth-card {
   background: var(--bg);
 }
-.auth-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: var(--space-3) var(--gutter) var(--space-4);
+@media (min-width: 640px) and (orientation: landscape) {
+  .auth:has(.auth-photo--tall[data-photo-state='fallback']) .auth-card {
+    background: var(--glass);
+  }
+  .auth:has(.auth-photo--wide[data-photo-state='fallback']) .auth-card {
+    background: var(--bg);
+  }
 }
+/* No blur available, or the person asks for less transparency: solid. */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .auth-card {
+    background: var(--bg);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .auth-card {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: none;
+  }
+}
+
 .auth-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--target);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-6);
 }
 .auth-top .brand-logo--full {
-  height: 28px;
+  height: 26px;
 }
-.auth-body {
-  width: 100%;
-  max-width: 400px;
-  margin: 0 auto;
-  padding: var(--space-6) 0 var(--space-7);
+.auth-card h1 {
+  text-wrap: balance;
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-h1);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
 }
-.auth-body h1 {
-  text-wrap: pretty;
-  font-size: var(--text-display);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-3);
+.auth-word {
+  white-space: nowrap;
+}
+.auth-card h1:has(+ .auth-lead) {
+  margin-bottom: var(--space-2);
 }
 .auth-lead {
+  margin: 0 0 var(--space-5);
   color: var(--text-muted);
-  font-size: var(--text-lead);
   line-height: 1.5;
-  margin: 0 0 var(--space-6);
 }
 .auth-lead p {
   margin: 0;
@@ -54,41 +142,43 @@
   color: var(--text);
   font-weight: var(--weight-strong);
 }
-.auth-body > .notice {
-  margin-bottom: var(--space-5);
+.auth-card > .notice {
+  margin-bottom: var(--space-4);
 }
-.auth-body .form-actions {
+.auth-card .form-fields {
+  gap: var(--space-4);
+}
+.auth-card .form-actions {
   flex-direction: column;
   align-items: stretch;
 }
-/* A quiet link under a field (Forgot password?) */
+/* Forgot password?, under the password field on the right */
 .auth-inline-link {
-  align-self: flex-start;
+  align-self: flex-end;
   min-height: var(--target);
-  /* Text lines up with the fields; the hit area stays 44px tall. */
-  margin: calc(-1 * var(--space-3)) 0 0;
-  padding: 0 var(--space-3) 0 0;
+  /* Text sits close under the field; the hit area stays 44px tall. */
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-2));
+  padding: 0 0 0 var(--space-3);
   font-size: var(--text-small);
 }
-/* The way out or across, under a rule */
+/* The way across: create a workspace, back to sign in */
 .auth-switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-2);
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
+  margin: var(--space-4) 0 0;
   color: var(--text-muted);
   font-size: var(--text-small);
 }
 .auth-switch .text-button {
-  padding: 0 var(--space-3) 0 0;
+  min-height: var(--target);
+  padding: 0;
   font-size: var(--text-small);
 }
 /* Facts about an invitation: what, where and as whom */
 .auth-facts {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--space-5);
   border-top: 1px solid var(--border);
 }
 .auth-facts > div {
@@ -107,14 +197,34 @@
   font-weight: var(--weight-strong);
   overflow-wrap: anywhere;
 }
+
+/* What every month covers, then the maker */
 .auth-foot {
-  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.auth-covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.04em;
 }
 .theme-toggle--compact {
   display: inline-grid;
   place-items: center;
   width: var(--target);
   height: var(--target);
+  margin-right: calc(-1 * var(--space-2));
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
@@ -122,7 +232,7 @@
   color: var(--text-muted);
 }
 .theme-toggle--compact:hover {
-  background: var(--surface-sunken);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
 }
 .theme-toggle--compact svg {
@@ -130,137 +240,9 @@
   height: 20px;
 }
 
-/* Sign-in photos on phones: a short band above the heading */
-.auth-band {
-  aspect-ratio: 2.4;
-  border-radius: var(--radius-card);
-  margin: 0 0 var(--space-5);
-}
-.auth-band[data-photo-state='fallback'] {
-  display: none;
-}
-
-/* Brand panel: wide screens only */
-.auth-panel {
-  display: none;
-}
-@media (min-width: 1024px) {
-  .auth {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-5);
-    padding: var(--space-5);
-  }
-  .auth-column {
-    padding: var(--space-2) var(--space-5) 0;
-  }
-  .auth-body {
-    margin: auto;
-    padding: var(--space-7) 0;
-  }
-  .auth-band {
-    display: none;
-  }
-  .auth-panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    /* As tall as its content, at the top: no empty block when there is
-       no photo. */
-    align-self: start;
-    padding: var(--space-7) var(--space-7) var(--space-6);
-    border-radius: var(--radius-panel);
-    background: var(--brand-panel);
-    color: var(--on-panel);
-  }
-}
-.auth-panel-intro {
-  max-width: 30rem;
-}
-.auth-panel-kicker {
-  margin: 0 0 var(--space-4);
-  color: var(--on-panel-accent);
-  font-size: var(--text-small);
-  font-weight: var(--weight-strong);
-}
-.auth-panel h2 {
-  margin: 0 0 var(--space-4);
-  color: var(--on-panel);
-  font-size: 2.75rem;
-  font-weight: var(--weight-medium);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-.auth-panel-intro p:last-child {
-  margin: 0;
-  color: var(--on-panel-muted);
-  font-size: var(--text-lead);
-  line-height: 1.55;
-}
-.auth-panel-photo {
-  aspect-ratio: 1.6;
-  border-radius: var(--radius-card);
-  background: transparent;
-}
-.auth-panel-photo[data-photo-state='fallback'] {
-  display: none;
-}
-.auth-path {
-  padding: var(--space-5) var(--space-5) var(--space-2);
-  border: 1px solid rgb(246 244 239 / 0.18);
-  border-radius: var(--radius-card);
-}
-.auth-path h3 {
-  margin: 0 0 var(--space-2);
-  color: var(--on-panel);
-  font-size: var(--text-body);
-}
-.auth-path ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.auth-path li {
-  counter-increment: step;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
-  border-top: 1px solid rgb(246 244 239 / 0.14);
-  color: var(--on-panel);
-  font-weight: var(--weight-medium);
-}
-.auth-path li::before {
-  content: counter(step);
-  flex: none;
-  width: 1.5rem;
-  color: var(--on-panel-accent);
-  font-family: var(--font-display);
-  font-size: var(--text-lead);
-  font-variant-numeric: lining-nums;
-}
-.auth-path-area {
-  margin-left: auto;
-  color: var(--on-panel-muted);
-  font-size: var(--text-small);
-  font-weight: var(--weight-regular);
-}
-.auth-panel-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--on-panel-muted);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.04em;
-}
-
 /* Two-step sign-in */
 .steps {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
   counter-reset: step;
@@ -287,6 +269,25 @@
 }
 .steps > li > p {
   margin: 0 0 var(--space-2);
+}
+/* Scanners need dark on light in both themes. */
+.qr-code {
+  display: block;
+  width: 10.5rem;
+  height: 10.5rem;
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.qr-code-light {
+  fill: var(--qr-light);
+}
+.qr-code-dark {
+  fill: var(--qr-dark);
+}
+.setup-alt {
+  color: var(--text-muted);
+  font-size: var(--text-small);
 }
 .setup-key {
   margin: var(--space-2) 0 0;
@@ -321,11 +322,38 @@
   gap: var(--space-3);
 }
 .auth-inline-link--after {
+  align-self: auto;
   margin: var(--space-3) 0 0;
+  padding: 0;
 }
 .code-field input {
   max-width: 12rem;
   font-size: 1.375rem;
   letter-spacing: 0.15em;
   font-variant-numeric: tabular-nums;
+}
+/* "Remember this device": a checkbox with its note underneath */
+.remember-device {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--target);
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+.remember-device input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.remember-device span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.remember-device small {
+  color: var(--text-muted);
+  font-size: var(--text-caption);
 }
