@@ -4,16 +4,19 @@ import {
   columnBlockers,
   dateLabel,
   firstBlockedStep,
+  listLabels,
   monthLabel,
-  nextMonth,
   noteText,
+  payrollNumberFields,
   reasonText,
   reviewFields,
   rowFieldLabel,
   rowName,
   ruleText,
+  rulesCoverMonth,
   skipText,
   statusText,
+  thisMonth,
   wizardSteps,
   type CommitResult,
   type Draft,
@@ -23,10 +26,12 @@ import {
   type ImportField,
   type PreviewRow,
   type RowField,
+  type RulesPeriod,
   type WizardStep,
 } from './import-wizard';
 import type { CompanyProps } from './Workspace';
 import { Notice } from './ui/Feedback';
+import { useRemote } from './useRemote';
 
 const maxBytes = 5 * 1024 * 1024;
 const groupLabels: Record<FieldDefinition['group'], string> = {
@@ -40,6 +45,7 @@ const groupLabels: Record<FieldDefinition['group'], string> = {
 export function EmployeeImportWizard({
   base,
   csrf,
+  permissions,
   done,
 }: CompanyProps & { done: (count: number) => void }) {
   const [step, setStep] = useState<WizardStep>('upload');
@@ -212,6 +218,13 @@ export function EmployeeImportWizard({
       )}
       {draft && step === 'setup' && (
         <SetupStep
+          // Without the list of permissions (tests), ask anyway: a refusal
+          // only means no notice about statutory rules.
+          rulesPath={
+            !permissions || permissions.includes('statutory.view')
+              ? `${base}/statutory-configurations`
+              : ''
+          }
           draft={draft}
           busy={busy}
           update={update}
@@ -694,14 +707,38 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
   );
 }
 
-function SetupStep({ draft, busy, update, next, back }: StepProps) {
+function SetupStep({
+  draft,
+  busy,
+  update,
+  next,
+  back,
+  rulesPath,
+}: StepProps & { rulesPath: string }) {
   const [month, setMonth] = useState(
-    draft.state.firstPayrollMonth ?? nextMonth(),
+    draft.state.firstPayrollMonth ?? thisMonth(),
   );
   const [opening, setOpening] = useState(draft.state.opening);
   const mapped = (field: ImportField) => draft.state.mapping.includes(field);
   const columnFor = (field: ImportField) =>
     draft.preview.columns.find((c) => c.field === field)?.header;
+  // Payroll can only run in a month that verified rules cover. The built-in
+  // starting rates show how far ZamPayroll's own rates go.
+  const verified = useRemote<{ items: (RulesPeriod & { status: string })[] }>(
+    rulesPath && `${rulesPath}?limit=100`,
+  );
+  const starting = useRemote<RulesPeriod>(
+    rulesPath && `${rulesPath}/references/zambia-2026`,
+  );
+  const known = [
+    ...(verified.data?.items.filter((c) => c.status === 'verified') ?? []),
+    ...(starting.data ? [starting.data] : []),
+  ];
+  const ratesEnd = starting.data?.effectiveTo;
+  const uncovered =
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) &&
+    known.length > 0 &&
+    !rulesCoverMonth(month, known);
   return (
     <div className="wizard-panel">
       <h3>When is your first payroll in ZamPayroll?</h3>
@@ -719,6 +756,18 @@ function SetupStep({ draft, busy, update, next, back }: StepProps) {
         the employee's start date if it is later. Earlier salary history stays
         in your old system.
       </p>
+      {uncovered && (
+        <Notice
+          tone="warning"
+          title={`No statutory rules cover ${monthLabel(month)} yet`}
+        >
+          {ratesEnd && ratesEnd < `${month}-01`
+            ? `The rates in ZamPayroll end on ${dateLabel(ratesEnd)}. `
+            : ''}
+          {monthLabel(month)} payroll can't be calculated until rules covering
+          it are added and verified. You can still import now.
+        </Notice>
+      )}
 
       <h3>Tax paid so far this year</h3>
       <label className="checkbox-label">
@@ -793,8 +842,9 @@ function SetupStep({ draft, busy, update, next, back }: StepProps) {
               Treat blank PAYE as K 0.00
             </label>
             <p className="muted">
-              Otherwise each blank must be filled in, so a missing amount is
-              never mistaken for zero.
+              Tick these only if the people with blanks had no pay this year. A
+              zero for someone paid this year makes their PAYE too low.
+              Otherwise each blank must be filled in.
             </p>
           </fieldset>
         </div>
@@ -860,6 +910,11 @@ function ReviewStep({
     { key: 'ready', label: 'Ready', count: readyRows.length },
   ];
   const otherBlockers = blockers.filter((b) => b.code !== 'nothing-to-import');
+  // Rows warn about blank numbers; a column that isn't there at all is said
+  // once here, since payroll approval needs these for everyone.
+  const noColumn = payrollNumberFields
+    .filter(([field]) => !draft.state.mapping.includes(field))
+    .map(([, label]) => label);
   return (
     <div className="wizard-panel">
       <h3>Review employees</h3>
@@ -868,6 +923,14 @@ function ReviewStep({
         {counts.create} to add · {counts.update} to update · {counts.skip}{' '}
         skipped · {counts.needsFixing} need fixing
       </p>
+      {counts.create > 0 && noColumn.length > 0 && (
+        <Notice tone="warning" title="Payroll needs more numbers">
+          Your file has no column for {listLabels(noColumn, 'or')}. You can
+          import now, but payroll can't be approved until each new person's{' '}
+          {listLabels(noColumn)} {noColumn.length > 1 ? 'are' : 'is'} added in
+          their profile.
+        </Notice>
+      )}
       {otherBlockers.map((b) => (
         <p key={b.code} className="notice error">
           {b.message}{' '}

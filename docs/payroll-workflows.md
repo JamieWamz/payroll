@@ -257,10 +257,19 @@ The wizard has six steps:
      if the user chooses that, or chooses automatic `EMP-001` numbering.
    - Gross, net, allowance and deduction-amount columns are never imported.
 4. **Payroll start.** The user picks the first payroll month in ZamPayroll.
-   New salaries start on the 1st of that month, or on the employment start date
-   if later. Optionally, taxable income and PAYE so far this year are recorded
-   as of the end of the previous month. Blank cells must be filled in, or the
-   user explicitly chooses to treat blanks as K 0.00.
+   It starts on this month (Zambian calendar), because most businesses set up
+   before payday. New salaries start on the 1st of that month, or on the
+   employment start date if later, so payroll for an earlier month is refused.
+   If neither the business's verified statutory rules nor ZamPayroll's own
+   starting rates cover the chosen month (today, any month after December
+   2026), the step says that month's payroll can't be calculated until rules
+   covering it are added and verified; the import itself still works.
+   Optionally, taxable income and PAYE so far this year are recorded as of the
+   end of the previous month. Blank cells must be filled in, or the user
+   explicitly chooses to treat blanks as K 0.00. Because PAYE is cumulative, a
+   zero for someone already employed before the first payroll month (unless
+   that month is January) gives them the whole year's tax-free band in the
+   months left, so the review warns on each such row.
 5. **Review.** Rows can be fixed or skipped. The review shows every automatic
    change, for example:
    - `K 12,500`, `ZMW 12,500`, `12 500` and `12,500/-` read as K 12,500.00
@@ -273,8 +282,10 @@ The wizard has six steps:
    - totals rows skipped
 
    Amounts that are negative, zero (for salary), ambiguous or have more than
-   two decimals are flagged, never rounded. A blank TPIN in a mapped TPIN
-   column is a warning, because the PAYE operator template needs one.
+   two decimals are flagged, never rounded. A blank TPIN, NAPSA number or
+   NHIMA number in a mapped column is a warning, not an error: payroll can't
+   be approved until every person in it has all three. If the file has no
+   column for one of them, the review says so once.
    Duplicate employee numbers (ignoring case), NRCs or TPINs within the file
    are row errors. A start date inside the first payroll month is kept
    exactly (employment and salary both start that day) with a warning. Rows matching existing employees by employee number,

@@ -419,6 +419,16 @@ function monthBounds(month: string) {
 
 const totalRowPattern = /\b(?:sub ?)?totals?\b|^grand total/i;
 
+/** Numbers payroll approval requires for every employee in the run. */
+const payrollIdentifiers = [
+  ['tpin', 'TPIN'],
+  ['napsaNumber', 'NAPSA number'],
+  ['nhimaNumber', 'NHIMA number'],
+] as const;
+
+/** A cleaned amount ("0", "0.00") that is exactly zero, compared as text. */
+const isZeroAmount = (value: string) => /^0+(?:\.0+)?$/.test(value);
+
 interface WorkingRow {
   row: number;
   values: Partial<Record<RowField, string>>;
@@ -647,17 +657,19 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
       );
     }
 
-    if (
-      has('tpin') &&
-      working.values.tpin === undefined &&
-      !working.issues.some((i) => i.field === 'tpin')
-    )
-      working.issues.push({
-        field: 'tpin',
-        severity: 'warning',
-        message:
-          'TPIN is missing. You can still import this person; add the TPIN before preparing the ZRA PAYE return.',
-      });
+    // Payroll approval needs all three numbers for everyone in the run, so a
+    // blank one is worth saying now rather than at approval.
+    for (const [field, label] of payrollIdentifiers)
+      if (
+        has(field) &&
+        working.values[field] === undefined &&
+        !working.issues.some((i) => i.field === field)
+      )
+        working.issues.push({
+          field,
+          severity: 'warning',
+          message: `${label} is missing. You can still import this person, but payroll can't be approved until it is added in their profile.`,
+        });
 
     if (state.opening.enabled) {
       for (const field of ['openingTaxableIncome', 'openingPaye'] as const) {
@@ -763,6 +775,26 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
             'Starts partway through your first payroll month. That month is paid for the days worked, using the partial-month setting on the Payroll page. If they joined after January, record their opening balances for this tax year (zero if none) before the first run.',
         });
     }
+    // PAYE is cumulative (ADR 0011): a zero total for someone already
+    // employed this tax year gives the rest of the year all of its tax-free
+    // band, so their PAYE comes out too low. Zero can be true (unpaid
+    // leave), so this warns rather than blocks.
+    const taxableSoFar = working.values.openingTaxableIncome;
+    if (
+      state.opening.enabled &&
+      month &&
+      !month.start.endsWith('-01-01') &&
+      startsOn &&
+      startsOn <= month.previousEnd &&
+      taxableSoFar !== undefined &&
+      isZeroAmount(taxableSoFar)
+    )
+      working.issues.push({
+        field: 'openingTaxableIncome',
+        severity: 'warning',
+        message:
+          'Recorded as K 0.00, but this person was employed before your first payroll month. If they were paid this year, enter the real total, or their PAYE will be too low.',
+      });
     rows.push(working);
   }
 
