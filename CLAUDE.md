@@ -119,6 +119,7 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - Audit metadata is a small flat scalar map that never contains secret-like keys or personal values. TypeScript appends only event types from the typed list in `routes/audit.ts`; viewing NRC/TPIN/bank details appends `employee.sensitive-viewed`.
 - Roles (ADR 0017): Owner, Administrator, HR Manager, Payroll Manager, Manager, Accountant, Employee, from global catalogue tables the runtime can only read. Only an Owner grants Owner or Administrator; a company keeps one active Owner. In tests, take a permission away by changing the member's role (`test/helpers/roles.ts`), not by editing `role_permissions` (unused history).
 - Two-step sign-in is RFC 6238 TOTP (`identity-access/security/totp.ts`) with an encrypted secret, single-use steps and recovery-code digests. Password reset tokens are single-use, expire in 30 minutes and revoke every session.
+- Remembered devices (ADR 0037, `routes/remembered-device.ts`): after a correct code, a 30-day HttpOnly `zampayroll_device` cookie (path `/api/auth`, digest in `app.mfa_remembered_devices`) lets the same person's next sign-in skip the code, never the password. A device stops counting once it is older than the last password change or authenticator setup. The setup QR code is drawn in the browser (`ui/QrCode.tsx`); never send the `otpauth://` link to an image service.
 
 **Employee import wizard** (ADR 0015 and 0022, `modules/workforce/import/`, `routes/employee-imports.ts`):
 

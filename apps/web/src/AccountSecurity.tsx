@@ -20,9 +20,22 @@ interface SessionRow {
   current: boolean;
 }
 
+interface RememberedDevice {
+  id: string;
+  label: string;
+  rememberedAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  current: boolean;
+}
+
 const when = new Intl.DateTimeFormat('en-ZM', {
   dateStyle: 'medium',
   timeStyle: 'short',
+  timeZone: 'Africa/Lusaka',
+});
+const day = new Intl.DateTimeFormat('en-ZM', {
+  dateStyle: 'medium',
   timeZone: 'Africa/Lusaka',
 });
 
@@ -192,9 +205,9 @@ function TwoStepSection({ csrf }: { csrf: string }) {
       ) : mfa.enrolled ? (
         <div className="section-body">
           <p>
-            Each sign-in asks for a code from your authenticator app. You have{' '}
-            {mfa.recoveryCodesLeft} recovery{' '}
-            {mfa.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.
+            Sign-ins ask for a code from your authenticator app, except on
+            devices you chose to remember. You have {mfa.recoveryCodesLeft}{' '}
+            recovery {mfa.recoveryCodesLeft === 1 ? 'code' : 'codes'} left.
           </p>
           <ActionButton
             action={async () => {
@@ -207,6 +220,7 @@ function TwoStepSection({ csrf }: { csrf: string }) {
           >
             Make new recovery codes
           </ActionButton>
+          <RememberedDevices csrf={csrf} />
         </div>
       ) : settingUp ? (
         <TwoStepSetup
@@ -225,5 +239,66 @@ function TwoStepSection({ csrf }: { csrf: string }) {
         </div>
       )}
     </Section>
+  );
+}
+
+/**
+ * ADR 0037: browsers that skip the code for 30 days. A changed password or
+ * a new authenticator app also forgets them.
+ */
+function RememberedDevices({ csrf }: { csrf: string }) {
+  const [revision, setRevision] = useState(0);
+  const [forgotten, setForgotten] = useState('');
+  const remote = useRemote<{ devices: RememberedDevice[] }>(
+    '/auth/mfa/remembered-devices',
+    revision,
+  );
+  if (!remote.data) return <Loading error={remote.error} />;
+  const devices = remote.data.devices;
+  return (
+    <div className="remembered-devices">
+      <h3>Remembered devices</h3>
+      {devices.length === 0 ? (
+        <p className="muted">None. Every sign-in asks for a code.</p>
+      ) : (
+        <ul className="session-list" aria-label="Remembered devices">
+          {devices.map((device) => (
+            <li key={device.id}>
+              <span className="session-name">
+                <strong>{device.label}</strong>
+                {device.current && (
+                  <StatusBadge tone="success">This device</StatusBadge>
+                )}
+              </span>
+              <small className="muted">
+                Remembered {when.format(new Date(device.rememberedAt))}, until{' '}
+                {day.format(new Date(device.expiresAt))}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {forgotten && (
+        <Notice tone="success" role="status">
+          {forgotten}
+        </Notice>
+      )}
+      {devices.length > 0 && (
+        <ActionButton
+          action={async () => {
+            const result = await request<{ forgotten: number }>(
+              '/auth/mfa/remembered-devices/forget',
+              { csrf, method: 'POST' },
+            );
+            setForgotten(
+              `Forgot ${result.forgotten} ${result.forgotten === 1 ? 'device' : 'devices'}. Each will ask for a code at the next sign-in.`,
+            );
+            setRevision((value) => value + 1);
+          }}
+        >
+          Forget all devices
+        </ActionButton>
+      )}
+    </div>
   );
 }

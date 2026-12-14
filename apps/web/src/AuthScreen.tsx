@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 
-import { brand } from './brand';
 import { message, request, type Session } from './api';
 import type { Theme } from './ThemeToggle';
 import { AuthLayout } from './ui/AuthLayout';
@@ -113,7 +112,6 @@ export function AuthScreen({
     values.password !== values.confirmPassword;
   return (
     <AuthLayout
-      photos
       theme={theme}
       toggleTheme={toggleTheme}
       title={
@@ -124,13 +122,11 @@ export function AuthScreen({
             : 'Welcome back.'
       }
       lead={
-        <p>
-          {isRegistration
-            ? 'Start with your company and your own account. You can finish payroll setup next.'
-            : isForgot
-              ? 'Enter the email you sign in with. We’ll send a link to choose a new password.'
-              : 'Sign in to take care of your people and payroll.'}
-        </p>
+        isRegistration ? (
+          <p>Your company and your own account. Payroll setup comes next.</p>
+        ) : isForgot ? (
+          <p>We’ll email you a link to choose a new one.</p>
+        ) : undefined
       }
     >
       {resetSent && (
@@ -196,7 +192,6 @@ export function AuthScreen({
             inputMode="email"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="you@company.com"
             value={values.email}
             onChange={(e) => update('email', e.target.value)}
             required
@@ -259,16 +254,13 @@ export function AuthScreen({
       </form>
       <p className="auth-switch">
         {isForgot ? (
-          <>
-            Remembered it?
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => switchMode('sign-in')}
-            >
-              Back to sign in
-            </button>
-          </>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => switchMode('sign-in')}
+          >
+            Back to sign in
+          </button>
         ) : isRegistration ? (
           <>
             Already have an account?
@@ -281,16 +273,13 @@ export function AuthScreen({
             </button>
           </>
         ) : (
-          <>
-            New to {brand.productName}?
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => switchMode('register')}
-            >
-              Create your workspace
-            </button>
-          </>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => switchMode('register')}
+          >
+            Create your workspace
+          </button>
         )}
       </p>
     </AuthLayout>

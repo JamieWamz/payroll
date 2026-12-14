@@ -5,6 +5,18 @@ was created by importing the original responsive [HTML design](../archive/design
 The production login is implemented with semantic React forms in `AuthScreen.tsx`;
 it does not embed an image of a form or depend on Canva at runtime.
 
+**Sign-in, 14 December 2026.** At the owner's request ("minimal, glass, not
+overwhelming") every signed-out screen is now one frosted card over the
+sign-in photos (`ui/AuthLayout.tsx`, `ui/auth.css`). The card holds only the
+ZamPayroll logo and theme switch, the task, a line of what every month
+covers (PAYE, NAPSA, NHIMA, payslips) and the Telos attribution. The dark
+green brand panel, its tagline and its pay-day steps are gone, and so are
+the sign-in lead sentence and the email placeholder. The card keeps 86% of
+the page colour (84% in dark), so its text passes 4.5:1 over any photo
+(`ui/tokens.test.ts`); the tint over the photo is flat, not a gradient. The
+card turns solid when the device can't blur or asks for less transparency
+or more contrast.
+
 Reference study:
 
 - [Modern Fintech Login UI — Khambra Creatives](https://dribbble.com/shots/26308228-Modern-Fintech-Login-UI-Clean-Secure-Design): split composition, isolated sign-in form and discoverable account creation.
@@ -37,7 +49,7 @@ getting oriented, never inside payroll work:
 
 | Placement                   | Photos (configured in `brand.config.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in and sign-up         | Slideshow: [two colleagues at a laptop](https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&w=960&q=70), [a boardroom meeting](https://images.unsplash.com/photo-1573165231977-3f0e27806045?auto=format&w=960&q=70), [a hand signing a document](https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&w=960&q=70), [colleagues by a window](https://images.unsplash.com/photo-1573497491208-6b1acb260507?auto=format&w=960&q=70) |
+| Signed-out screens          | Slideshow: [two colleagues at a laptop](https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&w=960&q=70), [a boardroom meeting](https://images.unsplash.com/photo-1573165231977-3f0e27806045?auto=format&w=960&q=70), [a hand signing a document](https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&w=960&q=70), [colleagues by a window](https://images.unsplash.com/photo-1573497491208-6b1acb260507?auto=format&w=960&q=70) |
 | Get set up                  | [Open-plan office](https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&w=960&q=70)                                                                                                                                                                                                                                                                                                                                                                   |
 | Settings → About ZamPayroll | [Office corridor](https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&w=960&q=70)                                                                                                                                                                                                                                                                                                                                                                    |
 
@@ -46,7 +58,7 @@ Zambian workplace. Photos showing foreign tax forms or other companies' logos
 were rejected. Payroll runs, people records, reports and settings forms stay
 photo-free: those screens are for work, and every byte there should be data.
 
-**Motion.** On sign-in and sign-up (`ui/PhotoSlideshow.tsx`) each photo shows
+**Motion.** On the signed-out screens (`ui/PhotoSlideshow.tsx`) each photo shows
 for 7 seconds while it drifts slowly (a 14-second zoom and pan, alternating
 direction), then the next fades in over it in 1.2 seconds. On Get set up and
 About (`ui/Photo.tsx`) the photo fades in and settles once, finishing within
@@ -70,15 +82,16 @@ must also be added to `img-src` in `apps/web/docker/default.conf`; a unit test
 fails if the two disagree.
 
 **Weak mobile data.** Each photo is cropped on the CDN to the frame it fills
-(a short band on phones, a landscape frame in the brand panel on wide
-screens), with responsive widths
-and modern formats, so a phone downloads roughly 20 to 40 KB per photo. The
+(a portrait crop of at most 720px on phones and other portrait screens, a
+landscape crop of at most 1200px on wide screens, behind the card), with
+responsive widths and modern formats, so a phone downloads roughly 20 to
+40 KB per photo. The
 first photo loads lazily at low priority, so it never delays the sign-in form;
 each further photo downloads only while the one before it is showing, so
 someone who signs in quickly pays for one or two. Photos are skipped entirely
 when the device has Save-Data on. Frames reserve their size, so nothing
-shifts; if the CDN is slow, blocked or down, the frame hides (phones) or shows
-the brand accent (wide sign-in panel).
+shifts; if the CDN is slow, blocked or down, the photo frame hides and the
+brand green shows behind the card.
 
 **Privacy and security.** URLs contain only fixed photo ids and size
 parameters, never company or employee data. Requests send no referrer and no

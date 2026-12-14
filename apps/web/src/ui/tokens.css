@@ -51,6 +51,21 @@
   --info-text: #24495e;
   --info-bg: #e8eff2;
 
+  /*
+   * Signed-out screens (ui/AuthLayout.tsx): one frosted card over the
+   * photo. The card keeps 86% of the page colour, so its text passes 4.5:1
+   * even over a pure black or white photo (ui/tokens.test.ts checks both).
+   * The tint that calms the photo is flat: no gradients.
+   */
+  --glass: color-mix(in srgb, var(--bg) 86%, transparent);
+  --glass-border: color-mix(in srgb, #ffffff 55%, transparent);
+  --glass-shadow:
+    0 24px 64px -20px rgb(8 22 17 / 0.5), 0 2px 8px rgb(8 22 17 / 0.12);
+  --photo-tint: color-mix(in srgb, var(--brand-panel) 38%, transparent);
+  /* QR codes stay black on white in both themes, as scanners expect. */
+  --qr-light: #ffffff;
+  --qr-dark: #000000;
+
   /* Type */
   /* Self-hosted (CSP font-src 'self'); system fonts while they load */
   --font-sans:
@@ -144,6 +159,11 @@
   --danger-bg: #381f1b;
   --info-text: #b1cfe2;
   --info-bg: #1d282f;
+  --glass: color-mix(in srgb, var(--bg) 84%, transparent);
+  --glass-border: color-mix(in srgb, #ffffff 12%, transparent);
+  --glass-shadow:
+    0 24px 64px -20px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.35);
+  --photo-tint: color-mix(in srgb, #0d0c0a 55%, transparent);
   --elevation-1: 0 1px 2px rgb(0 0 0 / 0.3);
   --elevation-2: 0 8px 24px rgb(0 0 0 / 0.4);
   --elevation-3: 0 16px 48px rgb(0 0 0 / 0.5);

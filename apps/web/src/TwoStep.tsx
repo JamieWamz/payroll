@@ -5,8 +5,13 @@ import { AuthLayout } from './ui/AuthLayout';
 import { Button } from './ui/Button';
 import { TextField } from './ui/Field';
 import { Form } from './ui/Form';
+import { QrCode } from './ui/QrCode';
 
-/** Asks for six digits (or a recovery code); used for setup and sign-in. */
+/**
+ * Asks for six digits (or a recovery code); used for setup and sign-in.
+ * Offers to remember this device for 30 days (ADR 0037), ticked by
+ * default so a busy person is asked once a month, not at every sign-in.
+ */
 function CodeForm({
   label,
   hint,
@@ -18,17 +23,18 @@ function CodeForm({
   label: string;
   hint?: string;
   submit: string;
-  action: (code: string) => Promise<void>;
+  action: (code: string, remember: boolean) => Promise<void>;
   recovery?: boolean;
   block?: boolean;
 }) {
   const [code, setCode] = useState('');
+  const [remember, setRemember] = useState(true);
   return (
     <Form
       block={block}
       submitLabel={submit}
       busyLabel="Checking…"
-      action={() => action(code)}
+      action={() => action(code, remember)}
     >
       <TextField
         id="two-step-code"
@@ -51,6 +57,17 @@ function CodeForm({
         maxLength={32}
         {...(recovery ? {} : { size: 8 })}
       />
+      <label className="remember-device">
+        <input
+          type="checkbox"
+          checked={remember}
+          onChange={(event) => setRemember(event.target.checked)}
+        />
+        <span>
+          Remember this device for 30 days
+          <small>Untick this on a shared computer.</small>
+        </span>
+      </label>
     </Form>
   );
 }
@@ -151,12 +168,14 @@ export function TwoStepSetup({
     <>
       <ol className="steps">
         <li>
-          <p>
-            On this phone,{' '}
-            <a href={setup.otpauthUri}>
-              open the link in your authenticator app
-            </a>
-            . On another device, add an account in the app and type this key:
+          <p>Scan this with your authenticator app.</p>
+          <QrCode
+            value={setup.otpauthUri}
+            label="QR code for your authenticator app"
+          />
+          <p className="setup-alt">
+            Can’t scan it? Type this key into the app, or{' '}
+            <a href={setup.otpauthUri}>open it on this phone</a>.
           </p>
           <p className="setup-key" aria-label="Setup key">
             {setup.setupKey}
@@ -168,10 +187,10 @@ export function TwoStepSetup({
             label="Six-digit code"
             submit="Turn on two-step sign-in"
             block={block}
-            action={async (code) => {
+            action={async (code, remember) => {
               const result = await request<{ recoveryCodes: string[] }>(
                 '/auth/mfa/enrol/confirm',
-                { csrf, body: { code } },
+                { csrf, body: { code, remember } },
               );
               setCodes(result.recoveryCodes);
             }}
@@ -201,10 +220,10 @@ export function TwoStepScreen({
       lead={
         <p>
           {!enrolled
-            ? 'Your role can change company settings and payroll, so your account needs a code from your phone as well as your password.'
+            ? 'Your account needs a code from your phone as well as your password.'
             : recovery
-              ? 'Enter one of the recovery codes you saved when you set up two-step sign-in.'
-              : 'Open your authenticator app and enter the six-digit code.'}
+              ? 'Enter one of the recovery codes you saved.'
+              : 'Enter the code from your authenticator app.'}
         </p>
       }
     >
@@ -215,10 +234,10 @@ export function TwoStepScreen({
             label="Recovery code"
             submit="Sign in with recovery code"
             recovery
-            action={async (code) => {
+            action={async (code, remember) => {
               await request('/auth/mfa/recovery', {
                 csrf: session.csrfToken,
-                body: { code },
+                body: { code, remember },
               });
               await refresh();
             }}
@@ -227,12 +246,12 @@ export function TwoStepScreen({
           <CodeForm
             key="code"
             label="Six-digit code"
-            hint={`For ${session.user.email}. A new code appears every 30 seconds.`}
+            hint={`For ${session.user.email}`}
             submit="Continue"
-            action={async (code) => {
+            action={async (code, remember) => {
               await request('/auth/mfa/verify', {
                 csrf: session.csrfToken,
-                body: { code },
+                body: { code, remember },
               });
               await refresh();
             }}
@@ -251,7 +270,7 @@ export function TwoStepScreen({
         </button>
       )}
       <p className="auth-switch">
-        Not you, or finishing later?
+        Not you?
         <button
           type="button"
           className="text-button"

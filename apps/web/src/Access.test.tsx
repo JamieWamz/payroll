@@ -21,49 +21,60 @@ afterEach(() => {
 });
 
 describe('account access', () => {
-  it('asks for a code after the password, then opens the workspace', async () => {
-    const base = {
-      companies: [],
-      csrfToken: 'csrf',
-      user: { id: 'u', email: 'owner@example.com', displayName: 'Owner' },
-    };
-    let verified = false;
-    const fetcher = vi.fn(async (url: string) => {
-      if (url.endsWith('/auth/mfa/verify')) {
-        verified = true;
-        return new Response(null, { status: 204 });
-      }
-      if (url.endsWith('/auth/session'))
-        return json({
-          ...base,
-          mfa: {
-            enrolled: true,
-            verified,
-            required: true,
-            recoveryCodesLeft: 10,
-          },
-        });
-      return json({ message: 'Company access is forbidden' }, 403);
-    });
-    vi.stubGlobal('fetch', fetcher);
-    render(<App />);
-    expect(
-      await screen.findByRole('heading', { name: 'Enter your code.' }),
-    ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Six-digit code'), {
-      target: { value: '123456' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await waitFor(() =>
+  it.each([
+    ['remembers this device by default', true],
+    ['does not remember a device the person unticks', false],
+  ])(
+    'asks for a code after the password, then opens the workspace (%s)',
+    async (_, remember) => {
+      const base = {
+        companies: [],
+        csrfToken: 'csrf',
+        user: { id: 'u', email: 'owner@example.com', displayName: 'Owner' },
+      };
+      let verified = false;
+      const fetcher = vi.fn(async (url: string) => {
+        if (url.endsWith('/auth/mfa/verify')) {
+          verified = true;
+          return new Response(null, { status: 204 });
+        }
+        if (url.endsWith('/auth/session'))
+          return json({
+            ...base,
+            mfa: {
+              enrolled: true,
+              verified,
+              required: true,
+              recoveryCodesLeft: 10,
+            },
+          });
+        return json({ message: 'Company access is forbidden' }, 403);
+      });
+      vi.stubGlobal('fetch', fetcher);
+      render(<App />);
       expect(
-        screen.queryByRole('heading', { name: 'Enter your code.' }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(fetcher).toHaveBeenCalledWith(
-      '/api/auth/mfa/verify',
-      expect.objectContaining({ body: JSON.stringify({ code: '123456' }) }),
-    );
-  });
+        await screen.findByRole('heading', { name: 'Enter your code.' }),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Six-digit code'), {
+        target: { value: '123456' },
+      });
+      const box = screen.getByLabelText(/Remember this device for 30 days/);
+      expect(box).toBeChecked();
+      if (!remember) fireEvent.click(box);
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('heading', { name: 'Enter your code.' }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(fetcher).toHaveBeenCalledWith(
+        '/api/auth/mfa/verify',
+        expect.objectContaining({
+          body: JSON.stringify({ code: '123456', remember }),
+        }),
+      );
+    },
+  );
   it('makes an Owner set up an authenticator app before anything else', async () => {
     const fetcher = vi.fn(async (url: string) => {
       if (url.endsWith('/auth/mfa/enrol'))
@@ -93,10 +104,14 @@ describe('account access', () => {
       }),
     );
     expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeInTheDocument();
+    // A QR code drawn here (no image service), with the link and key as
+    // the ways in from the same phone or without a camera.
+    const qr = screen.getByRole('img', {
+      name: 'QR code for your authenticator app',
+    });
+    expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d/);
     expect(
-      screen.getByRole('link', {
-        name: 'open the link in your authenticator app',
-      }),
+      screen.getByRole('link', { name: 'open it on this phone' }),
     ).toHaveAttribute('href', 'otpauth://totp/ZamPayroll:owner?secret=ABCD');
   });
   it('sends a reset link without saying whether the account exists', async () => {
