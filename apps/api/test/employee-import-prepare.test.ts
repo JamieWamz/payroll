@@ -354,6 +354,124 @@ describe('preview', () => {
       ).rows[0]!.issues,
     ).toEqual([]);
   });
+
+  it('warns about every blank number payroll approval needs, and says so', () => {
+    const book = readXlsxWorkbook(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'S',
+            rows: [
+              [
+                'Emp No',
+                'Names',
+                'Job',
+                'Start Date',
+                'Salary',
+                'TPIN',
+                'NAPSA No',
+                'NHIMA No',
+              ],
+              ['A1', 'Jane Banda', 'Clerk', '15/01/2020', '5000', '', '', ''],
+              [
+                'A2',
+                'John Phiri',
+                'Clerk',
+                '15/01/2020',
+                '5000',
+                '1000000001',
+                '300000001',
+                '400000001',
+              ],
+            ],
+          },
+        ],
+      }),
+    );
+    const state = {
+      ...defaultState(book, memory),
+      firstPayrollMonth: '2026-12',
+    };
+    expect(state.mapping.slice(5)).toEqual([
+      'tpin',
+      'napsaNumber',
+      'nhimaNumber',
+    ]);
+    const result = preview(state, [], book);
+    // Warnings never block: both people can still be imported.
+    expect(result.counts).toMatchObject({ create: 2, needsFixing: 0 });
+    expect(result.rows[0]!.issues).toEqual(
+      (['tpin', 'napsaNumber', 'nhimaNumber'] as const).map((field) =>
+        expect.objectContaining({
+          field,
+          severity: 'warning',
+          message: expect.stringContaining(
+            "payroll can't be approved until it is added in their profile",
+          ),
+        }),
+      ),
+    );
+    expect(result.rows[1]!.issues).toEqual([]);
+  });
+
+  it('warns when someone already employed this year has zero taxable income so far', () => {
+    const book = readXlsxWorkbook(
+      buildXlsx({
+        sheets: [
+          {
+            name: 'S',
+            rows: [
+              [
+                'Emp No',
+                'Names',
+                'Job',
+                'Start Date',
+                'Salary',
+                'YTD Taxable',
+                'YTD PAYE',
+              ],
+              // Paid all year, but the sheet says nothing was earned.
+              ['A1', 'Jane Banda', 'Clerk', '15/01/2020', '9000', '0', '0'],
+              // A real total: nothing to say.
+              ['A2', 'John Phiri', 'Clerk', '15/01/2020', '9000', '99000', '0'],
+              // Starts in the first payroll month: zero is expected.
+              ['A3', 'Mary Zulu', 'Clerk', '15/12/2026', '9000', '0', '0'],
+              // Blank, and the bulk "treat blanks as K 0.00" is ticked.
+              ['A4', 'Peter Tembo', 'Clerk', '15/01/2020', '9000', '', ''],
+            ],
+          },
+        ],
+      }),
+    );
+    const state = (month: string) => ({
+      ...defaultState(book, memory),
+      firstPayrollMonth: month,
+      opening: {
+        enabled: true,
+        blanksAsZero: { openingTaxableIncome: true, openingPaye: true },
+      },
+    });
+    const zeroWarnings = (month: string) =>
+      preview(state(month), [], book).rows.map((row) =>
+        row.issues
+          .filter(
+            (i) =>
+              i.field === 'openingTaxableIncome' && i.severity === 'warning',
+          )
+          .map((i) => i.message),
+      );
+    const december = preview(state('2026-12'), [], book);
+    expect(december.counts).toMatchObject({ create: 4, needsFixing: 0 });
+    const warned = [
+      [expect.stringContaining('their PAYE will be too low')],
+      [],
+      [],
+      [expect.stringContaining('their PAYE will be too low')],
+    ];
+    expect(zeroWarnings('2026-12')).toEqual(warned);
+    // A January start opens a new tax year: nothing was earned in it yet.
+    expect(zeroWarnings('2027-01')).toEqual([[], [], [], []]);
+  });
 });
 
 describe('employee count limit', () => {

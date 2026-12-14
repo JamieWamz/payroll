@@ -123,6 +123,7 @@ export function Employees({ base, csrf, permissions = [] }: CompanyProps) {
         <EmployeeImportWizard
           base={base}
           csrf={csrf}
+          permissions={permissions}
           done={(count) => {
             setImported(count);
             setImporting(false);

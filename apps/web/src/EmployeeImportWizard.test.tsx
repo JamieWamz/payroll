@@ -8,7 +8,12 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmployeeImportWizard } from './EmployeeImportWizard';
-import type { Draft, PreviewRow } from './import-wizard';
+import {
+  thisMonth,
+  type Draft,
+  type PreviewRow,
+  type RulesPeriod,
+} from './import-wizard';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -224,7 +229,12 @@ function draft(
 }
 
 function stubApi(
-  responses: { patch?: Draft[]; commit?: unknown; created?: Draft } = {},
+  responses: {
+    patch?: Draft[];
+    commit?: unknown;
+    created?: Draft;
+    rules?: { verified: RulesPeriod[]; starting: RulesPeriod };
+  } = {},
 ) {
   const calls: {
     method: string;
@@ -244,6 +254,15 @@ function stubApi(
       headers: (init.headers ?? {}) as Record<string, string>,
     });
     if (url.endsWith('/employee-import-batches')) return json({ batches: [] });
+    if (responses.rules && url.endsWith('/references/zambia-2026'))
+      return json(responses.rules.starting);
+    if (responses.rules && url.includes('/statutory-configurations?'))
+      return json({
+        items: responses.rules.verified.map((r) => ({
+          ...r,
+          status: 'verified',
+        })),
+      });
     if (method === 'POST' && url.endsWith('/employee-imports'))
       return json(responses.created ?? draft(), 201);
     if (method === 'PATCH') return json(patches.shift() ?? draft());
@@ -431,6 +450,93 @@ describe('employee import wizard', () => {
     },
   );
 
+  it('starts on this month and warns when no statutory rules cover the chosen month', async () => {
+    stubApi({
+      rules: {
+        verified: [],
+        starting: { effectiveFrom: '2026-01-01', effectiveTo: '2026-12-31' },
+      },
+    });
+    renderWizard();
+    await uploadFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and continue' }),
+    );
+    const month = await screen.findByLabelText('First payroll month');
+    expect(month).toHaveValue(thisMonth());
+
+    fireEvent.change(month, { target: { value: '2027-01' } });
+    expect(
+      await screen.findByText('No statutory rules cover January 2027 yet'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/The rates in ZamPayroll end on 31 December 2026\./),
+    ).toHaveTextContent(
+      "January 2027 payroll can't be calculated until rules covering it are added and verified. You can still import now.",
+    );
+
+    fireEvent.change(month, { target: { value: '2026-12' } });
+    await waitFor(() =>
+      expect(screen.queryByText(/No statutory rules cover/)).toBeNull(),
+    );
+
+    fireEvent.click(
+      screen.getByLabelText(/Include each person's taxable income/),
+    );
+    expect(
+      screen.getByText(
+        /A zero for someone paid this year makes their PAYE too low/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('counts verified rules the business added, and stays quiet without rules', async () => {
+    stubApi({
+      rules: {
+        verified: [{ effectiveFrom: '2027-01-01', effectiveTo: null }],
+        starting: { effectiveFrom: '2026-01-01', effectiveTo: '2026-12-31' },
+      },
+    });
+    renderWizard();
+    await uploadFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and continue' }),
+    );
+    const month = await screen.findByLabelText('First payroll month');
+    // Nothing covers 2025, which also proves both lookups have landed.
+    fireEvent.change(month, { target: { value: '2025-06' } });
+    const notice = await screen.findByText(
+      'No statutory rules cover June 2025 yet',
+    );
+    expect(notice.nextElementSibling).not.toHaveTextContent(/rates .* end/);
+    // The business's own verified rules run on from January 2027.
+    fireEvent.change(month, { target: { value: '2027-03' } });
+    await waitFor(() =>
+      expect(screen.queryByText(/No statutory rules cover/)).toBeNull(),
+    );
+    cleanup();
+
+    // Someone who can't see statutory rules gets no lookups and no notice.
+    const calls = stubApi();
+    render(
+      <EmployeeImportWizard
+        base="/companies/c1"
+        csrf="token"
+        permissions={['employee.import']}
+        done={vi.fn()}
+      />,
+    );
+    await uploadFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Save and continue' }),
+    );
+    await screen.findByLabelText('First payroll month');
+    expect(calls.some((c) => c.url.includes('statutory'))).toBe(false);
+  });
+
   async function reachReview() {
     renderWizard();
     await uploadFile();
@@ -443,6 +549,19 @@ describe('employee import wizard', () => {
     );
     await screen.findByRole('heading', { name: 'Review employees' });
   }
+
+  it('says once when the file has no column for numbers payroll approval needs', async () => {
+    stubApi();
+    await reachReview();
+    expect(screen.getByText('Payroll needs more numbers')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Your file has no column for TPIN, NAPSA number or NHIMA number\./,
+      ),
+    ).toHaveTextContent(
+      "payroll can't be approved until each new person's TPIN, NAPSA number and NHIMA number are added in their profile.",
+    );
+  });
 
   it('shows rows needing fixes first and sends inline fixes and skips', async () => {
     const calls = stubApi();

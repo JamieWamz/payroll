@@ -303,16 +303,56 @@ export function firstBlockedStep(draft: Draft): WizardStep | undefined {
   return blocker ? blockerStep[blocker.code] : undefined;
 }
 
-/** A sensible default first payroll month: next month in Zambia's calendar. */
-export function nextMonth(now = new Date()): string {
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Lusaka',
-  }).format(now);
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
-  return month === 12
-    ? `${year + 1}-01`
-    : `${year}-${String(month + 1).padStart(2, '0')}`;
+/**
+ * The default first payroll month: this month in Zambia's calendar. Most
+ * businesses set up before payday, so this month is the one they pay next.
+ */
+export function thisMonth(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lusaka' })
+    .format(now)
+    .slice(0, 7);
+}
+
+/** The last day of a YYYY-MM month, as YYYY-MM-DD. */
+export function monthEnd(month: string): string {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+}
+
+export interface RulesPeriod {
+  effectiveFrom: string;
+  effectiveTo: string | null;
+}
+
+/** Whether one set of rules covers the whole month (inclusive dates). */
+export function rulesCoverMonth(
+  month: string,
+  periods: readonly RulesPeriod[],
+): boolean {
+  const start = `${month}-01`;
+  const end = monthEnd(month);
+  return periods.some(
+    (p) =>
+      p.effectiveFrom <= start &&
+      (p.effectiveTo === null || p.effectiveTo >= end),
+  );
+}
+
+/** Numbers payroll approval needs for everyone in a run. */
+export const payrollNumberFields = [
+  ['tpin', 'TPIN'],
+  ['napsaNumber', 'NAPSA number'],
+  ['nhimaNumber', 'NHIMA number'],
+] as const;
+
+/** "TPIN", "TPIN and NHIMA number", "TPIN, NAPSA number or NHIMA number". */
+export function listLabels(
+  labels: readonly string[],
+  conjunction: 'and' | 'or' = 'and',
+): string {
+  return labels.length < 2
+    ? (labels[0] ?? '')
+    : `${labels.slice(0, -1).join(', ')} ${conjunction} ${labels.at(-1)}`;
 }
 
 export function monthLabel(month: string): string {
