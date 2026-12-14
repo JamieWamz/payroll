@@ -523,6 +523,27 @@ progress {
 .column-card select {
   width: 100%;
 }
+/* A column imported as a monthly pay item (ADR 0038): its name and code. */
+.pay-item-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.pay-item-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  min-width: 0;
+}
+.pay-item-fields input {
+  width: 100%;
+}
+.pay-item-fields p {
+  margin: 0;
+  font-size: 0.82rem;
+}
 .samples {
   margin: 8px 0 0;
   font-size: 0.82rem;

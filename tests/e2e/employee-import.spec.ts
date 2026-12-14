@@ -111,6 +111,13 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     await expect(page.getByLabel('Field for column H (Gross Pay)')).toHaveValue(
       '',
     );
+    // ADR 0038: the housing column becomes each person's monthly allowance.
+    await expect(
+      page.getByLabel('Field for column G (Housing Allowance)'),
+    ).toHaveValue('payItem:allowance');
+    await expect(page.getByLabel('Code').first()).toHaveValue(
+      'HOUSING_ALLOWANCE',
+    );
     await expect(page.getByText(/Gross pay includes allowances/)).toBeVisible();
     expect(await noHorizontalScroll(page)).toBe(true);
     await page.screenshot({
@@ -142,6 +149,7 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
     await page.getByRole('tab', { name: /Ready/ }).click();
     const first = page.getByRole('article', { name: /^Row 4:/ });
     await expect(first).toContainText('K 4,000.00');
+    await expect(first).toContainText('Housing AllowanceK 1,500.00');
     await first.getByRole('button', { name: 'Edit' }).click();
     await first.getByLabel('Job title').fill('Deputy Head');
     await first.getByRole('button', { name: 'Save fixes' }).click();
@@ -223,6 +231,18 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
       expect(stored).toMatch(/^enc:v1:/);
       expect(openValue(keyring, 'accountNumber', stored)).toBe('0001234568');
       expect(rows.rows.find((r) => r.number === 'EMP-003')).toBeUndefined();
+      // Each new person got the housing allowance from 1 December 2026.
+      const housing = await pool.query<{ amount: string; startsOn: string }>(
+        `SELECT c.amount_minor_units::text AS amount, c.starts_on::text AS "startsOn"
+         FROM app.compensation_components c WHERE c.company_id = $1 AND c.code = 'HOUSING_ALLOWANCE'`,
+        [companyId],
+      );
+      expect(housing.rows).toHaveLength(10);
+      expect(
+        housing.rows.every(
+          (r) => r.amount === '150000' && r.startsOn === '2026-12-01',
+        ),
+      ).toBe(true);
     } finally {
       await pool.end();
     }

@@ -11,8 +11,20 @@ export interface ColumnSuggestion {
   readonly score: number;
 }
 
+/**
+ * Why a column is not matched to a field. `allowance` and `deduction` are
+ * suggested as monthly pay items (ADR 0038); `varies` changes every month
+ * and stays a one-off amount in each payroll; the rest ZamPayroll works out.
+ */
 export type ColumnNote =
-  'gross' | 'net' | 'allowance' | 'deduction-amount' | 'row-number';
+  | 'gross'
+  | 'net'
+  | 'total'
+  | 'allowance'
+  | 'deduction'
+  | 'varies'
+  | 'deduction-amount'
+  | 'row-number';
 
 /** Lowercase, punctuation-free header text with "number" forms unified. */
 export function normalizeHeader(header: string): string {
@@ -246,12 +258,29 @@ const ignoredHeaders: readonly [RegExp, ColumnNote][] = [
   [/^(?:total )?gross(?: pay| salary| earnings| income| amount)?$/, 'gross'],
   [/^(?:total )?net(?: pay| salary| amount| earnings)?$/, 'net'],
   [
-    /\b(?:allowance|allowances|housing|transport|lunch|overtime|bonus|commission|acting|responsibility|leave pay|gratuity|arrears)\b/,
-    'allowance',
+    /^(?:total (?:allowances|earnings|deductions|pay)|deductions|total)$/,
+    'total',
   ],
+  // A running balance ("Loan balance") is not a monthly amount.
+  [/\b(?:balance|balances|bal)\b/, 'total'],
   [
-    /^(?:paye|napsa|nhima|union|loan|advance|deductions?|total deductions|napsa employee|napsa employer|nhima employee|nhima employer|napsa 5|nhima 1)$/,
+    /^(?:paye|napsa|nhima|napsa employee|napsa employer|nhima employee|nhima employer|napsa 5|nhima 1|tax|income tax)$/,
     'deduction-amount',
+  ],
+  // Amounts that change from month to month: one-off pay in each payroll.
+  [
+    /\b(?:overtime|ot|bonus|bonuses|commission|commissions|arrears|leave pay|gratuity|advance|back pay|backpay|incentive|incentives)\b/,
+    'varies',
+  ],
+  // Deductions that repeat every month.
+  [
+    /\b(?:loan|loans|union|insurance|funeral|welfare|savings|pension fund|provident fund|medical aid|club|subscription|subscriptions)\b/,
+    'deduction',
+  ],
+  // Allowances that repeat every month.
+  [
+    /\b(?:allowance|allowances|allow|housing|house|transport|lunch|meal|meals|medical|responsibility|acting|education|utility|utilities|fuel|airtime|talktime|rural|hardship|uniform|risk)\b/,
+    'allowance',
   ],
 ];
 

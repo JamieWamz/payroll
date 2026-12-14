@@ -44,13 +44,23 @@ import {
   lookupKeys,
   previewDigest,
   reportLines,
+  suggestColumns,
   summarizeSheets,
+  type ExistingComponent,
   type ExistingEmployee,
   type ImportState,
   type Preview,
   type ReportLine,
   type RowDecision,
 } from '../modules/workforce/import/prepare.js';
+import {
+  payItemCodeLength,
+  payItemFieldPattern,
+  payItemNameLength,
+  payItemProblems,
+  type PayItemColumn,
+} from '../modules/workforce/import/pay-items.js';
+import { createCompensationComponent } from '../modules/compensation/domain/compensation-component.js';
 import {
   readUpload,
   uploadKind,
@@ -67,7 +77,11 @@ import {
 import { ApiError } from './api-error.js';
 import { appendSuccessfulAuditEvent } from './audit.js';
 import { insertEmployee, insertEmployment } from './company-workforce.js';
-import { insertSalary } from './compensation.js';
+import {
+  insertComponent,
+  insertSalary,
+  requireEmployment,
+} from './compensation.js';
 import {
   employeePayrollDetailsSchema,
   type EmployeePayrollDetails,
@@ -126,6 +140,20 @@ const patchSchema = z
       .array(z.enum(importFieldKeys).nullable())
       .max(importLimits.columns)
       .optional(),
+    // One entry per column: the monthly pay item it fills, or null (ADR 0038).
+    payItems: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['allowance', 'deduction']),
+            code: z.string().trim().min(1).max(payItemCodeLength),
+            name: z.string().trim().min(1).max(payItemNameLength),
+          })
+          .strict()
+          .nullable(),
+      )
+      .max(importLimits.columns)
+      .optional(),
     dateOrder: z.enum(['dmy', 'mdy']).optional(),
     nameOrder: z.enum(['auto', 'surname-first', 'surname-last']).optional(),
     employeeNumberSource: z.enum(['column', 'nrc', 'generate']).optional(),
@@ -154,7 +182,11 @@ const patchSchema = z
               .int()
               .positive()
               .max(importLimits.storedRowsPerSheet),
-            field: z.enum(editableRowFields as [string, ...string[]]),
+            field: z.union([
+              z.enum(editableRowFields as [string, ...string[]]),
+              // A pay item amount, by column.
+              z.string().regex(/^payItem:\d{1,3}$/),
+            ]),
             value: z.string().max(importLimits.fixCharacters).nullable(),
           })
           .strict(),
@@ -176,8 +208,13 @@ const patchSchema = z
               .max(importLimits.storedRowsPerSheet),
             action: z.enum(['skip', 'update']),
             fields: z
-              .array(z.enum(updatableFields))
-              .max(updatableFields.length),
+              .array(
+                z.union([
+                  z.enum(updatableFields),
+                  z.string().regex(payItemFieldPattern).max(64),
+                ]),
+              )
+              .max(updatableFields.length + importLimits.payItemColumns),
           })
           .strict(),
       )
@@ -285,6 +322,30 @@ async function loadMemory(tx: TenantTransaction) {
   );
 }
 
+/** Headings the company imported as monthly pay items before (ADR 0038). */
+async function loadPayItemMemory(tx: TenantTransaction) {
+  const rows = (
+    await tx.query<{
+      header: string;
+      kind: PayItemColumn['kind'];
+      code: string;
+      name: string;
+    }>(
+      `SELECT normalized_header AS header, pay_item_kind AS kind, pay_item_code AS code, pay_item_name AS name
+       FROM app.employee_import_column_memory
+       WHERE company_id = app.current_company_id() AND field = 'payItem'
+       ORDER BY updated_at DESC LIMIT $1`,
+      [importLimits.columnMemoryEntries],
+    )
+  ).rows;
+  return new Map(
+    rows.map((r): [string, PayItemColumn] => [
+      r.header,
+      { kind: r.kind, code: r.code, name: r.name },
+    ]),
+  );
+}
+
 const minorToDecimal = (minor: string) => {
   const digits = minor.padStart(3, '0');
   return `${digits.slice(0, -2).replace(/^0+(?=\d)/, '')}.${digits.slice(-2)}`;
@@ -358,6 +419,28 @@ async function loadExisting(
       ],
     )
   ).rows;
+  // Pay items of each person's current employment, for pay item updates.
+  const components = new Map<string, ExistingComponent[]>();
+  const employmentIds = rows.flatMap((r) =>
+    r.employmentId ? [r.employmentId] : [],
+  );
+  if (employmentIds.length)
+    for (const c of (
+      await tx.query<ExistingComponent & { employmentId: string }>(
+        `SELECT id, employment_id AS "employmentId", kind, code, name,
+           amount_minor_units::text AS amount, starts_on::text AS "startsOn",
+           ends_on::text AS "endsOn", version::text AS version
+         FROM app.compensation_components
+         WHERE company_id = app.current_company_id() AND employment_id = ANY($1::uuid[])
+         ORDER BY starts_on`,
+        [employmentIds],
+      )
+    ).rows) {
+      const { employmentId, ...component } = c;
+      const list = components.get(employmentId) ?? [];
+      list.push({ ...component, amount: minorToDecimal(component.amount) });
+      components.set(employmentId, list);
+    }
   return rows.map((r) => {
     const details = employeePayrollDetailsSchema.safeParse(
       openDetails(keyring, r.details ?? {}),
@@ -392,6 +475,9 @@ async function loadExisting(
         : {}),
       ...(details.success && r.details ? { details: details.data } : {}),
       ...(r.detailsVersion ? { detailsVersion: r.detailsVersion } : {}),
+      ...(r.employmentId && components.has(r.employmentId)
+        ? { components: components.get(r.employmentId)! }
+        : {}),
       ...(r.lastFinalized ? { lastFinalizedPeriodEnd: r.lastFinalized } : {}),
     };
   });
@@ -482,13 +568,20 @@ function applyPatch(
   draft: DraftRecord,
   body: z.infer<typeof patchSchema>,
   memory: ReadonlyMap<string, ImportField>,
+  payItemMemory: ReadonlyMap<string, PayItemColumn>,
 ): ImportState {
   const workbook = draft.workbook!;
   let state: ImportState = draft.state;
   if (body.sheet !== undefined && body.sheet !== state.sheet) {
     if (body.sheet >= workbook.sheets.length)
       throw new ApiError(400, 'That sheet does not exist in this file.');
-    const fresh = defaultState(workbook, memory, body.sheet);
+    const fresh = defaultState(
+      workbook,
+      memory,
+      body.sheet,
+      undefined,
+      payItemMemory,
+    );
     state = {
       ...fresh,
       ...(state.firstPayrollMonth
@@ -500,11 +593,18 @@ function applyPatch(
   if (body.headerRow !== undefined && body.headerRow !== state.headerRow) {
     if (body.headerRow >= workbook.sheets[state.sheet]!.rows.length)
       throw new ApiError(400, 'That row is not in this sheet.');
-    const fresh = defaultState(workbook, memory, state.sheet, body.headerRow);
+    const fresh = defaultState(
+      workbook,
+      memory,
+      state.sheet,
+      body.headerRow,
+      payItemMemory,
+    );
     state = {
       ...state,
       headerRow: body.headerRow,
       mapping: fresh.mapping,
+      payItems: fresh.payItems ?? [],
       fixes: {},
       skips: [],
       decisions: {},
@@ -514,7 +614,47 @@ function applyPatch(
     const chosen = body.mapping.filter((f): f is ImportField => f !== null);
     if (new Set(chosen).size !== chosen.length)
       throw new ApiError(400, 'Each field can be chosen for one column only.');
-    state = { ...state, mapping: body.mapping };
+    const mapping = body.mapping;
+    state = {
+      ...state,
+      mapping,
+      // A column given a field stops being a pay item.
+      ...(body.payItems
+        ? {}
+        : {
+            payItems: (state.payItems ?? []).map((item, column) =>
+              mapping[column] ? null : item,
+            ),
+          }),
+    };
+  }
+  if (body.payItems) {
+    const items = body.payItems.map((item) =>
+      item
+        ? { kind: item.kind, code: item.code.toUpperCase(), name: item.name }
+        : null,
+    );
+    if (items.filter(Boolean).length > importLimits.payItemColumns)
+      throw new ApiError(
+        400,
+        `Choose at most ${importLimits.payItemColumns} pay item columns in one import.`,
+      );
+    state = { ...state, payItems: items };
+  }
+  if (body.payItems || body.mapping) {
+    const items = state.payItems ?? [];
+    if (items.some((item, column) => item && state.mapping[column]))
+      throw new ApiError(
+        400,
+        'A column can fill a field or a pay item, not both.',
+      );
+    const { headers } = suggestColumns(
+      workbook.sheets[state.sheet]!,
+      state.headerRow,
+      memory,
+    );
+    const problems = payItemProblems(items, headers);
+    if (problems.length) throw new ApiError(400, problems.join(' '));
   }
   const fixes: Record<string, string> = { ...state.fixes };
   for (const fix of body.fixes ?? []) {
@@ -528,7 +668,7 @@ function applyPatch(
   for (const decision of body.decisions ?? [])
     decisions[String(decision.row)] = {
       action: decision.action,
-      fields: [...new Set(decision.fields)],
+      fields: [...new Set(decision.fields)] as RowDecision['fields'],
     };
   return {
     ...state,
@@ -631,7 +771,13 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
         true,
         async (tx, principal) => {
           const memory = await loadMemory(tx);
-          const state = defaultState(workbook, memory);
+          const state = defaultState(
+            workbook,
+            memory,
+            undefined,
+            undefined,
+            await loadPayItemMemory(tx),
+          );
           const id = randomUUID();
           const sha = createHash('sha256').update(bytes).digest('hex');
           try {
@@ -726,7 +872,12 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
               'This import was changed in another window. Reload it before continuing.',
             );
           const memory = await loadMemory(tx);
-          const state = applyPatch(draft, body, memory);
+          const state = applyPatch(
+            draft,
+            body,
+            memory,
+            await loadPayItemMemory(tx),
+          );
           const updated = (
             await tx.query<{ revision: number; expiresAt: Date }>(
               `UPDATE app.employee_import_drafts
@@ -839,10 +990,19 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             before: unknown;
           }[] = [];
 
+          // Pay items each person got from this import (ADR 0038), so undo
+          // can tell them from items added later.
+          const newComponents = new Map<string, string[]>();
           for (const create of plan.creates) {
             await insertEmployee(tx, create.employee);
             await insertEmployment(tx, create.employment);
             await insertSalary(tx, create.salary);
+            for (const component of create.components)
+              await insertComponent(tx, component);
+            newComponents.set(
+              create.employee.id,
+              create.components.map((c) => c.id),
+            );
             await tx.query(
               'INSERT INTO app.employee_payroll_details (company_id, employee_id, details) VALUES (app.current_company_id(), $1, $2::jsonb)',
               [
@@ -918,6 +1078,45 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
               });
               before.salary = { id: target.salary.id, endsOn: '' };
               record.newSalaryId = salaryId;
+            }
+            if (update.payItems?.length && target.employment) {
+              const employment = await requireEmployment(
+                tx,
+                target.employment.id,
+              );
+              const ended: { id: string; endsOn: string }[] = [];
+              const added: string[] = [];
+              for (const item of update.payItems) {
+                if (item.replaces) {
+                  const done = await tx.query(
+                    `UPDATE app.compensation_components SET ends_on = $3::date, version = version + 1, updated_at = statement_timestamp()
+                     WHERE company_id = app.current_company_id() AND id = $1 AND version = $2::bigint AND ends_on IS NULL`,
+                    [
+                      item.replaces.id,
+                      item.replaces.version,
+                      dayBefore(item.startsOn),
+                    ],
+                  );
+                  if (!done.rowCount)
+                    throw new ApiError(
+                      409,
+                      'Something changed since you reviewed. Check the preview again.',
+                    );
+                  ended.push({ id: item.replaces.id, endsOn: '' });
+                }
+                const component = createCompensationComponent(employment, {
+                  id: randomUUID(),
+                  amount: item.amount,
+                  code: item.code,
+                  kind: item.kind,
+                  name: item.name,
+                  startsOn: item.startsOn,
+                });
+                await insertComponent(tx, component);
+                added.push(component.id);
+              }
+              if (ended.length) before.components = ended;
+              newComponents.set(target.id, added);
             }
             if (update.details) {
               await tx.query(
@@ -1013,6 +1212,17 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
               )
             ).rows.map((r) => [r.id, r.version]),
           );
+          const endedOf = (before: unknown) =>
+            (before as { components?: { id: string }[] } | null)?.components ??
+            [];
+          const endedComponentVersions = new Map(
+            (
+              await tx.query<{ id: string; version: string }>(
+                'SELECT id, version::text AS version FROM app.compensation_components WHERE company_id = app.current_company_id() AND id = ANY($1::uuid[])',
+                [items.flatMap((i) => endedOf(i.before).map((c) => c.id))],
+              )
+            ).rows.map((r) => [r.id, r.version]),
+          );
 
           const lines: ReportLine[] = reportLines(preview);
           await tx.query(
@@ -1039,7 +1249,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
           for (const item of items) {
             const v = versions.find((r) => r.id === item.employeeId)!;
             const extra = written.get(item.employeeId) ?? {};
-            const record: Record<string, string> = {
+            const record: Record<string, unknown> = {
               employeeVersion: v.employeeVersion,
               detailsVersion: String(v.detailsVersion ?? 0),
               ...(item.action === 'created'
@@ -1058,6 +1268,17 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
                 .salary!.id;
               record.endedSalaryVersion = endedVersions.get(endedId)!;
             }
+            // Pay items (ADR 0038): undo removes the ones this import added
+            // and reopens the ones it ended, if nobody changed them since.
+            const added = newComponents.get(item.employeeId) ?? [];
+            if (added.length)
+              record.components = added.map((id) => ({ id, version: '1' }));
+            const ended = endedOf(item.before);
+            if (ended.length)
+              record.endedComponents = ended.map((c) => ({
+                id: c.id,
+                version: endedComponentVersions.get(c.id)!,
+              }));
             await tx.query(
               `INSERT INTO app.employee_import_batch_items
              (company_id, batch_id, employee_id, row_number, action, employee_number, written, before)
@@ -1087,10 +1308,40 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
            WHERE EXISTS (SELECT 1 FROM app.employee_import_column_memory WHERE company_id = app.current_company_id() AND normalized_header = $1::text)
               OR (SELECT count(*) FROM app.employee_import_column_memory WHERE company_id = app.current_company_id()) < $4::int
            ON CONFLICT (company_id, normalized_header)
-           DO UPDATE SET field = EXCLUDED.field, updated_by_membership_id = EXCLUDED.updated_by_membership_id, updated_at = statement_timestamp()`,
+           DO UPDATE SET field = EXCLUDED.field, pay_item_kind = NULL, pay_item_code = NULL, pay_item_name = NULL,
+             updated_by_membership_id = EXCLUDED.updated_by_membership_id, updated_at = statement_timestamp()`,
               [
                 header.slice(0, 200),
                 field,
+                principal.membershipId,
+                importLimits.columnMemoryEntries,
+              ],
+            );
+          // …and heading → pay item choices (ADR 0038).
+          const payItemHeaders = preview.columns.flatMap((c) =>
+            c.payItem && c.header
+              ? [[normalizeHeader(c.header), c.payItem] as const]
+              : [],
+          );
+          for (const [header, item] of payItemHeaders.slice(
+            0,
+            importLimits.payItemColumns,
+          ))
+            await tx.query(
+              `INSERT INTO app.employee_import_column_memory
+                 (company_id, normalized_header, field, pay_item_kind, pay_item_code, pay_item_name, updated_by_membership_id)
+           SELECT app.current_company_id(), $1::text, 'payItem', $2::text, $3::text, $4::text, $5::uuid
+           WHERE EXISTS (SELECT 1 FROM app.employee_import_column_memory WHERE company_id = app.current_company_id() AND normalized_header = $1::text)
+              OR (SELECT count(*) FROM app.employee_import_column_memory WHERE company_id = app.current_company_id()) < $6::int
+           ON CONFLICT (company_id, normalized_header)
+           DO UPDATE SET field = 'payItem', pay_item_kind = EXCLUDED.pay_item_kind, pay_item_code = EXCLUDED.pay_item_code,
+             pay_item_name = EXCLUDED.pay_item_name, updated_by_membership_id = EXCLUDED.updated_by_membership_id,
+             updated_at = statement_timestamp()`,
+              [
+                header.slice(0, 200),
+                item.kind,
+                item.code,
+                item.name,
                 principal.membershipId,
                 importLimits.columnMemoryEntries,
               ],

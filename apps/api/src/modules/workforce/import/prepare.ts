@@ -5,6 +5,10 @@ import {
   type EmployeePayrollDetails,
 } from '../../../routes/payroll-details.js';
 import { DomainError } from '../../../shared/domain/domain-error.js';
+import {
+  createCompensationComponent,
+  type CompensationComponent,
+} from '../../compensation/domain/compensation-component.js';
 import { createSalary, type Salary } from '../../compensation/domain/salary.js';
 import {
   createEmployee,
@@ -33,6 +37,7 @@ import {
 } from './cleaning.js';
 import {
   isKnownHeader,
+  normalizeHeader,
   suggestMapping,
   type ColumnNote,
   type ColumnSuggestion,
@@ -46,6 +51,19 @@ import {
 } from './fields.js';
 import { importLimits } from './limits.js';
 import {
+  codeFromHeader,
+  fromNgwee,
+  nameFromHeader,
+  parsePayItemField,
+  payItemField,
+  toNgwee,
+  uniqueCodes,
+  type PayItemColumn,
+  type PayItemField,
+  type PayItemKind,
+  type RowPayItem,
+} from './pay-items.js';
+import {
   columnLetter,
   type ParsedSheet,
   type ParsedWorkbook,
@@ -54,9 +72,12 @@ import {
 
 export type EmployeeNumberSource = 'column' | 'nrc' | 'generate';
 
+/** A field an import can update on an existing employee, pay items included. */
+export type DecisionField = UpdatableField | PayItemField;
+
 export interface RowDecision {
   readonly action: 'skip' | 'update';
-  readonly fields: readonly UpdatableField[];
+  readonly fields: readonly DecisionField[];
 }
 
 export interface ImportState {
@@ -64,6 +85,11 @@ export interface ImportState {
   readonly headerRow: number;
   /** One entry per column: the field it fills, or null when not imported. */
   readonly mapping: readonly (ImportField | null)[];
+  /**
+   * One entry per column: the monthly pay item it fills, or null (ADR 0038).
+   * Missing in drafts saved before pay items existed.
+   */
+  readonly payItems?: readonly (PayItemColumn | null)[];
   readonly dateOrder?: DateOrder;
   readonly nameOrder: NameOrder;
   readonly employeeNumberSource: EmployeeNumberSource;
@@ -110,12 +136,27 @@ export const editableRowFields: readonly RowField[] = [
 
 export interface RowIssue {
   readonly field?: RowField;
+  /** The pay item column, for problems with a pay item amount. */
+  readonly column?: number;
   readonly severity: 'error' | 'warning';
   readonly message: string;
 }
 
 export interface RowChange extends CellChange {
   readonly field?: RowField;
+  readonly column?: number;
+}
+
+/** A pay item an existing employee already has. */
+export interface ExistingComponent {
+  readonly id: string;
+  readonly kind: PayItemKind;
+  readonly code: string;
+  readonly name: string;
+  readonly amount: string;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+  readonly version: string;
 }
 
 export interface ExistingEmployee {
@@ -140,12 +181,14 @@ export interface ExistingEmployee {
   };
   readonly details?: EmployeePayrollDetails;
   readonly detailsVersion?: number;
+  /** Pay items of the current employment. */
+  readonly components?: readonly ExistingComponent[];
   /** Last end date of any finalized payroll period that included this person. */
   readonly lastFinalizedPeriodEnd?: string;
 }
 
 export interface FieldDiff {
-  readonly field: UpdatableField;
+  readonly field: DecisionField;
   readonly label: string;
   readonly current: string;
   readonly incoming: string;
@@ -171,9 +214,12 @@ export interface PreviewRow {
   readonly skipReason?: 'user' | 'total-row' | 'existing';
   readonly values: Partial<Record<RowField, string>>;
   readonly display: Partial<Record<RowField, string>>;
+  /** Monthly pay items for this person, amounts more than zero only. */
+  readonly payItems: readonly RowPayItem[];
   readonly issues: readonly RowIssue[];
   readonly changes: readonly RowChange[];
-  readonly edited: readonly RowField[];
+  /** Edited fields; `payItem:<column>` for an edited pay item amount. */
+  readonly edited: readonly string[];
   readonly match?: RowMatch;
 }
 
@@ -199,6 +245,8 @@ export interface PreviewColumn {
   readonly letter: string;
   readonly header: string;
   readonly field: ImportField | null;
+  /** The monthly pay item this column fills, if chosen. */
+  readonly payItem?: PayItemColumn;
   readonly suggestion?: ColumnSuggestion;
   readonly note?: ColumnNote;
   readonly samples: readonly string[];
@@ -380,13 +428,46 @@ export function suggestColumns(
   return { headers, ...first, samples };
 }
 
+/**
+ * Suggested pay items: what the company chose for the same heading before,
+ * otherwise columns that look like monthly allowances or deductions.
+ */
+export function suggestPayItems(
+  headers: readonly string[],
+  suggestions: readonly (ColumnSuggestion | undefined)[],
+  notes: readonly (ColumnNote | undefined)[],
+  payItemMemory: ReadonlyMap<string, PayItemColumn>,
+): (PayItemColumn | null)[] {
+  let count = 0;
+  return uniqueCodes(
+    headers.map((header, column): PayItemColumn | null => {
+      if (suggestions[column] || !header) return null;
+      const note = notes[column];
+      const remembered = payItemMemory.get(normalizeHeader(header));
+      const item =
+        remembered ??
+        (note === 'allowance' || note === 'deduction'
+          ? {
+              kind: note,
+              code: codeFromHeader(header),
+              name: nameFromHeader(header),
+            }
+          : null);
+      if (!item || count >= importLimits.payItemColumns) return null;
+      count++;
+      return item;
+    }),
+  );
+}
+
 export function defaultState(
   workbook: ParsedWorkbook,
   memory: ReadonlyMap<string, ImportField>,
   sheet = suggestSheet(summarizeSheets(workbook)),
   headerRow = detectHeaderRow(workbook.sheets[sheet]!).row,
+  payItemMemory: ReadonlyMap<string, PayItemColumn> = new Map(),
 ): ImportState {
-  const { suggestions } = suggestColumns(
+  const { headers, suggestions, notes } = suggestColumns(
     workbook.sheets[sheet]!,
     headerRow,
     memory,
@@ -395,6 +476,7 @@ export function defaultState(
     sheet,
     headerRow,
     mapping: suggestions.map((s) => s?.field ?? null),
+    payItems: suggestPayItems(headers, suggestions, notes, payItemMemory),
     nameOrder: 'auto',
     employeeNumberSource: 'column',
     opening: {
@@ -432,12 +514,16 @@ const isZeroAmount = (value: string) => /^0+(?:\.0+)?$/.test(value);
 interface WorkingRow {
   row: number;
   values: Partial<Record<RowField, string>>;
+  payItems: RowPayItem[];
   issues: RowIssue[];
   changes: RowChange[];
-  edited: RowField[];
+  edited: string[];
   numeric: Set<RowField>;
   skipReason?: 'user' | 'total-row';
 }
+
+/** The fix and "edited" key for a pay item amount in one column. */
+export const payItemFixKey = (column: number) => `payItem:${column}`;
 
 export interface PrepareInput {
   readonly workbook: ParsedWorkbook;
@@ -464,15 +550,29 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
     state.headerRow,
     input.memory,
   );
-  const columns: PreviewColumn[] = headers.map((header, index) => ({
-    index,
-    letter: columnLetter(index),
-    header,
-    field: state.mapping[index] ?? null,
-    ...(suggestions[index] ? { suggestion: suggestions[index] } : {}),
-    ...(notes[index] ? { note: notes[index] } : {}),
-    samples: (samples[index] ?? []).slice(0, 3).map(display),
-  }));
+  // A column filling a field is never also a pay item.
+  const payItemOf = (column: number) =>
+    state.mapping[column] ? null : (state.payItems?.[column] ?? null);
+  const columns: PreviewColumn[] = headers.map((header, index) => {
+    const payItem = payItemOf(index);
+    return {
+      index,
+      letter: columnLetter(index),
+      header,
+      field: state.mapping[index] ?? null,
+      ...(payItem ? { payItem } : {}),
+      ...(suggestions[index] ? { suggestion: suggestions[index] } : {}),
+      ...(notes[index] ? { note: notes[index] } : {}),
+      samples: (samples[index] ?? []).slice(0, 3).map(display),
+    };
+  });
+  const payItemColumns = columns.flatMap((c) =>
+    c.payItem ? [{ column: c.index, item: c.payItem }] : [],
+  );
+  // The old system's gross, to check that no allowance column was missed.
+  const grossColumn = columns.find(
+    (c) => c.note === 'gross' && !c.field && !c.payItem,
+  )?.index;
   const columnOf = new Map<ImportField, number>();
   state.mapping.forEach((field, column) => {
     if (field && !columnOf.has(field)) columnOf.set(field, column);
@@ -562,6 +662,7 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
     const working: WorkingRow = {
       row,
       values: {},
+      payItems: [],
       issues: [],
       changes: [],
       edited: [],
@@ -706,6 +807,44 @@ export function cleanSheet(input: PrepareInput): CleanedSheet {
           severity: 'warning',
           message: 'PAYE paid is more than taxable income. Check both amounts.',
         });
+    }
+
+    // Monthly pay items (ADR 0038). A blank or zero means this person
+    // doesn't get the item; amounts are never rounded.
+    for (const { column, item } of payItemColumns) {
+      const key = payItemFixKey(column);
+      const fix = state.fixes[`${row}:${key}`];
+      if (fix !== undefined) working.edited.push(key);
+      const cleaned = cleanMoney(
+        fix === undefined ? cells[column] : fix === '' ? null : { v: fix },
+        { allowZero: true },
+      );
+      working.changes.push(...cleaned.changes.map((c) => ({ ...c, column })));
+      working.issues.push(...cleaned.issues.map((i) => ({ ...i, column })));
+      if (cleaned.value !== undefined && !isZeroAmount(cleaned.value))
+        working.payItems.push({
+          column,
+          kind: item.kind,
+          code: item.code,
+          name: item.name,
+          amount: cleaned.value,
+          display: displayZmw(cleaned.value),
+        });
+    }
+    if (grossColumn !== undefined && working.values.salary) {
+      const gross = cleanMoney(cells[grossColumn], { allowZero: true });
+      if (gross.value !== undefined && !gross.issues.length) {
+        const imported =
+          toNgwee(working.values.salary) +
+          working.payItems
+            .filter((p) => p.kind === 'allowance')
+            .reduce((sum, p) => sum + toNgwee(p.amount), 0n);
+        if (imported !== toNgwee(gross.value))
+          working.issues.push({
+            severity: 'warning',
+            message: `Gross pay in your file is ${displayZmw(gross.value)}, but basic salary and the allowances being imported come to ${displayZmw(fromNgwee(imported))}. Check whether an allowance column is missing, or whether this month's gross included a one-off amount.`,
+          });
+      }
     }
 
     // Domain-level checks with friendly wording.
@@ -986,6 +1125,56 @@ function updateBlock(
   return undefined;
 }
 
+/** The person's current (open) pay item with this kind and code. */
+function openComponent(
+  existing: ExistingEmployee,
+  kind: PayItemKind,
+  code: string,
+): ExistingComponent | undefined {
+  return existing.components?.find(
+    (c) => c.kind === kind && c.code === code && c.endsOn === null,
+  );
+}
+
+/** Why a pay item can't be added or changed from the first payroll month. */
+function payItemBlock(
+  existing: ExistingEmployee,
+  item: RowPayItem,
+  state: ImportState,
+): string | undefined {
+  if (existing.status !== 'active') return 'This employee is archived.';
+  if (!state.firstPayrollMonth) return 'Choose your first payroll month first.';
+  const start = `${state.firstPayrollMonth}-01`;
+  if (!existing.employment || existing.employment.endsOn !== null)
+    return 'This employee has no current employment.';
+  const sameItem = (existing.components ?? []).filter(
+    (c) => c.kind === item.kind && c.code === item.code,
+  );
+  if (sameItem.some((c) => c.startsOn >= start))
+    return 'This pay item already changes in or after your first payroll month.';
+  if (sameItem.some((c) => c.endsOn !== null && c.endsOn >= start))
+    return 'This pay item already has an end date in or after your first payroll month.';
+  if (
+    existing.lastFinalizedPeriodEnd &&
+    existing.lastFinalizedPeriodEnd >= start
+  )
+    return 'Payroll is already finalized for that month.';
+  return undefined;
+}
+
+/** A readable name for a field an existing employee's update may touch. */
+function decisionLabel(
+  field: DecisionField,
+  payItems: readonly RowPayItem[],
+): string {
+  const item = parsePayItemField(field);
+  if (!item) return fieldLabel(field);
+  return (
+    payItems.find((p) => p.kind === item.kind && p.code === item.code)?.name ??
+    item.code
+  );
+}
+
 /** Applies existing-employee matches and decisions, producing the preview. */
 export function buildPreview(
   cleaned: CleanedSheet,
@@ -1022,6 +1211,7 @@ export function buildPreview(
           showValue(field as RowField, value!),
         ]),
       ),
+      payItems: working.payItems,
       issues,
       changes: working.changes,
       edited: working.edited,
@@ -1117,6 +1307,24 @@ export function buildPreview(
         ...(block ? { reason: block } : {}),
       });
     }
+    // Pay items: add one the person doesn't have, or change its amount from
+    // the first payroll month. A blank or zero never stops an existing one.
+    for (const item of working.payItems) {
+      const field = payItemField(item.kind, item.code);
+      const current = openComponent(match.employee, item.kind, item.code);
+      if (current?.amount === item.amount) continue;
+      const block = payItemBlock(match.employee, item, state);
+      fields.push({
+        field,
+        label: item.name,
+        current: current ? displayZmw(current.amount) : '(none)',
+        incoming: item.display,
+        selected:
+          decision.action === 'update' && decision.fields.includes(field),
+        updatable: !block,
+        ...(block ? { reason: block } : {}),
+      });
+    }
     const rowMatch: RowMatch = {
       employeeId: match.employee.id,
       employeeNumber: match.employee.employeeNumber,
@@ -1140,25 +1348,41 @@ export function buildPreview(
       });
     for (const field of decision.fields) {
       const diff = fields.find((f) => f.field === field);
+      // Pay item problems carry no row field: they belong to the decision.
+      const at = parsePayItemField(field) ? {} : { field: field as RowField };
       if (!diff)
         issues.push({
-          field,
+          ...at,
           severity: 'error',
-          message: `${fieldLabel(field)} has no change to apply.`,
+          message: `${decisionLabel(field, working.payItems)} has no change to apply.`,
         });
       else if (!diff.updatable)
         issues.push({
-          field,
+          ...at,
           severity: 'error',
           message: `${diff.label} can't be updated: ${diff.reason}`,
         });
     }
-    const relevant = issues.filter(
-      (i) =>
+    // A problem matters only if it touches something being updated.
+    const decisionOf = (i: RowIssue): string | undefined => {
+      if (i.field) return i.field;
+      if (i.column === undefined) return undefined;
+      const item = working.payItems.find((p) => p.column === i.column);
+      const chosen = state.payItems?.[i.column];
+      return item
+        ? payItemField(item.kind, item.code)
+        : chosen
+          ? payItemField(chosen.kind, chosen.code)
+          : undefined;
+    };
+    const relevant = issues.filter((i) => {
+      const touched = decisionOf(i);
+      return (
         i.severity === 'warning' ||
-        !i.field ||
-        (decision.fields as readonly string[]).includes(i.field),
-    );
+        touched === undefined ||
+        (decision.fields as readonly string[]).includes(touched)
+      );
+    });
     return {
       ...view(
         relevant.some((i) => i.severity === 'error')
@@ -1239,11 +1463,16 @@ export function previewDigest(input: {
       e.salary?.version ?? '',
       e.detailsVersion ?? 0,
       e.lastFinalizedPeriodEnd ?? '',
+      (e.components ?? [])
+        .map((c) => `${c.id}:${c.version}`)
+        .sort()
+        .join(','),
     ]);
   const outcome = input.preview.rows.map((r) => [
     r.row,
     r.status,
     r.values,
+    r.payItems.map((p) => [p.column, p.kind, p.code, p.name, p.amount]),
     r.match?.fields.filter((f) => f.selected).map((f) => f.field) ?? [],
   ]);
   return createHash('sha256')
@@ -1264,15 +1493,28 @@ export interface CreatePlan {
   readonly employee: Readonly<Employee>;
   readonly employment: Readonly<Employment>;
   readonly salary: Readonly<Salary>;
+  readonly components: readonly Readonly<CompensationComponent>[];
   readonly details: EmployeePayrollDetails;
+}
+
+/** A pay item added to, or changed for, an existing employee. */
+export interface PayItemUpdate {
+  readonly kind: PayItemKind;
+  readonly code: string;
+  readonly name: string;
+  readonly amount: string;
+  readonly startsOn: string;
+  /** The open item it replaces, ended the day before `startsOn`. */
+  readonly replaces?: { readonly id: string; readonly version: string };
 }
 
 export interface UpdatePlan {
   readonly row: number;
   readonly existing: ExistingEmployee;
-  readonly fields: readonly UpdatableField[];
+  readonly fields: readonly DecisionField[];
   readonly names?: { readonly givenName: string; readonly familyName: string };
   readonly salary?: { readonly amount: string; readonly startsOn: string };
+  readonly payItems?: readonly PayItemUpdate[];
   readonly details?: EmployeePayrollDetails;
 }
 
@@ -1342,16 +1584,29 @@ export function buildCommitPlan(
         positionTitle: v.positionTitle!,
         startsOn: v.startsOn!,
       });
+      const startsOn = v.startsOn! > month.start ? v.startsOn! : month.start;
       const salary = createSalary(employment, {
         id: randomUUID(),
         amount: v.salary!,
-        startsOn: v.startsOn! > month.start ? v.startsOn! : month.start,
+        startsOn,
       });
+      // Pay items start with the salary (ADR 0038).
+      const components = row.payItems.map((item) =>
+        createCompensationComponent(employment, {
+          id: randomUUID(),
+          amount: item.amount,
+          code: item.code,
+          kind: item.kind,
+          name: item.name,
+          startsOn,
+        }),
+      );
       plan.creates.push({
         row: row.row,
         employee,
         employment,
         salary,
+        components,
         details: detailsFrom(v, {}, preview.openingAsOf),
       });
     } else if (row.status === 'update' && row.match) {
@@ -1359,15 +1614,35 @@ export function buildCommitPlan(
       const fields = row.match.fields
         .filter((f) => f.selected)
         .map((f) => f.field);
-      const pick = (field: UpdatableField) => fields.includes(field);
+      const pick = (field: DecisionField) => fields.includes(field);
       const detailValues: Partial<Record<RowField, string>> = {};
       for (const field of fields)
         if (
           field !== 'givenName' &&
           field !== 'familyName' &&
-          field !== 'salary'
+          field !== 'salary' &&
+          !parsePayItemField(field)
         )
-          detailValues[field] = v[field]!;
+          detailValues[field as RowField] = v[field as RowField]!;
+      const payItemStart =
+        target.employment && target.employment.startsOn > month.start
+          ? target.employment.startsOn
+          : month.start;
+      const payItems: PayItemUpdate[] = row.payItems
+        .filter((item) => pick(payItemField(item.kind, item.code)))
+        .map((item) => {
+          const replaces = openComponent(target, item.kind, item.code);
+          return {
+            kind: item.kind,
+            code: item.code,
+            name: item.name,
+            amount: item.amount,
+            startsOn: payItemStart,
+            ...(replaces
+              ? { replaces: { id: replaces.id, version: replaces.version } }
+              : {}),
+          };
+        });
       const touchesOpening =
         pick('openingTaxableIncome') || pick('openingPaye');
       if (touchesOpening) {
@@ -1396,6 +1671,7 @@ export function buildCommitPlan(
         ...(pick('salary')
           ? { salary: { amount: v.salary!, startsOn: month.start } }
           : {}),
+        ...(payItems.length ? { payItems } : {}),
         ...(touchesDetails
           ? {
               details: detailsFrom(
@@ -1459,7 +1735,13 @@ export function reportLines(preview: Preview): ReportLine[] {
             .join('; ')
         : row.status === 'skip'
           ? skipReasonText[row.skipReason ?? 'user']
-          : '';
+          : row.payItems.length
+            ? `Pay items: ${row.payItems.map((p) => `${p.name} ${p.display}`).join('; ')}`
+            : '';
+    const columnName = (column: number) =>
+      preview.columns[column]?.payItem?.name ??
+      preview.columns[column]?.header ??
+      `Column ${column + 1}`;
     return {
       row: row.row,
       employeeNumber: row.match?.employeeNumber ?? v.employeeNumber ?? '',
@@ -1472,7 +1754,9 @@ export function reportLines(preview: Preview): ReportLine[] {
         .map((c) =>
           c.field
             ? `${fieldLabel(c.field)}: ${describeChange(c)}`
-            : describeChange(c),
+            : c.column !== undefined
+              ? `${columnName(c.column)}: ${describeChange(c)}`
+              : describeChange(c),
         )
         .join('; '),
     };

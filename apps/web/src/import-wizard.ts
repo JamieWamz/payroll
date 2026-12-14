@@ -31,21 +31,43 @@ export interface FieldDefinition {
   group: 'person' | 'job' | 'statutory' | 'bank' | 'opening';
 }
 
+export type PayItemKind = 'allowance' | 'deduction';
+
+/** A column imported as a monthly pay item (ADR 0038). */
+export interface PayItemColumn {
+  kind: PayItemKind;
+  code: string;
+  name: string;
+}
+
+/** One person's amount for a pay item column. */
+export interface RowPayItem extends PayItemColumn {
+  column: number;
+  amount: string;
+  display: string;
+}
+
+/** A field an update may touch: a row field or `payItem:<kind>:<code>`. */
+export type DecisionField = RowField | `payItem:${PayItemKind}:${string}`;
+
 export interface RowIssue {
   field?: RowField;
+  /** The pay item column, for a problem with a pay item amount. */
+  column?: number;
   severity: 'error' | 'warning';
   message: string;
 }
 
 export interface RowChange {
   field?: RowField;
+  column?: number;
   from: string;
   to: string;
   rule: string;
 }
 
 export interface FieldDiff {
-  field: RowField;
+  field: DecisionField;
   label: string;
   current: string;
   incoming: string;
@@ -60,9 +82,11 @@ export interface PreviewRow {
   skipReason?: 'user' | 'total-row' | 'existing';
   values: Partial<Record<RowField, string>>;
   display: Partial<Record<RowField, string>>;
+  payItems: RowPayItem[];
   issues: RowIssue[];
   changes: RowChange[];
-  edited: RowField[];
+  /** Edited fields, and `payItem:<column>` for pay item amounts. */
+  edited: string[];
   match?: {
     employeeId: string;
     employeeNumber: string;
@@ -78,12 +102,21 @@ export interface PreviewColumn {
   letter: string;
   header: string;
   field: ImportField | null;
+  payItem?: PayItemColumn;
   suggestion?: {
     field: ImportField;
     confidence: 'high' | 'medium' | 'low';
     reason: 'saved' | 'exact' | 'similar' | 'typo' | 'content';
   };
-  note?: 'gross' | 'net' | 'allowance' | 'deduction-amount' | 'row-number';
+  note?:
+    | 'gross'
+    | 'net'
+    | 'total'
+    | 'allowance'
+    | 'deduction'
+    | 'varies'
+    | 'deduction-amount'
+    | 'row-number';
   samples: string[];
 }
 
@@ -105,6 +138,7 @@ export interface ImportState {
   sheet: number;
   headerRow: number;
   mapping: (ImportField | null)[];
+  payItems?: (PayItemColumn | null)[];
   dateOrder?: 'dmy' | 'mdy';
   nameOrder: 'auto' | 'surname-first' | 'surname-last';
   employeeNumberSource: 'column' | 'nrc' | 'generate';
@@ -115,7 +149,10 @@ export interface ImportState {
   };
   fixes: Record<string, string>;
   skips: number[];
-  decisions: Record<string, { action: 'skip' | 'update'; fields: RowField[] }>;
+  decisions: Record<
+    string,
+    { action: 'skip' | 'update'; fields: DecisionField[] }
+  >;
 }
 
 export interface Draft {
@@ -171,14 +208,20 @@ export interface DraftPatch {
   sheet?: number;
   headerRow?: number;
   mapping?: (ImportField | null)[];
+  payItems?: (PayItemColumn | null)[];
   dateOrder?: 'dmy' | 'mdy';
   nameOrder?: ImportState['nameOrder'];
   employeeNumberSource?: ImportState['employeeNumberSource'];
   firstPayrollMonth?: string;
   opening?: ImportState['opening'];
-  fixes?: { row: number; field: RowField; value: string | null }[];
+  /** `field` is a row field, or `payItem:<column>` for a pay item amount. */
+  fixes?: { row: number; field: string; value: string | null }[];
   skips?: number[];
-  decisions?: { row: number; action: 'skip' | 'update'; fields: RowField[] }[];
+  decisions?: {
+    row: number;
+    action: 'skip' | 'update';
+    fields: DecisionField[];
+  }[];
 }
 
 export type WizardStep =
@@ -226,12 +269,17 @@ export const noteText: Readonly<
   Record<NonNullable<PreviewColumn['note']>, string>
 > = {
   gross:
-    'Gross pay includes allowances. Choose your basic salary column instead.',
+    'Gross pay includes allowances, so it is not imported. We use it to check that no allowance column is missed.',
   net: 'Net pay is calculated by ZamPayroll, so it is not imported.',
+  total: 'A total or a balance, so it is not imported.',
   allowance:
-    'Allowances are not imported yet. Add them in each employee profile.',
+    'Looks like an allowance paid every month. Choose "Monthly allowance" to import it.',
+  deduction:
+    'Looks like a deduction taken every month. Choose "Monthly deduction" to import it.',
+  varies:
+    'Changes from month to month, so it is not imported. Add it as a one-off amount in each payroll.',
   'deduction-amount':
-    'Monthly deduction amounts are calculated by ZamPayroll, so they are not imported.',
+    'PAYE, NAPSA and NHIMA are worked out by ZamPayroll, so they are not imported.',
   'row-number': 'A row count, not an employee number, so it is not imported.',
 };
 
@@ -377,3 +425,29 @@ export function dateLabel(iso: string): string {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)));
 }
+
+/** The fix and "edited" key for a pay item amount in one column. */
+export const payItemFixKey = (column: number) => `payItem:${column}`;
+
+/** "Housing Allow." → HOUSING_ALLOW, as the API derives codes. */
+export function codeFromHeader(header: string): string {
+  const words = header
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+  let code = '';
+  for (const word of words) {
+    const next = code ? `${code}_${word}` : word;
+    if (next.length > 32) break;
+    code = next;
+  }
+  return code || (words[0] ?? '').slice(0, 32) || 'PAY_ITEM';
+}
+
+/** What each kind of pay item is called on screen. */
+export const payItemKindLabel: Readonly<Record<PayItemKind, string>> = {
+  allowance: 'Monthly allowance',
+  deduction: 'Monthly deduction',
+};
