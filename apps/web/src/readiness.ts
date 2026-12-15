@@ -15,6 +15,8 @@ export interface OverviewData {
 
 export interface SetupData {
   steps: { id: string; title: string; complete: boolean }[];
+  /** Allowances people get that no verified rules give a treatment (ADR 0038). */
+  counts?: { unclassified?: number };
 }
 
 export interface Period {
@@ -158,13 +160,16 @@ export function readinessChecks(
         }),
   });
   const rulesReady = step('rules') ?? overview.counts.verifiedRules > 0;
+  const unclassified = setup?.counts?.unclassified ?? 0;
   checks.push({
     id: 'rules',
     label: 'Statutory rules',
     status: rulesReady ? 'ready' : 'todo',
     detail: rulesReady
       ? 'Verified PAYE, NAPSA and NHIMA rules cover your pay schedule.'
-      : 'No verified statutory rules cover your pay schedule yet.',
+      : unclassified > 0 && overview.counts.verifiedRules > 0
+        ? `${unclassified} ${unclassified === 1 ? 'allowance needs' : 'allowances need'} a PAYE, NAPSA and NHIMA treatment.`
+        : 'No verified statutory rules cover your pay schedule yet.',
     ...(rulesReady || !can('statutory.view')
       ? {}
       : { fix: { label: 'Review rules', page: 'Statutory rules' as const } }),

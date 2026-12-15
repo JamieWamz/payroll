@@ -404,6 +404,15 @@ export async function prepareInputs(
   const method = await loadProrationMethod(tx);
   const additional = p.kind === 'off_cycle';
   const month = calendarMonth(p.period.startsOn);
+  // Every earning code needs its PAYE, NAPSA and NHIMA treatment in the
+  // pinned rules (ADR 0011). Say which ones lack it, by name, instead of the
+  // calculator's generic refusal (ADR 0038).
+  const treatments =
+    (
+      run.statutoryConfiguration.parameters as {
+        componentTreatments?: Readonly<Record<string, unknown>>;
+      }
+    ).componentTreatments ?? {};
   const inputs: PreparedInput[] = [];
   for (const chunk of inChunks(run.employeeIds)) {
     // An additional run pays anyone employed during its month, including a
@@ -415,10 +424,45 @@ export async function prepareInputs(
       year,
       p.id,
     );
+    await refuseUnclassifiedEarnings(sources);
     for (const employeeId of chunk)
       inputs.push(prepareInput(employeeId, sources));
   }
   return inputs;
+
+  async function refuseUnclassifiedEarnings(
+    sources: Awaited<ReturnType<typeof loadPreparationSources>>,
+  ) {
+    const missing = new Set<string>();
+    for (const rows of sources.components.values())
+      for (const c of rows)
+        if (c.kind === 'earning' && !Object.hasOwn(treatments, c.code))
+          missing.add(c.code);
+    for (const rows of sources.payInputs.values())
+      for (const i of rows)
+        if (i.kind === 'earning' && !Object.hasOwn(treatments, i.code))
+          missing.add(i.code);
+    if (!missing.size) return;
+    const codes = [...missing].sort();
+    // Only on this refusal: the names people know them by.
+    const names = new Map(
+      (
+        await tx.query<{ code: string; name: string }>(
+          `SELECT DISTINCT ON (code) code, name FROM app.compensation_components
+           WHERE company_id = app.current_company_id() AND kind = 'allowance' AND code = ANY($1::text[])
+           ORDER BY code, starts_on DESC`,
+          [codes],
+        )
+      ).rows.map((r) => [r.code, r.name]),
+    );
+    const listed = codes.map((code) =>
+      names.has(code) ? `${names.get(code)} (${code})` : code,
+    );
+    throw new ApiError(
+      400,
+      `${listed.join(', ')} ${listed.length === 1 ? 'has' : 'have'} no PAYE, NAPSA and NHIMA treatment in the rules ${run.statutoryConfigurationVersion}, so this payroll can't be calculated. In Statutory rules, start a new version from these rules, choose the treatment and verify it. Then cancel this payroll and start it again with the new rules.`,
+    );
+  }
 
   // The checks run per employee in selection order, exactly as when each
   // employee was read on its own, so the first problem reported is the same.

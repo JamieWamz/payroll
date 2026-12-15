@@ -201,4 +201,43 @@ describe('statutory configuration evidence', () => {
       assertStatutoryConfigurationSchedule(company.id, [first, foreign]),
     ).toThrowError(expect.objectContaining({ code: 'TENANT_SCOPE_MISMATCH' }));
   });
+
+  it('lets a verified version replace a retired one from a month (ADR 0039)', () => {
+    const company = createCompany({
+      code: 'statutory-company',
+      id: companyId,
+      name: 'Statutory Company',
+    });
+    const retired = retireStatutoryConfiguration(
+      verifyStatutoryConfiguration(
+        createDraft(),
+        membershipId,
+        '2026-09-04T10:30:00.000Z',
+      ),
+    );
+    const successor = verifyStatutoryConfiguration(
+      createDraft({
+        effectiveFrom: '2026-12-01',
+        effectiveTo: '2026-12-31',
+        id: secondConfigurationId,
+        version: 'ZM-2026.2',
+      }),
+      membershipId,
+      '2026-12-14T10:31:00.000Z',
+    );
+    expect(() =>
+      assertStatutoryConfigurationSchedule(company.id, [retired, successor]),
+    ).not.toThrow();
+    // Two verified versions still never cover the same day.
+    const unretired = verifyStatutoryConfiguration(
+      createDraft(),
+      membershipId,
+      '2026-09-04T10:30:00.000Z',
+    );
+    expect(() =>
+      assertStatutoryConfigurationSchedule(company.id, [unretired, successor]),
+    ).toThrowError(
+      expect.objectContaining({ code: 'INVALID_STATUTORY_CONFIGURATION' }),
+    );
+  });
 });

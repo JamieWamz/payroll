@@ -143,7 +143,10 @@ interface ContributionReference {
 }
 export function StatutoryRules({ base, csrf }: CompanyProps) {
   const [revision, setRevision] = useState(0);
-  const [creating, setCreating] = useState<'manual' | '2026' | null>(null);
+  // A blank form, the 2026 starting rates, or a copy of a version (ADR 0039).
+  const [creating, setCreating] = useState<'manual' | '2026' | Rule | null>(
+    null,
+  );
   const reference = useRemote<MonthlyReference>(
     `${base}/statutory-configurations/references/zambia-2026`,
   );
@@ -210,12 +213,13 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
       </p>
       {creating && (
         <CreateRules
-          key={creating}
+          key={typeof creating === 'string' ? creating : creating.id}
           base={base}
           csrf={csrf}
           preset={
             creating === '2026' ? (reference.data ?? undefined) : undefined
           }
+          from={typeof creating === 'string' ? undefined : creating}
           done={() => {
             setCreating(null);
             setRevision((v) => v + 1);
@@ -259,17 +263,87 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
           csrf={csrf}
           id={selected}
           changed={() => setRevision((v) => v + 1)}
+          copy={(rule) => setCreating(rule)}
         />
       )}
     </>
   );
 }
+interface Treatment {
+  code: string;
+  paye: string;
+  napsa: string;
+  nhima: string;
+}
+/** A treatment nobody has chosen yet (ADR 0038). */
+const unchosen = { paye: '', napsa: '', nhima: '' };
+interface PayItemInUse {
+  kind: 'allowance' | 'deduction';
+  code: string;
+  name: string;
+  people: number;
+}
+interface RuleParameters {
+  paye: MonthlyReference['parameters']['paye'];
+  napsa: ContributionReference;
+  nhima: ContributionReference;
+  componentTreatments?: Record<string, Omit<Treatment, 'code'>>;
+}
+
+/** PAYE taxable or exempt; NAPSA or NHIMA included or excluded. */
+function TreatmentSelect({
+  kind,
+  value,
+  onChange,
+}: {
+  kind: 'paye' | 'napsa' | 'nhima';
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select required value={value} onChange={(e) => onChange(e.target.value)}>
+      {!value && <option value="">Choose…</option>}
+      {(kind === 'paye' ? ['taxable', 'exempt'] : ['included', 'excluded']).map(
+        (v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ),
+      )}
+    </select>
+  );
+}
+
 function CreateRules({
   base,
   csrf,
   done,
-  preset,
-}: CompanyProps & { done: () => void; preset?: MonthlyReference | undefined }) {
+  preset: reference,
+  from,
+}: CompanyProps & {
+  done: () => void;
+  preset?: MonthlyReference | undefined;
+  /** An existing version to start from (ADR 0039). */
+  from?: Rule | undefined;
+}) {
+  const copied = from?.parameters as RuleParameters | undefined;
+  // The start date is left for the reviewer: it says from when this applies.
+  const preset: MonthlyReference | undefined =
+    from && copied
+      ? {
+          version: `${from.version}-2`,
+          effectiveFrom: '',
+          effectiveTo: from.effectiveTo ?? '',
+          reviewedOn: from.sources[0]?.accessedOn ?? '',
+          notes: '',
+          parameters: {
+            paye: copied.paye,
+            napsa: copied.napsa,
+            nhima: copied.nhima,
+          },
+          sources: from.sources,
+        }
+      : reference;
   const [bands, setBands] = useState(
     preset
       ? preset.parameters.paye.bands.map((b) => ({ ...b, upTo: b.upTo ?? '' }))
@@ -280,14 +354,40 @@ function CreateRules({
           { upTo: '', ratePercent: '' },
         ],
   );
-  const [treatments, setTreatments] = useState([
-    {
-      code: 'BASE_SALARY',
-      paye: 'taxable',
-      napsa: 'included',
-      nhima: 'included',
-    },
-  ]);
+  const [treatments, setTreatments] = useState<Treatment[]>(
+    copied?.componentTreatments
+      ? Object.entries(copied.componentTreatments).map(([code, t]) => ({
+          code,
+          ...t,
+        }))
+      : [
+          {
+            code: 'BASE_SALARY',
+            paye: 'taxable',
+            napsa: 'included',
+            nhima: 'included',
+          },
+        ],
+  );
+  // ADR 0038: allowances people get must each have a treatment chosen by
+  // the reviewer. Nothing is chosen for them.
+  const payItems = useRemote<{ items: PayItemInUse[] }>(`${base}/pay-items`);
+  const [payChoices, setPayChoices] = useState<
+    Record<string, Omit<Treatment, 'code'>>
+  >({});
+  const unlisted = (payItems.data?.items ?? []).filter(
+    (item) =>
+      item.kind === 'allowance' &&
+      !treatments.some((t) => t.code === item.code),
+  );
+  const payItemName = (code: string) => {
+    const item = payItems.data?.items.find(
+      (i) => i.kind === 'allowance' && i.code === code,
+    );
+    return item
+      ? `${item.name} · ${item.people} ${item.people === 1 ? 'person' : 'people'}`
+      : undefined;
+  };
   const defaults: Record<string, string> = preset
     ? {
         version: preset.version,
@@ -382,12 +482,26 @@ function CreateRules({
               },
             ]),
           ),
-          componentTreatments: Object.fromEntries(
-            treatments.map(({ code, ...t }) => [code, t]),
-          ),
+          componentTreatments: Object.fromEntries([
+            ...treatments.map(({ code, ...t }) => [code, t]),
+            ...unlisted.map((item) => [
+              item.code,
+              payChoices[item.code] ?? unchosen,
+            ]),
+          ]),
         };
         if (new Set(treatments.map((t) => t.code)).size !== treatments.length)
           throw new Error('Component codes must be unique.');
+        const chosen = Object.values(
+          parameters.componentTreatments as Record<
+            string,
+            Omit<Treatment, 'code'>
+          >,
+        );
+        if (chosen.some((t) => !t.paye || !t.napsa || !t.nhima))
+          throw new Error(
+            'Choose the PAYE, NAPSA and NHIMA treatment for every earning, allowances included.',
+          );
         await request(`${base}/statutory-configurations`, {
           csrf,
           body: {
@@ -469,7 +583,8 @@ function CreateRules({
         <h3 className="spaced-heading">Earnings treatment</h3>
         <p className="muted">
           Review the treatment for basic salary and every allowance code used by
-          the business.
+          the business. Allowances people get are listed with nothing chosen:
+          choose each one from the official sources.
         </p>
         {treatments.map((t, i) => (
           <div className="treatment-row" key={i}>
@@ -486,29 +601,24 @@ function CreateRules({
                   )
                 }
               />
+              {payItemName(t.code) && (
+                <span className="muted">{payItemName(t.code)}</span>
+              )}
             </label>
             {(['paye', 'napsa', 'nhima'] as const).map((key) => (
               <label key={key}>
                 {key.toUpperCase()}
-                <select
+                <TreatmentSelect
+                  kind={key}
                   value={t[key]}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setTreatments((items) =>
                       items.map((x, j) =>
-                        j === i ? { ...x, [key]: e.target.value } : x,
+                        j === i ? { ...x, [key]: value } : x,
                       ),
                     )
                   }
-                >
-                  {(key === 'paye'
-                    ? ['taxable', 'exempt']
-                    : ['included', 'excluded']
-                  ).map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
             ))}
             <button
@@ -527,19 +637,37 @@ function CreateRules({
           type="button"
           className="secondary"
           onClick={() =>
-            setTreatments((items) => [
-              ...items,
-              {
-                code: '',
-                paye: 'taxable',
-                napsa: 'included',
-                nhima: 'excluded',
-              },
-            ])
+            setTreatments((items) => [...items, { code: '', ...unchosen }])
           }
         >
           Add allowance treatment
         </button>
+        {unlisted.map((item) => (
+          <div className="treatment-row" key={`pay-${item.code}`}>
+            <p className="treatment-code">
+              <strong>{item.code}</strong>
+              <span className="muted">{payItemName(item.code)}</span>
+            </p>
+            {(['paye', 'napsa', 'nhima'] as const).map((key) => (
+              <label key={key}>
+                {key.toUpperCase()} for {item.name}
+                <TreatmentSelect
+                  kind={key}
+                  value={payChoices[item.code]?.[key] ?? ''}
+                  onChange={(value) =>
+                    setPayChoices((choices) => ({
+                      ...choices,
+                      [item.code]: {
+                        ...(choices[item.code] ?? unchosen),
+                        [key]: value,
+                      },
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        ))}
       </div>
     </EntryForm>
   );
@@ -549,7 +677,12 @@ function RuleDetail({
   csrf,
   id,
   changed,
-}: CompanyProps & { id: string; changed: () => void }) {
+  copy,
+}: CompanyProps & {
+  id: string;
+  changed: () => void;
+  copy: (rule: Rule) => void;
+}) {
   const { data, error } = useRemote<Rule>(
     `${base}/statutory-configurations/${id}`,
   );
@@ -619,6 +752,19 @@ function RuleDetail({
         >
           Retire version
         </ActionButton>
+      )}
+      {data.status !== 'draft' && (
+        <>
+          <Button variant="secondary" onClick={() => copy(data)}>
+            New version from these rules
+          </Button>
+          <p className="muted">
+            Starts a draft with these rates, sources and treatments, plus any
+            allowances that need one. To replace this version from a month,
+            retire it first, then verify the new one from that month. Payroll
+            already finalized keeps the rules it used.
+          </p>
+        </>
       )}
     </section>
   );
