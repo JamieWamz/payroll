@@ -183,13 +183,14 @@ registered="$(curl --silent --show-error --write-out ' %{http_code}' \
 "$here/operator.sh" billing set-seller --name 'Drill Software Ltd' --address 'Plot 1, Drill Road, Lusaka' \
   --email billing@example.com --payment-instructions 'Drill bank transfer instructions' \
   || fail "operator billing command failed"
+"$here/operator.sh" bank-formats submissions || fail "operator bank format command failed"
 ZAMPAYROLL_EXPORT_DIR="$drill/exports" "$here/operator.sh" company-export \
   --company-code drill-traders --out /exports/drill-traders --reference CASE-2027-0001 \
   || fail "operator company export failed"
 docker run --rm -v "$drill/exports:/exports:ro" --entrypoint cat zampayroll-postgres:local \
   /exports/drill-traders/manifest.json | grep -q '"code": "drill-traders"' \
   || fail "the export has no manifest for the company"
-echo "registered a company, set the seller and exported the company through operator.sh"
+echo "registered a company, set the seller, read bank format submissions and exported the company through operator.sh"
 
 step "Stanza, WAL archiving check and a full backup"
 archiving_flag() { oci_compose exec -T postgres sh -c 'test -f "$PGDATA/zampayroll-archiving-bootstrap"'; }

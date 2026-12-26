@@ -807,3 +807,7 @@
 .support-contact a {
   color: inherit;
 }
+/* A phone number moves to the next line whole. */
+.support-contact a[href^='tel:'] {
+  white-space: nowrap;
+}

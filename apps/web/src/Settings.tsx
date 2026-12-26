@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { request } from './api';
 import { PayrollLayoutSetting } from './PayrollLayout';
 import { ProrationSetting } from './ProrationSetting';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
+import { date } from './payroll-types';
+import {
+  RatesByAuthority,
+  RuleSummary,
+  type MonthlyRates,
+} from './RuleSummary';
 import { useRemote } from './useRemote';
 import type { CompanyProps, Configuration } from './Workspace';
 import { Button } from './ui/Button';
@@ -128,26 +134,20 @@ interface Rule extends Configuration {
     uri: string;
     accessedOn: string;
   }[];
-  verification: { verifiedAt: string; verifiedByMembershipId: string } | null;
+  verification: {
+    verifiedAt: string;
+    /** Only when one version is opened; the name needs team access. */
+    verifiedByYou?: boolean;
+    verifiedByName?: string | null;
+  } | null;
 }
 interface MonthlyReference {
   version: string;
   effectiveFrom: string;
   effectiveTo: string;
   reviewedOn: string;
-  notes: string;
-  parameters: {
-    paye: { bands: { upTo: string | null; ratePercent: string }[] };
-    napsa: ContributionReference;
-    nhima: ContributionReference;
-  };
+  parameters: MonthlyRates;
   sources: Rule['sources'];
-}
-interface ContributionReference {
-  employeeRatePercent: string;
-  employerRatePercent: string;
-  employeeMonthlyCap: string | null;
-  employerMonthlyCap: string | null;
 }
 export function StatutoryRules({ base, csrf }: CompanyProps) {
   const [revision, setRevision] = useState(0);
@@ -188,25 +188,22 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
             </Button>
           }
         >
-          <DataTable
-            columns={[
-              'Authority',
-              'Employee',
-              'Employer',
-              'Monthly basis / limit',
-            ]}
-            rows={[
-              [
-                'ZRA · PAYE',
-                '0% / 20% / 30% / 37%',
-                'Withheld from employee',
-                'K5,100 / K7,100 / K9,200 cumulative bands',
-              ],
-              ['NAPSA', '5%', '5%', 'Gross earnings · K1,861.80 cap each'],
-              ['NHIMA', '1%', '1%', 'Basic salary · no monetary cap'],
-            ]}
+          <RatesByAuthority
+            caption="2026 rates by authority"
+            rates={reference.data.parameters}
           />
-          <p className="muted">{reference.data.notes}</p>
+          <p className="muted">
+            Checked on {date(reference.data.reviewedOn)} against:{' '}
+            {reference.data.sources.map((source, index) => (
+              <Fragment key={source.uri}>
+                {index > 0 && '; '}
+                <a href={source.uri} target="_blank" rel="noreferrer">
+                  {source.title}
+                </a>
+              </Fragment>
+            ))}
+            .
+          </p>
           <p className="muted">
             Creates a reviewable draft for your company. Existing payroll and
             verified versions retain their original rules.
@@ -237,6 +234,7 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
       <Section title="Statutory configuration register" variant="plain">
         {data ? (
           <DataTable
+            caption="Statutory rule versions"
             columns={[
               'Version',
               'Effective from',
@@ -246,8 +244,8 @@ export function StatutoryRules({ base, csrf }: CompanyProps) {
             ]}
             rows={data.items.map((r) => [
               r.version,
-              r.effectiveFrom,
-              r.effectiveTo ?? 'Open-ended',
+              date(r.effectiveFrom),
+              r.effectiveTo ? date(r.effectiveTo) : 'Open-ended',
               <StatusBadge tone={ruleTone[r.status] ?? 'neutral'}>
                 {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
               </StatusBadge>,
@@ -291,10 +289,7 @@ interface PayItemInUse {
   name: string;
   people: number;
 }
-interface RuleParameters {
-  paye: MonthlyReference['parameters']['paye'];
-  napsa: ContributionReference;
-  nhima: ContributionReference;
+interface RuleParameters extends MonthlyRates {
   componentTreatments?: Record<string, Omit<Treatment, 'code'>>;
 }
 
@@ -343,7 +338,6 @@ function CreateRules({
           effectiveFrom: '',
           effectiveTo: from.effectiveTo ?? '',
           reviewedOn: from.sources[0]?.accessedOn ?? '',
-          notes: '',
           parameters: {
             paye: copied.paye,
             napsa: copied.napsa,
@@ -695,28 +689,32 @@ function RuleDetail({
     `${base}/statutory-configurations/${id}`,
   );
   const [attested, setAttested] = useState(false);
+  const [retiring, setRetiring] = useState(false);
   if (!data) return <Loading error={error} />;
   return (
     <section className="card">
       <h2>Review {data.version}</h2>
       <DataTable
+        caption="Evidence sources"
         columns={['Authority', 'Evidence', 'Accessed']}
         rows={data.sources.map((s) => [
           s.authority.toUpperCase(),
           <a href={s.uri} target="_blank" rel="noreferrer">
             {s.title} ↗
           </a>,
-          s.accessedOn,
+          date(s.accessedOn),
         ])}
       />
-      <details className="rule-parameters" open>
-        <summary>Stored calculation parameters</summary>
-        <pre>{JSON.stringify(data.parameters, null, 2)}</pre>
-      </details>
+      <RuleSummary parameters={data.parameters} />
       {data.verification && (
         <p className="muted">
-          Verified {data.verification.verifiedAt} by membership{' '}
-          {data.verification.verifiedByMembershipId}.
+          Verified on {date(data.verification.verifiedAt)}
+          {data.verification.verifiedByYou
+            ? ' by you'
+            : data.verification.verifiedByName
+              ? ` by ${data.verification.verifiedByName}`
+              : ''}
+          .
         </p>
       )}
       {data.status === 'draft' && (
@@ -748,21 +746,39 @@ function RuleDetail({
           </ActionButton>
         </>
       )}
-      {data.status === 'verified' && (
-        <ActionButton
-          action={async () => {
-            await request(`${base}/statutory-configurations/${id}/retire`, {
-              csrf,
-              body: { expectedRowVersion: data.rowVersion },
-            });
-            changed();
-          }}
-        >
-          Retire version
-        </ActionButton>
-      )}
+      {data.status === 'verified' &&
+        (retiring ? (
+          <div className="rule-retire">
+            <p>
+              Retire {data.version}? New payroll can’t use it afterwards, and it
+              can’t be made active again. Payroll already finalized keeps the
+              rules it used.
+            </p>
+            <div className="form-actions">
+              <ActionButton
+                className="danger"
+                action={async () => {
+                  await request(
+                    `${base}/statutory-configurations/${id}/retire`,
+                    { csrf, body: { expectedRowVersion: data.rowVersion } },
+                  );
+                  changed();
+                }}
+              >
+                Retire {data.version}
+              </ActionButton>
+              <Button variant="ghost" onClick={() => setRetiring(false)}>
+                Keep it active
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="secondary" onClick={() => setRetiring(true)}>
+            Retire version
+          </Button>
+        ))}
       {data.status !== 'draft' && (
-        <>
+        <div className="rule-copy">
           <Button variant="secondary" onClick={() => copy(data)}>
             New version from these rules
           </Button>
@@ -772,7 +788,7 @@ function RuleDetail({
             retire it first, then verify the new one from that month. Payroll
             already finalized keeps the rules it used.
           </p>
-        </>
+        </div>
       )}
     </section>
   );

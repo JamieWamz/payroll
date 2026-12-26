@@ -426,12 +426,18 @@
 .person-cell small {
   overflow-wrap: anywhere;
 }
-/* A compact select inside a table row */
-.inline-select {
-  min-height: var(--target);
-  padding: 6px 32px 6px 10px;
-  font-size: var(--text-small);
-  max-width: 14rem;
+/* A person's role, with the button that changes it. The button keeps its
+   full target; the negative margins only stop that size from pushing the
+   role away from its label, or indenting the button when it wraps. */
+.role-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
+}
+.role-cell button {
+  padding-inline: var(--space-2);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
 }
 .data-list .action-control .text-button {
   padding-inline: var(--space-2);
@@ -630,4 +636,34 @@
 .toolbar > .toolbar-note {
   align-self: center;
   margin-top: var(--space-5);
+}
+/* A screen that failed to draw: what happened and a way back */
+.screen-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: var(--reading-max);
+  padding: var(--space-5) 0;
+}
+.screen-error h2,
+.screen-error p {
+  margin: 0;
+}
+/* No connection: above the phone's tab bar, at the foot of wider screens */
+.offline-notice {
+  position: fixed;
+  z-index: 30;
+  inset-inline: 0;
+  bottom: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+@media (max-width: 1023px) {
+  .app-shell ~ .offline-status .offline-notice {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
 }

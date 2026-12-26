@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { brand } from '../brand';
+import base from './base.css?raw';
 import tokens from './tokens.css?raw';
 
 /** Custom properties declared in the first block matching `selector`. */
@@ -96,6 +97,8 @@ const textPairs: [string, string][] = [
   ['--danger-text', '--danger-bg'],
   ['--info-text', '--info-bg'],
   ['--danger-text', '--surface'],
+  // The red button: button.danger in base.css, checked below.
+  ['--accent-contrast', '--danger-text'],
   ['--on-panel', '--brand-panel'],
   ['--on-panel-muted', '--brand-panel'],
   ['--on-panel-accent', '--brand-panel'],
@@ -140,6 +143,12 @@ describe.each([
           `${fg} on ${bg}`,
         ).toBeGreaterThanOrEqual(3);
   });
+});
+
+it('gives the red button a text colour that follows the theme', () => {
+  const rule = /button\.danger \{([^}]*)\}/.exec(base)?.[1];
+  expect(rule).toContain('background: var(--danger-text);');
+  expect(rule).toContain('color: var(--accent-contrast);');
 });
 
 describe('brand', () => {

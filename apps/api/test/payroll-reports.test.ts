@@ -75,7 +75,7 @@ describe('employer-cost report', () => {
     });
   });
 
-  it('writes exact decimal strings with a total row and the S10 note', () => {
+  it('writes exact decimal strings with a total row and the note on other costs', () => {
     const rows = employerCostCsv([
       entry('A-1', 100_005n, 0n, [['NAPSA-EMPLOYER', 5_000n]]),
     ]).split('\r\n');
@@ -84,7 +84,9 @@ describe('employer-cost report', () => {
     );
     expect(rows[1]).toBe('"A-1","Fixture A-1","1000.05","50.00","1050.05"');
     expect(rows[2]).toBe('"Total","1 employee","1000.05","50.00","1050.05"');
-    expect(rows[4]).toContain('S10');
+    expect(rows[4]).toContain('skills development levy');
+    expect(rows[4]).toContain('not yet been confirmed with an accountant');
+    expect(rows[4]).not.toMatch(/open question|\bS\d+\b/);
   });
 
   it('handles a run without employer contributions', () => {

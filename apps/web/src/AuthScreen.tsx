@@ -280,7 +280,7 @@ export function AuthScreen({
           </>
         ) : signupClosed ? (
           <>
-            New to {brand.productName}? Workspaces are set up by invitation.{' '}
+            Workspaces are set up by invitation.{' '}
             <SupportContact prefix="Contact us:" />
           </>
         ) : (

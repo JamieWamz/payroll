@@ -850,42 +850,6 @@ function PayrollRun({
         </div>
       )}
 
-      {finalized && !reversed && can('payroll.reverse') && (
-        <details className="run-more">
-          <summary>Reverse finalized payroll</summary>
-          <p>
-            Only for payroll that was not filed with ZRA, NAPSA or NHIMA and
-            that no later payroll builds on. Nothing is deleted: this payroll is
-            kept and marked reversed, and the month can be run again. If anyone
-            was paid, recover the money first.
-          </p>
-          <EntryForm
-            title="Reverse this payroll"
-            submit="Reverse payroll"
-            fields={[
-              {
-                name: 'reason',
-                label: 'Why is it being reversed? (at least 10 characters)',
-                maxLength: 500,
-              },
-            ]}
-            submitVariant="secondary"
-            action={async (values) => {
-              await request(`${path}/reverse`, {
-                csrf,
-                body: {
-                  expectedVersion: data.version,
-                  reason: values.reason,
-                  confirmed: true,
-                },
-              });
-              setRevision((v) => v + 1);
-              return 'Payroll reversed.';
-            }}
-          />
-        </details>
-      )}
-
       {finalized && !reversed && (
         <div className="run-next">
           <Notice tone="success" title="Payroll finalized">
@@ -1033,6 +997,42 @@ function PayrollRun({
               calculation records are kept and you can run the month again.
             </p>
           </EntryForm>
+        </details>
+      )}
+
+      {finalized && !reversed && can('payroll.reverse') && (
+        <details className="run-more">
+          <summary>Reverse finalized payroll</summary>
+          <p>
+            Only for payroll that was not filed with ZRA, NAPSA or NHIMA and
+            that no later payroll builds on. Nothing is deleted: this payroll is
+            kept and marked reversed, and the month can be run again. If anyone
+            was paid, recover the money first.
+          </p>
+          <EntryForm
+            title="Reverse this payroll"
+            submit="Reverse payroll"
+            fields={[
+              {
+                name: 'reason',
+                label: 'Why is it being reversed? (at least 10 characters)',
+                maxLength: 500,
+              },
+            ]}
+            submitVariant="secondary"
+            action={async (values) => {
+              await request(`${path}/reverse`, {
+                csrf,
+                body: {
+                  expectedVersion: data.version,
+                  reason: values.reason,
+                  confirmed: true,
+                },
+              });
+              setRevision((v) => v + 1);
+              return 'Payroll reversed.';
+            }}
+          />
         </details>
       )}
 

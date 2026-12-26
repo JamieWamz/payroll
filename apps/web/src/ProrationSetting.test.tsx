@@ -85,7 +85,8 @@ describe('partial-month pay setting', () => {
       );
       expect(note.textContent).toContain('NAPSA ceilings');
       expect(note.textContent).toContain('new starter');
-      expect(note.textContent).toContain('S13 and S14');
+      // Our internal question numbers mean nothing to a customer.
+      expect(note.textContent).not.toMatch(/open question|\bS\d+\b/i);
       unmount();
     }
   });

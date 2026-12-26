@@ -91,12 +91,19 @@ application's audit trail; see `docs/operations-runbook.md`.
 
 ## 4. Where it is stored or travels
 
-- **PostgreSQL**: everything above. Staging and production use Neon in a
-  region not yet chosen (P6). Encryption at rest is the provider's.
+- **PostgreSQL**: everything above. Staging and production are planned as one
+  OCI virtual machine each in Johannesburg, running PostgreSQL themselves
+  ([ADR 0034](decisions/0034-oci-deployment-self-managed-postgres.md)); nothing
+  is provisioned. Oracle
+  [encrypts block volumes at rest](https://docs.oracle.com/en-us/iaas/Content/Block/Concepts/blockvolumeencryption.htm).
+  Johannesburg is outside Zambia, and section 70 of the Act is reported to
+  require storage in Zambia unless the Minister exempts the data. No real
+  employee data goes there until a lawyer has confirmed the position (P6).
 - **Backups**: `pg_dump` archives contain every table, including password
   verifiers, encrypted TOTP secrets and all identifiers. `scripts/ops/backup.sh`
-  writes them mode 600 outside the repository; production backups need
-  encrypted, access-controlled off-site storage (runbook).
+  writes them mode 600 outside the repository. On OCI, base backups, WAL and a
+  nightly dump are encrypted before they leave the server
+  ([backup-and-recovery.md](backup-and-recovery.md)).
 - **Email**: the SMTP provider (P2) receives recipient addresses, the
   rendered message text and one-time links. Development writes `.eml`
   files to the git-ignored `.mail-outbox/`.
@@ -167,7 +174,8 @@ Existing (docs/open-questions.md):
 - **P5** Retention of audit events, notifications and the email outbox: the
   proposals in section 5.
 - **P6** Registration with the Data Protection Commissioner, controller versus
-  processor, and cross-border transfer for the hosting region.
+  processor, and whether the data may be stored outside Zambia at all
+  (section 70).
 - **P7** Owner account recovery when both authenticator and recovery codes are
   lost: today only a database operator can reset it, which is itself an
   unaudited access to personal data (runbook).

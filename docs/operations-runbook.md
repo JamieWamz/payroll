@@ -16,9 +16,9 @@ instructions are superseded by ADR 0034.
 
 **Operator commands on OCI.** The database is reachable only inside Docker's
 internal network, so on the VM run the operator commands in this runbook
-(`access:workspace`, `billing`, `company:export`) through
-`scripts/ops/oci/operator.sh`. It uses a one-off container from the deployed
-API image, for example:
+through `scripts/ops/oci/operator.sh`, which knows them as `workspace-access`,
+`billing`, `bank-formats` and `company-export`. It uses a one-off container
+from the deployed API image, for example:
 `sudo ZAMPAYROLL_ENV_FILE=/etc/zampayroll/production.env scripts/ops/oci/operator.sh billing issue-invoice ...`
 
 ## 1. Backups

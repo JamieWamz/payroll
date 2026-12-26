@@ -140,7 +140,11 @@ ZamPayroll is an npm-workspace repository with two application packages and a
 PostgreSQL service:
 
 - `apps/web`: React/Vite presentation shell, built to static files and served
-  by an unprivileged Nginx container.
+  by an unprivileged Nginx container. Every request except the small public
+  settings check goes through `api.ts`, which limits each wait (150 seconds for
+  a change, longer than Nginx's 120) and says when a change may still have been
+  saved. An error on one page is caught there (`ui/ErrorBoundary.tsx`), so the
+  rest of the app keeps working.
 - `apps/api`: a Fastify process containing HTTP, configuration, logging,
   health-check, and database-adapter foundations.
 - PostgreSQL: persistent storage with bootstrap, migration, and runtime roles.

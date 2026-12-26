@@ -20,7 +20,12 @@ export const importLimits = Object.freeze({
   /** Measured end to end in employee-import-fixtures.integration.test.ts. */
   employeesPerImport: 300,
   workerTimeoutMs: 5000,
-  workerStartupTimeoutMs: 10_000,
+  /**
+   * Loading the reader's own code, before any of the file is sent. Measured
+   * from source on 26 December 2026: 0.3 s normally, 9.3 s with 15% of one
+   * core. A file can't slow this down, so the limit is generous.
+   */
+  workerStartupTimeoutMs: 30_000,
   workerOldGenerationMb: 128,
   workerYoungGenerationMb: 16,
   workerStackMb: 4,
@@ -136,7 +141,7 @@ export const importFileErrorMessages: Readonly<
     'This workbook is too complex to read safely. Copy the employee sheet into a new workbook and upload that.',
   TIMEOUT:
     'Reading this workbook took too long. Copy the employee sheet into a new workbook and upload that.',
-  BUSY: 'We are reading other files right now. Try again in a moment.',
+  BUSY: 'The server is busy right now, so your file was not read. Try again in a moment.',
   CSV_INVALID:
     "We couldn't read this CSV file. Check that quoted values are closed, or upload the Excel workbook instead.",
   EMPTY_FILE: 'This file is empty.',
