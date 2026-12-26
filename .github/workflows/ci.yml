@@ -355,6 +355,18 @@ jobs:
           wait_for_http "http://${web_endpoint}/"
           wait_for_http "http://${web_endpoint}/api/health/ready"
 
+          # Weak connections: the app's files arrive compressed and are kept.
+          # Releases: the page is checked on every visit, and a file that is
+          # gone is a 404, never the page under its name.
+          fetch=(curl --silent --show-error --max-time 10)
+          script="$("${fetch[@]}" --fail "http://${web_endpoint}/" | grep -oE '/assets/index-[^"]+\.js')"
+          headers="$("${fetch[@]}" --fail --output /dev/null --dump-header - --header 'Accept-Encoding: gzip' "http://${web_endpoint}${script}" | tr -d '\r')"
+          grep -qix 'content-encoding: gzip' <<<"$headers"
+          grep -qix 'cache-control: max-age=31536000' <<<"$headers"
+          headers="$("${fetch[@]}" --fail --output /dev/null --dump-header - "http://${web_endpoint}/" | tr -d '\r')"
+          grep -qix 'cache-control: no-cache' <<<"$headers"
+          test "$("${fetch[@]}" --output /dev/null --write-out '%{http_code}' "http://${web_endpoint}/assets/missing.js")" = 404
+
       - name: Install browser
         run: npx playwright install --with-deps chromium
 

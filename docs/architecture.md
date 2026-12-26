@@ -144,7 +144,9 @@ PostgreSQL service:
   settings check goes through `api.ts`, which limits each wait (150 seconds for
   a change, longer than Nginx's 120) and says when a change may still have been
   saved. An error on one page is caught there (`ui/ErrorBoundary.tsx`), so the
-  rest of the app keeps working.
+  rest of the app keeps working. Nginx compresses the built files, which
+  browsers may keep, and has the page itself checked on every visit, so a
+  release is picked up at once. API answers are never compressed.
 - `apps/api`: a Fastify process containing HTTP, configuration, logging,
   health-check, and database-adapter foundations.
 - PostgreSQL: persistent storage with bootstrap, migration, and runtime roles.

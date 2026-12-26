@@ -231,6 +231,23 @@ describe('web Nginx /api/ location', () => {
       expect(block).toContain(`proxy_hide_header ${header};`);
   });
 
+  it('compresses the app’s files but never an API answer', () => {
+    const read = (path: string) =>
+      readFileSync(new URL(path, import.meta.url), 'utf8');
+    const types = /gzip_types ([^;]+);/.exec(
+      read('../../web/docker/nginx.conf'),
+    )?.[1];
+    expect(types).toContain('application/javascript');
+    expect(types).not.toMatch(/json|\*/);
+    const site = read('../../web/docker/default.conf');
+    const api = site.slice(site.indexOf('location /api/'));
+    expect(api.slice(0, api.indexOf('\n  }'))).toContain('gzip off;');
+    // Nothing in front may compress them either.
+    expect(read('../../../deploy/oci/nginx/zampayroll.conf')).not.toMatch(
+      /gzip/,
+    );
+  });
+
   it('keys the rate limit and the forwarded address on the real client, never on a client-written header', () => {
     const read = (path: string) =>
       readFileSync(new URL(path, import.meta.url), 'utf8');
