@@ -40,17 +40,17 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "^1.63.0",
     "@types/node": "26.4.0",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "concurrently": "10.0.7",
-    "eslint": "10.9.1",
+    "eslint": "10.17.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.5",
     "globals": "17.11.0",
     "prettier": "3.9.6",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.69.0",
-    "vitest": "4.1.11"
+    "typescript-eslint": "8.77.0",
+    "vitest": "4.1.12"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
