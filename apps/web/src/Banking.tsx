@@ -4,7 +4,7 @@ import { ActionButton, DataTable, Loading } from './components';
 import { BankPaymentTemplates } from './BankPaymentTemplates';
 import { ExportWorkspace } from './exports';
 import { useRemote } from './useRemote';
-import { currency, type Run } from './payroll-types';
+import { currency, date, type Run } from './payroll-types';
 import type { CompanyProps } from './Workspace';
 import { monthName } from './readiness';
 
@@ -179,6 +179,7 @@ export function Banking(props: CompanyProps) {
                   need bank-approved integration access.
                 </p>
                 <DataTable
+                  caption="Banks and how to ask for access"
                   columns={['Bank', 'Channel to discuss', 'Access']}
                   rows={catalog.data.banks.map((item) => [
                     item.name,
@@ -301,6 +302,7 @@ function StatementReview({
         </p>
         {expected.data ? (
           <DataTable
+            caption="Payments in this bank batch"
             columns={['Employee', 'Payment reference', 'Net pay']}
             rows={expected.data.items
               .slice(0, 100)
@@ -480,6 +482,7 @@ function StatementReview({
             {result.summary.unmatched} unmatched statement entries
           </p>
           <DataTable
+            caption="Expected payments and what the statement shows"
             columns={[
               'Employee',
               'Reference',
@@ -501,12 +504,13 @@ function StatementReview({
           />
           <h3 className="spaced-heading">Other statement entries</h3>
           <DataTable
+            caption="Statement entries not matched to pay"
             columns={['Transaction', 'Date', 'Reference', 'Amount']}
             rows={result.unmatched
               .slice(0, 100)
               .map((entry) => [
                 entry.transactionId,
-                entry.bookingDate,
+                date(entry.bookingDate),
                 entry.reference || '—',
                 currency({ amount: entry.amount, currency: 'ZMW', scale: 2 }),
               ])}

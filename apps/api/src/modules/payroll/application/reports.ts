@@ -166,7 +166,7 @@ export const paymentScheduleXlsx = (entries: readonly DocumentEntry[]) =>
 // ---------------------------------------------------------------------------
 
 export const employerCostNote =
-  'Employer contributions are exactly those in the finalized payroll, calculated under its pinned, verified statutory rules. Other employer costs, such as any skills development levy, are not included: whether they belong here is open question S10, awaiting an accountant.';
+  'Employer contributions are exactly those in the finalized payroll, calculated under its pinned, verified statutory rules. Other employer costs, such as any skills development levy, are not included: whether they belong here has not yet been confirmed with an accountant.';
 
 /** "NAPSA-EMPLOYER" → "NAPSA employer". */
 const contributionLabel = (code: string) =>

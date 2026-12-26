@@ -15,6 +15,7 @@ import { DataTable, EntryForm, Loading, type Field } from './components';
 import { Icon } from './Icon';
 import { Button } from './ui/Button';
 import { Drawer } from './ui/Drawer';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { EmptyState, Notice } from './ui/Feedback';
 import { TextField } from './ui/Field';
 import { Form } from './ui/Form';
@@ -531,19 +532,20 @@ export function Workspace({
               </p>
             </EmptyState>
           ) : company ? (
-            <Suspense fallback={<Loading error="" />}>
-              <CompanyPage
-                key={`${company.id}:${current}`}
-                page={current}
-                base={`/companies/${company.id}`}
-                csrf={session.csrfToken}
-                navigate={navigate}
-                onNotificationsChanged={() =>
-                  setNotificationRevision((value) => value + 1)
-                }
-                {...(permissions ? { permissions } : {})}
-              />
-            </Suspense>
+            <ErrorBoundary key={`${company.id}:${current}`} scope="page">
+              <Suspense fallback={<Loading error="" />}>
+                <CompanyPage
+                  page={current}
+                  base={`/companies/${company.id}`}
+                  csrf={session.csrfToken}
+                  navigate={navigate}
+                  onNotificationsChanged={() =>
+                    setNotificationRevision((value) => value + 1)
+                  }
+                  {...(permissions ? { permissions } : {})}
+                />
+              </Suspense>
+            </ErrorBoundary>
           ) : (
             <EmptyState title="No company yet">
               <p>Your account has no active company membership.</p>
@@ -907,6 +909,7 @@ function Gratuity({ base, csrf }: CompanyProps) {
       <Section title="Company gratuity policies" variant="plain">
         {policies.data ? (
           <DataTable
+            caption="Saved gratuity policies"
             columns={['Policy', 'Rate', 'From', 'To', 'Reference']}
             rows={policies.data.items.map((item) => [
               item.name,
@@ -1036,6 +1039,7 @@ function Compliance({ base, csrf }: CompanyProps) {
       <Section title="Industry and agreement profiles" variant="plain">
         {operations.data ? (
           <DataTable
+            caption="Saved industry profiles"
             columns={['Industry', 'Worker category', 'Agreement reference']}
             rows={profiles.map((item) => [
               String(item.settings['industry']),

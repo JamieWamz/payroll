@@ -204,6 +204,19 @@ describe.runIf(
       verification: { verifiedByMembershipId: expect.any(String) },
     });
 
+    const review = async () =>
+      (
+        await requireApp().inject({
+          headers: { cookie: primary.cookie },
+          method: 'GET',
+          url: `/api/companies/${primary.companyId}/statutory-configurations/${configurationId}`,
+        })
+      ).json<{ verification: Record<string, unknown> }>().verification;
+    expect(await review()).toMatchObject({
+      verifiedByYou: true,
+      verifiedByName: 'Statutory Configuration Owner',
+    });
+
     const repeatedVerification = await transition(
       primary,
       configurationId,
@@ -286,6 +299,11 @@ describe.runIf(
       configurationPayload('DENIED-2027.1', '2027-01-01', '2027-12-31'),
     );
     expect(denied.statusCode).toBe(403);
+    // Without team access the reviewer's name isn't given; the date is.
+    expect(await review()).toMatchObject({
+      verifiedAt: expect.any(String),
+      verifiedByName: null,
+    });
   });
 
   function requireApp(): Awaited<ReturnType<typeof buildApp>> {

@@ -57,7 +57,9 @@ function parseCMap(source: string): Map<number, string> {
       const first = Number.parseInt(from!, 16);
       const last = Number.parseInt(to!, 16);
       if (list !== undefined) {
-        const targets = [...list.matchAll(/<([0-9a-fA-F]+)>/g)];
+        // A ligature maps to several characters, written with spaces: "fi" is
+        // <0066 0069>. Skipping one would shift every glyph after it.
+        const targets = [...list.matchAll(/<([0-9a-fA-F\s]+)>/g)];
         targets.forEach(([, hex], index) =>
           map.set(first + index, unicode(hex!)),
         );

@@ -339,9 +339,33 @@ function EmployeeProfile({
     `${base}/employees/${employeeId}`,
     revision,
   );
+  const seesLogin = permissions.includes('employee.invite');
+  const [loginRevision, setLoginRevision] = useState(0);
+  const login = useRemote<EmployeeLoginState>(
+    seesLogin ? `${base}/employees/${employeeId}/login` : '',
+    loginRevision,
+  );
   const reload = () => setRevision((v) => v + 1);
   if (!employee.data) return <Loading error={employee.error} />;
   const e = employee.data;
+  // An invitation to send, or a login left open after someone leaves, is
+  // something to do, so it comes first. Otherwise it follows the details.
+  const loginSettled =
+    e.status === 'active' &&
+    (login.data?.status === 'active' || login.data?.status === 'disabled');
+  const loginPanel = seesLogin && (
+    <EmployeeLogin
+      base={base}
+      csrf={csrf}
+      employeeId={e.id}
+      employeeNumber={e.employeeNumber}
+      employeeActive={e.status === 'active'}
+      name={e.givenName}
+      login={login.data}
+      error={login.error}
+      changed={() => setLoginRevision((v) => v + 1)}
+    />
+  );
   return (
     <>
       <BackButton onClick={back}>All people</BackButton>
@@ -361,16 +385,7 @@ function EmployeeProfile({
         </div>
         <EmployeeStatus status={e.status} />
       </section>
-      {permissions.includes('employee.invite') && (
-        <EmployeeLogin
-          base={base}
-          csrf={csrf}
-          employeeId={e.id}
-          employeeNumber={e.employeeNumber}
-          employeeActive={e.status === 'active'}
-          name={e.givenName}
-        />
-      )}
+      {!loginSettled && loginPanel}
       <div className="tabs" role="tablist" aria-label="Employee sections">
         {[
           'Personal',
@@ -428,12 +443,14 @@ function EmployeeProfile({
           {permissions.includes('employee.sensitive.view') && (
             <EmployeeContactPanel base={base} employeeId={e.id} />
           )}
+          {loginSettled && loginPanel}
         </>
       )}
       {tab === 'Employment' && (
         <>
           <Section title="Employment history" variant="plain">
             <DataTable
+              caption="Jobs held"
               columns={['Position', 'Start', 'End']}
               rows={e.employments.map((j) => [
                 j.positionTitle,
@@ -589,6 +606,7 @@ function Compensation({
         description="Effective dates preserve salary history. End an existing salary before adding a replacement."
       >
         <DataTable
+          caption={`Pay items for ${employment.positionTitle}`}
           columns={[
             'Component',
             'Amount / month',
@@ -836,6 +854,7 @@ function EmployeeHistory({
     <Section title="Payroll history and payslips" variant="plain">
       {data ? (
         <DataTable
+          caption="Payslips by pay period"
           columns={['Period', 'Pay date', 'Status', 'Payslip']}
           rows={data.items.map((r) => [
             r.code,
@@ -893,6 +912,9 @@ function EmployeeLogin({
   employeeNumber,
   employeeActive,
   name,
+  login: data,
+  error,
+  changed,
 }: {
   base: string;
   csrf: string;
@@ -900,13 +922,12 @@ function EmployeeLogin({
   employeeNumber: string;
   employeeActive: boolean;
   name: string;
+  login: EmployeeLoginState | undefined;
+  error: string;
+  /** Reads the login again after an invitation or a change. */
+  changed: () => void;
 }) {
-  const [revision, setRevision] = useState(0);
   const [confirming, setConfirming] = useState(false);
-  const { data, error } = useRemote<EmployeeLoginState>(
-    `${base}/employees/${employeeId}/login`,
-    revision,
-  );
   if (error)
     return (
       <Notice tone="danger" role="alert">
@@ -922,7 +943,7 @@ function EmployeeLogin({
         employeeId={employeeId}
         employeeNumber={employeeNumber}
         name={name}
-        onInvited={() => setRevision((value) => value + 1)}
+        onInvited={changed}
       />
     ) : null;
   if (data.status === 'invited')
@@ -970,7 +991,7 @@ function EmployeeLogin({
                 body: {},
               });
               setConfirming(false);
-              setRevision((value) => value + 1);
+              changed();
             }}
           >
             Disable {name}’s login

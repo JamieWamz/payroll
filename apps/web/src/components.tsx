@@ -176,7 +176,8 @@ export function DataTable({
   columns: string[];
   rows: ReactNode[][];
   empty?: string;
-  caption?: string;
+  /** Names the table for screen readers; it isn't shown. */
+  caption: string;
   /** Column indexes kept on phones; the rest stay in the table view. */
   phoneColumns?: number[];
   /** Column indexes holding numbers (amounts are detected). */
@@ -203,7 +204,7 @@ export function DataTable({
     }));
   return (
     <DataList
-      caption={caption ?? 'Data table'}
+      caption={caption}
       columns={definitions}
       rows={rows.map((cells, key) => ({ key, cells }))}
       rowKey={(row) => String(row.key)}

@@ -166,6 +166,11 @@ export function ExportWorkspace({
         </p>
         {data ? (
           <DataTable
+            caption={
+              salary
+                ? 'Saved salary batch layouts'
+                : 'Saved PAYE return layouts'
+            }
             columns={['Name', salary ? 'Bank' : 'Service', 'Columns', 'Status']}
             rows={templates.map((item) => [
               item.name,

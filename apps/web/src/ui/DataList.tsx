@@ -26,7 +26,7 @@ export function DataList<Row>({
   rowKey,
   empty,
 }: {
-  /** Read by screen readers; also names the scroll region. */
+  /** Read by screen readers; also names the scroll region ("… table"). */
   caption: string;
   columns: readonly DataColumn<Row>[];
   rows: readonly Row[];
@@ -38,7 +38,14 @@ export function DataList<Row>({
       <div className="data-list-empty">{empty ?? 'Nothing here yet.'}</div>
     );
   return (
-    <div className="data-list" role="region" aria-label={caption} tabIndex={0}>
+    // "… table" keeps this region's name apart from a section heading with
+    // the same words, so screen readers list each landmark once.
+    <div
+      className="data-list"
+      role="region"
+      aria-label={`${caption} table`}
+      tabIndex={0}
+    >
       <table>
         <caption className="visually-hidden">{caption}</caption>
         <thead>

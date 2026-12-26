@@ -21,7 +21,7 @@ const reviewNote = (
     finished, NAPSA ceilings and PAYE for new starters follow the current
     method: the full monthly NAPSA ceiling applies to part-month pay, and a new
     starter&apos;s PAYE is worked out from January using the opening balances
-    you record. Open questions S13 and S14.
+    you record.
   </p>
 );
 

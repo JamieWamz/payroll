@@ -21,6 +21,11 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
    version from these rules**, retire the current version, then verify the new
    one from that month ([ADR 0039](decisions/0039-replacing-verified-statutory-rules.md));
    retiring waits until payroll using it is finalized or cancelled.
+   Retiring asks for confirmation, because a retired version can't be made
+   active again. **Review evidence** lays out a version's PAYE bands, NAPSA and
+   NHIMA rates and limits, and each earning's treatment, and says when and (to
+   people with team access) by whom it was verified. A version the page can't
+   lay out completely is shown exactly as stored.
    Review official evidence, treatment of each allowance, rates, caps, effective
    dates and rounding before recording verification. Use **Use 2026 rates** to prefill a dated draft, then save and
    verify it after reviewing the evidence and company component treatments. Invalid monthly parameter structures are rejected on creation.
@@ -50,7 +55,8 @@ cancelled, recalculated or overwritten.
 **Correcting finalized payroll** ([ADR 0025](decisions/0025-reversing-finalized-payroll.md)):
 
 - If it was **not filed** and no later payroll builds on it, an Owner or
-  Administrator can open it and use **Reverse finalized payroll** with a reason.
+  Administrator can open it and use **Reverse finalized payroll**, at the end
+  of the page, with a reason.
   Nothing is deleted: the run is kept and marked reversed, its register stays
   downloadable, and it can no longer be paid, filed or sent as payslips. Run the
   month again for the corrected amounts. Recover any money already paid first.
@@ -356,6 +362,9 @@ optimistic version checks:
 | Accountant      | Reads payroll, reports (with tax numbers, never bank account numbers) and statutory rules; changes nothing     |
 | Employee        | Their own payslips, leave, documents and notifications only                                                    |
 
+**Change role** opens a form that says what each role can do; nothing changes
+until it is submitted.
+
 Only an Owner grants or removes Owner or Administrator. A company always keeps
 at least one active Owner, and nobody changes their own role.
 
@@ -433,7 +442,9 @@ Details: ADR 0020.
 
 **When someone leaves.** Archiving an employee keeps their login's read-only
 access to their own profile and past payslips. From the employee's profile, HR
-sees whether they have a login and can **Disable login**, which is audited.
+sees whether they have a login and can **Disable login**, which is audited. It
+is shown first once someone has left and can still sign in, and otherwise after
+their personal details.
 Logins that also have a staff role are changed from **Team**.
 
 **Invitations.** Links work once, expire after 48 hours and can be revoked.

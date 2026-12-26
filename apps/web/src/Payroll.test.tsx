@@ -244,7 +244,13 @@ describe('reversing finalized payroll', () => {
 
   it('offers reversal only to people allowed to reverse', async () => {
     await open(base, ['payroll.view', 'payroll.reverse']);
-    expect(await screen.findByText('Reverse finalized payroll')).toBeTruthy();
+    const reverse = await screen.findByText('Reverse finalized payroll');
+    // It comes after the payslips and records people open this page for.
+    expect(
+      screen
+        .getByRole('heading', { name: 'Payslips and records' })
+        .compareDocumentPosition(reverse) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     cleanup();
     await open(base, ['payroll.view', 'payroll.finalize']);
     await screen.findByText('Payroll finalized');

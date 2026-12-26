@@ -90,8 +90,10 @@ export function readInWorker(
     const fail = (code: ImportFileErrorCode) =>
       finish(() => reject(new ImportFileError(code)));
     let parsing: NodeJS.Timeout | undefined;
+    // Nothing of the file has been sent yet, so a slow start means a busy
+    // server and never a difficult file.
     const startup = setTimeout(
-      () => fail('TIMEOUT'),
+      () => fail('BUSY'),
       importLimits.workerStartupTimeoutMs,
     );
     // The worker says when its reader is loaded; then the file is sent.

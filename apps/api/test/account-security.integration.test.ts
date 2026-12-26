@@ -6,8 +6,8 @@ import { buildApp } from '../src/app.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import { createPostgresDatabase } from '../src/infrastructure/database.js';
 import { createMemoryEmailSender } from '../src/modules/notifications/email-sender.js';
-import { processEmailOutbox } from '../src/modules/notifications/outbox.js';
 import { createDataKeyring } from '../src/shared/security/data-encryption.js';
+import { drainEmailOutbox } from './helpers/email-outbox.js';
 import { withWorkspaceInvitation } from './helpers/workspace-invitation.js';
 import { unusedDatabaseUrl } from './helpers/unused-database.js';
 
@@ -65,7 +65,7 @@ describe.runIf(url && migrationUrl)('account security', () => {
       payload: { email: address },
     });
   const resetLinks = async () => {
-    await processEmailOutbox({ database, sender, keyring, environment }, 50);
+    await drainEmailOutbox({ database, sender, keyring, environment });
     return sender.sent
       .filter((message) => message.to === email)
       .map((message) => /#reset=([A-Za-z0-9_-]{43})/.exec(message.text)?.[1])
@@ -165,7 +165,7 @@ describe.runIf(url && migrationUrl)('account security', () => {
       ).statusCode,
     ).toBe(401);
     expect((await login(password)).statusCode).toBe(200);
-    await processEmailOutbox({ database, sender, keyring, environment }, 50);
+    await drainEmailOutbox({ database, sender, keyring, environment });
     expect(
       sender.sent.some(
         (message) =>
