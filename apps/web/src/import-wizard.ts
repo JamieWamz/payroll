@@ -451,3 +451,20 @@ export const payItemKindLabel: Readonly<Record<PayItemKind, string>> = {
   allowance: 'Monthly allowance',
   deduction: 'Monthly deduction',
 };
+
+/**
+ * Whether the sheet looks like a payroll, not just a staff list: it has pay
+ * items, or gross, net, total or statutory columns ZamPayroll fills each
+ * month. Only then is keeping its layout offered (ADR 0038).
+ */
+export function hasPayrollAmounts(draft: Draft): boolean {
+  return draft.preview.columns.some(
+    (c) =>
+      !c.field &&
+      (c.payItem !== undefined ||
+        c.note === 'gross' ||
+        c.note === 'net' ||
+        c.note === 'total' ||
+        c.note === 'deduction-amount'),
+  );
+}

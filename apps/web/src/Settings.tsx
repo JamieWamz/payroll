@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { request } from './api';
+import { PayrollLayoutSetting } from './PayrollLayout';
 import { ProrationSetting } from './ProrationSetting';
 import { ActionButton, DataTable, EntryForm, Loading } from './components';
 import { useRemote } from './useRemote';
@@ -108,6 +109,13 @@ export function Settings({ base, csrf, permissions }: CompanyProps) {
         canView={can('company.view')}
         canEdit={can('compensation.edit')}
       />
+      {can('reports.view') && (
+        <PayrollLayoutSetting
+          base={base}
+          csrf={csrf}
+          canEdit={can('company.edit')}
+        />
+      )}
     </div>
   );
 }

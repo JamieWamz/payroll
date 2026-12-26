@@ -62,6 +62,10 @@ import {
 } from '../modules/workforce/import/pay-items.js';
 import { createCompensationComponent } from '../modules/compensation/domain/compensation-component.js';
 import {
+  hasPayrollAmounts,
+  layoutFromImport,
+} from '../modules/payroll/application/payroll-layout.js';
+import {
   readUpload,
   uploadKind,
 } from '../modules/workforce/import/read-upload.js';
@@ -228,6 +232,8 @@ const commitSchema = z
     expectedRevision: z.number().int().positive(),
     previewDigest: z.string().regex(/^[a-f0-9]{64}$/),
     confirmed: z.literal(true),
+    // ADR 0038: keep this sheet's columns for payroll downloads.
+    saveLayout: z.boolean().optional(),
   })
   .strict();
 
@@ -1347,6 +1353,32 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
               ],
             );
 
+          // The sheet's layout, for payroll downloads (ADR 0038). Kept only
+          // when asked, and only if each payroll has something to fill.
+          const layout = layoutFromImport(preview.columns);
+          const layoutSaved =
+            body.saveLayout === true && hasPayrollAmounts(layout);
+          if (layoutSaved) {
+            await tx.query(
+              `INSERT INTO app.company_payroll_layouts
+                 (company_id, source_file_name, columns, saved_by_membership_id)
+               VALUES (app.current_company_id(), $1, $2::jsonb, $3)
+               ON CONFLICT (company_id) DO UPDATE SET
+                 version = app.company_payroll_layouts.version + 1,
+                 source_file_name = EXCLUDED.source_file_name,
+                 columns = EXCLUDED.columns, in_use = true,
+                 saved_by_membership_id = EXCLUDED.saved_by_membership_id,
+                 saved_at = statement_timestamp()`,
+              [draft.fileName, JSON.stringify(layout), principal.membershipId],
+            );
+            await appendSuccessfulAuditEvent(tx, principal, request.id, {
+              eventType: 'payroll.layout-saved',
+              targetType: 'company',
+              targetId: companyId,
+              metadata: { columns: layout.length },
+            });
+          }
+
           await tx.query(
             `UPDATE app.employee_import_drafts SET status = 'committed', workbook = NULL, updated_at = statement_timestamp()
          WHERE company_id = app.current_company_id() AND id = $1`,
@@ -1363,6 +1395,7 @@ export const employeeImportWizardRoutes: FastifyPluginAsync<Options> = async (
             created: plan.creates.length,
             updated: plan.updates.length,
             skipped: plan.skipped.length,
+            layoutSaved,
             report: lines,
           };
         },

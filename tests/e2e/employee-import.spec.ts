@@ -191,6 +191,10 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
       page.getByRole('heading', { name: 'Ready to import' }),
     ).toBeVisible();
     await expect(page.getByText(/from 1 December 2026/)).toBeVisible();
+    // ADR 0038: a payroll sheet's layout is kept for payroll downloads.
+    await expect(
+      page.getByLabel("Use this sheet's layout for payroll downloads"),
+    ).toBeChecked();
     await page
       .getByLabel('I reviewed these employees and salary amounts.')
       .check();
@@ -243,6 +247,13 @@ test('imports a messy Excel payroll on a 360px phone, updates one existing emplo
           (r) => r.amount === '150000' && r.startsOn === '2026-12-01',
         ),
       ).toBe(true);
+      const layout = await pool.query<{ file: string; inUse: boolean }>(
+        `SELECT source_file_name AS file, in_use AS "inUse" FROM app.company_payroll_layouts WHERE company_id = $1`,
+        [companyId],
+      );
+      expect(layout.rows).toEqual([
+        { file: 'March payroll.xlsx', inUse: true },
+      ]);
     } finally {
       await pool.end();
     }

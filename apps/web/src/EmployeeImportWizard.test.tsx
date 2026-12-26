@@ -782,6 +782,83 @@ describe('employee import wizard', () => {
     });
   });
 
+  it('keeps the layout only when asked, and never offers it for a plain staff list', async () => {
+    const staffOnly = draft(
+      {
+        columns: draft().preview.columns.slice(0, 3),
+        rows: [ready],
+        counts: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          needsFixing: 0,
+          warnings: 0,
+          changes: 1,
+        },
+      },
+      {
+        mapping: ['employeeNumber', 'fullName', 'salary'],
+        firstPayrollMonth: '2026-12',
+      },
+    );
+    const calls = stubApi({
+      created: staffOnly,
+      patch: [staffOnly, staffOnly],
+    });
+    await reachReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to import' }));
+    expect(
+      screen.queryByLabelText("Use this sheet's layout for payroll downloads"),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText('I reviewed these employees and salary amounts.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 employees' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/commit'))?.body).toEqual({
+        expectedRevision: 1,
+        previewDigest: 'a'.repeat(64),
+        confirmed: true,
+      }),
+    );
+    cleanup();
+
+    // A payroll sheet offers it, ticked; unticking sends nothing.
+    const payroll = draft(
+      {
+        rows: [ready],
+        counts: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          needsFixing: 0,
+          warnings: 0,
+          changes: 1,
+        },
+      },
+      { firstPayrollMonth: '2026-12' },
+    );
+    const again = stubApi({ created: payroll, patch: [payroll, payroll] });
+    await reachReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to import' }));
+    fireEvent.click(
+      screen.getByLabelText("Use this sheet's layout for payroll downloads"),
+    );
+    fireEvent.click(
+      screen.getByLabelText('I reviewed these employees and salary amounts.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 employees' }));
+    await waitFor(() =>
+      expect(again.find((c) => c.url.endsWith('/commit'))?.body).toEqual({
+        expectedRevision: 1,
+        previewDigest: 'a'.repeat(64),
+        confirmed: true,
+      }),
+    );
+  });
+
   it('commits with the reviewed digest, then offers the report and undo', async () => {
     const clean = draft(
       {
@@ -822,6 +899,11 @@ describe('employee import wizard', () => {
     fireEvent.click(
       screen.getByLabelText('I reviewed these employees and salary amounts.'),
     );
+    // The sheet has a gross pay column, so keeping its layout is offered
+    // and ticked (ADR 0038).
+    expect(
+      screen.getByLabelText("Use this sheet's layout for payroll downloads"),
+    ).toBeChecked();
     fireEvent.click(importButton);
     expect(
       await screen.findByText('Imported: 1 added, 0 updated, 2 skipped.'),
@@ -830,6 +912,7 @@ describe('employee import wizard', () => {
       expectedRevision: 1,
       previewDigest: 'a'.repeat(64),
       confirmed: true,
+      saveLayout: true,
     });
     expect(
       screen.getByRole('button', { name: 'Undo import' }),

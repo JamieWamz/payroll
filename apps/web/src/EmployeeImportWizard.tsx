@@ -8,6 +8,7 @@ import {
   monthLabel,
   noteText,
   codeFromHeader,
+  hasPayrollAmounts,
   payItemKindLabel,
   payItemFixKey,
   payrollNumberFields,
@@ -133,7 +134,7 @@ export function EmployeeImportWizard({
     setStep('upload');
   };
 
-  const commit = () =>
+  const commit = (saveLayout: boolean) =>
     attempt(async () => {
       if (!draft) return;
       const committed = await request<CommitResult>(
@@ -144,6 +145,8 @@ export function EmployeeImportWizard({
             expectedRevision: draft.revision,
             previewDigest: draft.previewDigest,
             confirmed: true,
+            // ADR 0038: keep the sheet's columns for payroll downloads.
+            ...(saveLayout ? { saveLayout: true } : {}),
           },
         },
       );
@@ -1514,10 +1517,13 @@ function ConfirmStep({
 }: {
   draft: Draft;
   busy: boolean;
-  commit: () => Promise<boolean>;
+  commit: (saveLayout: boolean) => Promise<boolean>;
   back: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  // Worth keeping when the sheet has amounts ZamPayroll works out each month.
+  const amountColumns = hasPayrollAmounts(draft);
+  const [keepLayout, setKeepLayout] = useState(amountColumns);
   const { counts, openingAsOf, rows } = draft.preview;
   const warnings = rows.reduce(
     (n, r) =>
@@ -1604,6 +1610,23 @@ function ConfirmStep({
         />
         I reviewed these employees and salary amounts.
       </label>
+      {amountColumns && (
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={keepLayout}
+            disabled={busy}
+            onChange={(e) => setKeepLayout(e.target.checked)}
+          />
+          Use this sheet's layout for payroll downloads
+        </label>
+      )}
+      {amountColumns && (
+        <p className="muted">
+          Each payroll can then be downloaded with the same columns and headings
+          as {draft.fileName}, filled with ZamPayroll's figures.
+        </p>
+      )}
       {hasAllowances && (
         <Notice tone="info" title="Next: how each allowance is taxed">
           Before the first payroll, choose each allowance's PAYE, NAPSA and
@@ -1627,7 +1650,7 @@ function ConfirmStep({
         <button
           type="button"
           disabled={!confirmed || busy}
-          onClick={() => void commit()}
+          onClick={() => void commit(amountColumns && keepLayout)}
         >
           {busy
             ? 'Importing…'
