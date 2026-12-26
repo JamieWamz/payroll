@@ -10,6 +10,7 @@ import { ExplainNetPay } from './ExplainNetPay';
 import { PayInputs } from './PayInputs';
 import { PayslipDelivery } from './PayslipDelivery';
 import { PayrollComparison } from './PayrollComparison';
+import { PayrollLayoutDownload } from './PayrollLayout';
 import {
   currency,
   date,
@@ -978,6 +979,10 @@ function PayrollRun({
           runId={runId}
           canPrepare={can('payroll.create')}
         />
+      )}
+
+      {!draft && !cancelled && can('reports.view') && (
+        <PayrollLayoutDownload base={base} runId={runId} />
       )}
 
       {cancelled && (

@@ -404,7 +404,19 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await statutory
       .getByLabel('NHIMA number', { exact: true })
       .fill('TEST-NHIMA');
-    await statutory.getByRole('button', { name: 'Save details' }).click();
+    // Wait for the save itself: the banking form below writes the same
+    // record, and saving it first would leave these numbers out.
+    const savedDetails = () =>
+      page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/payroll-details') &&
+          r.request().method() === 'PUT' &&
+          r.ok(),
+      );
+    await Promise.all([
+      savedDetails(),
+      statutory.getByRole('button', { name: 'Save details' }).click(),
+    ]);
     await expect(statutory.getByLabel('Employee TPIN')).toHaveValue(
       '1000000001',
     );
@@ -419,7 +431,10 @@ test('accept invitation, manage employee, calculate, finalize, export, record fi
     await banking
       .getByLabel('Account number', { exact: true })
       .fill('0012345678');
-    await banking.getByRole('button', { name: 'Save details' }).click();
+    await Promise.all([
+      savedDetails(),
+      banking.getByRole('button', { name: 'Save details' }).click(),
+    ]);
     await page.getByRole('button', { name: 'All people' }).click();
     await page.getByLabel('Search employees').fill('Chipo Jane');
     await expect(

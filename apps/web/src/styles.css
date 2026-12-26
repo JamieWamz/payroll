@@ -514,6 +514,20 @@ button {
   align-items: end;
   margin-bottom: 16px;
 }
+/* A pay item listed for its treatment (ADR 0038): code, then name and
+   head count on their own line. */
+.treatment-code {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  align-self: center;
+}
+.treatment-row label > .muted {
+  font-size: 0.82rem;
+}
 .spaced-heading {
   margin-top: 30px;
 }

@@ -33,6 +33,7 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
               salaries: number;
               periods: number;
               rules: number;
+              unclassified: number;
               finalized: number;
               asOf: string;
             }>(`SELECT
@@ -42,6 +43,12 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
         (SELECT count(DISTINCT e.id)::int FROM app.employees e JOIN app.employments j ON j.company_id=e.company_id AND j.employee_id=e.id JOIN app.salaries s ON s.company_id=j.company_id AND s.employment_id=j.id WHERE e.company_id=app.current_company_id() AND e.status='active' AND s.ends_on IS NULL AND j.ends_on IS NULL) AS salaries,
         (SELECT count(*)::int FROM app.payroll_periods WHERE company_id=app.current_company_id() AND kind='regular') AS periods,
         (SELECT count(*)::int FROM app.statutory_configurations c WHERE c.company_id=app.current_company_id() AND c.status='verified' AND c.parameters->>'schemaVersion'='ZAMBIA-MONTHLY-1' AND EXISTS(SELECT 1 FROM app.payroll_periods p WHERE p.company_id=c.company_id AND p.kind='regular' AND c.effective_from<=p.starts_on AND (c.effective_to IS NULL OR c.effective_to>=p.ends_on))) AS rules,
+        (SELECT count(DISTINCT cc.code)::int FROM app.compensation_components cc
+           JOIN app.employments m ON m.company_id=cc.company_id AND m.id=cc.employment_id
+           JOIN app.employees e ON e.company_id=m.company_id AND e.id=m.employee_id
+          WHERE cc.company_id=app.current_company_id() AND cc.kind='allowance' AND e.status='active'
+            AND (cc.ends_on IS NULL OR cc.ends_on >= (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Lusaka')::date)
+            AND NOT EXISTS(SELECT 1 FROM app.statutory_configurations c WHERE c.company_id=cc.company_id AND c.status='verified' AND c.parameters->'componentTreatments' ? cc.code)) AS unclassified,
         (SELECT count(*)::int FROM app.payroll_runs WHERE company_id=app.current_company_id() AND status='finalized' AND reversed_at IS NULL) AS finalized`)
           ).rows[0]!;
           const steps = [
@@ -68,9 +75,12 @@ export const workspaceSetupRoutes: FastifyPluginAsync<{
             {
               id: 'rules',
               title: 'Statutory rules',
+              // ADR 0038: every allowance people get needs its treatment.
               description:
-                'Review sourced rules covering a saved payroll period.',
-              complete: counts.rules > 0,
+                counts.rules > 0 && counts.unclassified > 0
+                  ? `Choose the PAYE, NAPSA and NHIMA treatment for ${counts.unclassified} ${counts.unclassified === 1 ? 'allowance' : 'allowances'} in a new version of your rules.`
+                  : 'Review sourced rules covering a saved payroll period.',
+              complete: counts.rules > 0 && counts.unclassified === 0,
             },
             {
               id: 'payroll',

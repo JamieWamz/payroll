@@ -20,6 +20,7 @@ export async function cleanUpCompany(
       'company_subscriptions',
       'payslip_deliveries',
       'payroll_comparisons',
+      'company_payroll_layouts',
       'payroll_pay_inputs',
       'leave_requests',
       'leave_adjustments',

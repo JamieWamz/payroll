@@ -95,11 +95,11 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 - Payroll steps are batched (ADR 0021): reads and writes go per chunk of `payrollBatchSize` employees with set-based statements, never one statement per employee or per line. Component rules are statement-level triggers. `payroll-run-batching.integration.test.ts` fails if statements grow with employees.
 - One run per period, at most 5,000 employees (`maximumEmployeesPerPayrollRun`, ADR 0021), and a period is a full calendar month. Starters, leavers and day-boundary pay changes are prorated by the company's partial-month setting (calendar or working days, pinned into each input snapshot; ADR 0018). New starters this tax year need opening balances dated no earlier than the month before they joined.
 
-**Statutory configuration** (ADR 0005/0012): company-scoped draft → verified → retired versions with no overlapping effective periods.
+**Statutory configuration** (ADR 0005/0012/0039): company-scoped draft → verified → retired versions; verified versions may not overlap. To change rules from a month, retire the current version and verify a successor ("New version from these rules"); retiring waits until payroll using it is finalized or cancelled, and finalized payroll keeps the version it pinned.
 
 - Verification requires HTTPS source records from ZRA, NAPSA and NHIMA, an explicit reviewer attestation, and the verifier's membership and timestamp.
 - Verified parameters are immutable. A re-evaluation is a new draft version.
-- Every earning code must declare its PAYE, NAPSA and NHIMA treatment; unclassified earnings are rejected.
+- Every earning code must declare its PAYE, NAPSA and NHIMA treatment; unclassified earnings are rejected, by name, before calculation. The rules form lists the allowances people get with nothing chosen; never preselect a treatment for them.
 - The "Use 2026 rates" preset only prefills a draft.
 
 **Calculator semantics** (ADR 0011): PAYE is cumulative over the tax year (chargeable income and PAYE before the run, and a negative result is a refund). NAPSA uses month-to-date earnings with separate employee and employer caps. NHIMA is calculated on explicitly included earnings. Other deductions are applied after statutory ones. Negative final net pay is rejected.
@@ -125,6 +125,8 @@ Status codes: `401` bad or expired session, `403` no membership or permission, `
 
 - `.xlsx`, `.docx` and `.pdf` are parsed server-side in a resource-limited worker (`read-upload.ts` → `import-worker.ts` → `xlsx-reader.ts` / `docx-reader.ts`, sharing the ZIP and XML handling in `ooxml-package.ts` (fflate and saxes), or `pdf-reader.ts` with pinned PDF.js). Limits live in `limits.ts`. Never add a parser that evaluates formulas, runs scripts or expands DTDs. PDF tables are rebuilt from text positions, so PDF imports must be checked row by row.
 - Cleaning (`cleaning.ts`) must list every automatic change and must never round or guess money.
+- Monthly allowance and deduction columns become pay items (ADR 0038, `pay-items.ts`), kept per column in the draft's `payItems` beside the one-to-one `mapping`; columns that change every month are not imported. The import never decides a pay item's tax treatment. Undo removes the pay items the batch recorded in `written` and reopens the ones it ended.
+- A kept sheet layout (`app.company_payroll_layouts`, `payroll/application/payroll-layout.ts`) lets each calculated payroll download in the customer's old columns; it holds headings and sources only, and bank columns follow `payments.export`.
 - `prepare.ts` builds the preview and a canonical-JSON digest. PostgreSQL `jsonb` reorders keys, so anything digested must go through `canonicalJson`.
 - `app.revert_employee_import()` and `app.apply_retention()` (ADR 0031) are the **only** sanctioned runtime hard deletes. Don't add others without an ADR.
 - The legacy CSV endpoint `POST /employee-import` must keep working unchanged.

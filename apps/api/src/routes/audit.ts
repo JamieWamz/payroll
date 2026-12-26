@@ -56,6 +56,8 @@ export const auditEventTypes = [
   'payroll.payslip-notices-resent',
   'payroll.document-downloaded',
   'payroll.filing-recorded',
+  'payroll.layout-saved',
+  'payroll.layout-stopped',
   'payroll.run-approved',
   'payroll.run-calculated',
   'payroll.run-finalized',

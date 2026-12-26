@@ -124,6 +124,26 @@ describe('readiness checks', () => {
     ]);
   });
 
+  it('names allowances that still need a tax treatment (ADR 0038)', () => {
+    const setup = {
+      steps: allReady.steps.map((s) =>
+        s.id === 'rules' ? { ...s, complete: false } : s,
+      ),
+      counts: { unclassified: 2 },
+    };
+    const rules = readinessChecks(
+      overview(),
+      setup,
+      period('2026-12'),
+      all,
+    ).find((c) => c.id === 'rules');
+    expect(rules).toMatchObject({
+      status: 'todo',
+      detail: '2 allowances need a PAYE, NAPSA and NHIMA treatment.',
+      fix: { label: 'Review rules', page: 'Statutory rules' },
+    });
+  });
+
   it('omits the registrations check when setup data is unavailable to the role', () => {
     expect(
       readinessChecks(overview(), undefined, period('2025-02'), all).map(

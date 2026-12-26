@@ -51,6 +51,7 @@ import { payrollComparisonRoutes } from './routes/payroll-comparisons.js';
 import { payrollRunRoutes } from './routes/payroll-runs.js';
 import { payrollDetailsRoutes } from './routes/payroll-details.js';
 import { payrollDocumentRoutes } from './routes/payroll-documents.js';
+import { payrollLayoutRoutes } from './routes/payroll-layouts.js';
 import { bankPaymentRoutes } from './routes/bank-payments.js';
 import { payrollPolicyRoutes } from './routes/payroll-policy.js';
 import { operationsRoutes } from './routes/operations.js';
@@ -282,6 +283,12 @@ export async function buildApp({
     keyring,
   });
   await app.register(payrollDocumentRoutes, {
+    database,
+    environment,
+    prefix: '/api',
+    keyring,
+  });
+  await app.register(payrollLayoutRoutes, {
     database,
     environment,
     prefix: '/api',

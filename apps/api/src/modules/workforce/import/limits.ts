@@ -56,6 +56,8 @@ export const importLimits = Object.freeze({
    */
   undoStatementTimeoutMs: 30_000,
   columnMemoryEntries: 300,
+  /** Monthly allowance and deduction columns in one import (ADR 0038). */
+  payItemColumns: 20,
   /** Word documents (ADR 0022): tables read, like sheets. */
   docxTables: 30,
   /** PDF (ADR 0022): pages and positioned text pieces read. */

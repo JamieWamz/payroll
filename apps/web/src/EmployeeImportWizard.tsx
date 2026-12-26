@@ -7,6 +7,10 @@ import {
   listLabels,
   monthLabel,
   noteText,
+  codeFromHeader,
+  hasPayrollAmounts,
+  payItemKindLabel,
+  payItemFixKey,
   payrollNumberFields,
   reasonText,
   reviewFields,
@@ -24,6 +28,8 @@ import {
   type FieldDefinition,
   type ImportBatch,
   type ImportField,
+  type DecisionField,
+  type PayItemColumn,
   type PreviewRow,
   type RowField,
   type RulesPeriod,
@@ -128,7 +134,7 @@ export function EmployeeImportWizard({
     setStep('upload');
   };
 
-  const commit = () =>
+  const commit = (saveLayout: boolean) =>
     attempt(async () => {
       if (!draft) return;
       const committed = await request<CommitResult>(
@@ -139,6 +145,8 @@ export function EmployeeImportWizard({
             expectedRevision: draft.revision,
             previewDigest: draft.previewDigest,
             confirmed: true,
+            // ADR 0038: keep the sheet's columns for payroll downloads.
+            ...(saveLayout ? { saveLayout: true } : {}),
           },
         },
       );
@@ -494,6 +502,9 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
   const [mapping, setMapping] = useState<(ImportField | null)[]>(
     draft.state.mapping,
   );
+  const [payItems, setPayItems] = useState<(PayItemColumn | null)[]>(
+    draft.state.payItems ?? [],
+  );
   const [numberSource, setNumberSource] = useState(
     draft.state.employeeNumberSource,
   );
@@ -514,9 +525,38 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
     columnBlockers.includes(b.code),
   );
 
+  const setColumn = (
+    index: number,
+    field: ImportField | null,
+    item: PayItemColumn | null,
+  ) => {
+    const length = Math.max(mapping.length, payItems.length, index + 1);
+    setMapping((current) =>
+      Array.from({ length }, (_, i) =>
+        i === index
+          ? field
+          : current[i] === field && field
+            ? null
+            : (current[i] ?? null),
+      ),
+    );
+    setPayItems((current) =>
+      Array.from({ length }, (_, i) =>
+        i === index ? item : (current[i] ?? null),
+      ),
+    );
+  };
+  const editPayItem = (index: number, change: Partial<PayItemColumn>) =>
+    setPayItems((current) =>
+      current.map((item, i) =>
+        i === index && item ? { ...item, ...change } : item,
+      ),
+    );
+
   const save = () =>
     update({
       mapping,
+      payItems,
       employeeNumberSource: hasNumber ? 'column' : numberSource,
       nameOrder,
       ...(dateOrder ? { dateOrder } : {}),
@@ -527,7 +567,9 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
       <h3>Match your columns</h3>
       <p className="muted">
         We matched what we could. Check each one against the example values, and
-        choose "Not imported" for anything ZamPayroll should ignore.
+        choose "Not imported" for anything ZamPayroll should ignore. Allowances
+        and deductions that are the same every month become each person's
+        monthly pay items.
       </p>
       {blockers.map((b) => (
         <p key={b.code} className="notice" role="status">
@@ -537,10 +579,11 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
       <div className="column-list">
         {columns.map((column) => {
           const field = mapping[column.index] ?? null;
+          const item = field ? null : (payItems[column.index] ?? null);
           return (
             <div
               key={column.index}
-              className={`column-card${field ? ' mapped' : ''}`}
+              className={`column-card${field || item ? ' mapped' : ''}`}
             >
               <div className="column-card-head">
                 <span className="column-letter">{column.letter}</span>
@@ -558,27 +601,44 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
                   Field for column {column.letter}
                 </span>
                 <select
-                  value={field ?? ''}
+                  value={field ?? (item ? `payItem:${item.kind}` : '')}
                   disabled={busy}
                   aria-label={`Field for column ${column.letter} (${column.header})`}
                   onChange={(event) => {
-                    const value = (event.target.value ||
-                      null) as ImportField | null;
-                    setMapping((current) => {
-                      const nextMapping = Array.from(
-                        { length: Math.max(current.length, column.index + 1) },
-                        (_, i) =>
-                          i === column.index
-                            ? value
-                            : current[i] === value && value
-                              ? null
-                              : (current[i] ?? null),
+                    const value = event.target.value;
+                    if (
+                      value === 'payItem:allowance' ||
+                      value === 'payItem:deduction'
+                    ) {
+                      const kind =
+                        value === 'payItem:allowance'
+                          ? 'allowance'
+                          : 'deduction';
+                      const known = payItems[column.index] ?? column.payItem;
+                      setColumn(column.index, null, {
+                        kind,
+                        code: known?.code ?? codeFromHeader(column.header),
+                        name:
+                          known?.name ??
+                          (column.header.trim().slice(0, 80) || 'Pay item'),
+                      });
+                    } else
+                      setColumn(
+                        column.index,
+                        (value || null) as ImportField | null,
+                        null,
                       );
-                      return nextMapping;
-                    });
                   }}
                 >
                   <option value="">Not imported</option>
+                  <optgroup label="Pay items (same every month)">
+                    <option value="payItem:allowance">
+                      {payItemKindLabel.allowance}
+                    </option>
+                    <option value="payItem:deduction">
+                      {payItemKindLabel.deduction}
+                    </option>
+                  </optgroup>
                   {grouped.map(([group, fields]) => (
                     <optgroup key={group} label={groupLabels[group]}>
                       {fields.map((f) => (
@@ -599,7 +659,43 @@ function ColumnsStep({ draft, busy, update, next, back }: StepProps) {
                   {column.samples.join(' · ')}
                 </p>
               )}
-              {column.note && !field && (
+              {item && (
+                <div className="pay-item-fields">
+                  <label>
+                    Name on payslips
+                    <input
+                      value={item.name}
+                      maxLength={80}
+                      disabled={busy}
+                      onChange={(e) =>
+                        editPayItem(column.index, { name: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Code
+                    <input
+                      value={item.code}
+                      maxLength={32}
+                      disabled={busy}
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      onChange={(e) =>
+                        editPayItem(column.index, {
+                          code: e.target.value.toUpperCase(),
+                        })
+                      }
+                    />
+                  </label>
+                  <p className="muted">
+                    Each person's amount is paid
+                    {item.kind === 'deduction' ? ' (as a deduction)' : ''} every
+                    month from your first payroll month. Blank or 0 means they
+                    don't get it.
+                  </p>
+                </div>
+              )}
+              {column.note && !field && !item && (
                 <p className="muted">{noteText[column.note]}</p>
               )}
             </div>
@@ -1050,10 +1146,26 @@ function RowCard({
     row.values,
   );
   const [action, setAction] = useState(row.match?.action ?? 'skip');
-  const [selected, setSelected] = useState<RowField[]>(
+  const [selected, setSelected] = useState<DecisionField[]>(
     row.match?.fields.filter((f) => f.selected).map((f) => f.field) ?? [],
   );
+  // Monthly pay item columns (ADR 0038) and this person's amounts.
+  const payColumns = draft.preview.columns.filter((c) => c.payItem);
+  const payAmount = (column: number) =>
+    row.payItems.find((p) => p.column === column)?.amount ?? '';
+  const [payValues, setPayValues] = useState<Record<number, string>>(() =>
+    Object.fromEntries(payColumns.map((c) => [c.index, payAmount(c.index)])),
+  );
   const label = (field: RowField) => rowFieldLabel(draft.fields, field);
+  const columnLabel = (column: number) =>
+    draft.preview.columns[column]?.payItem?.name ??
+    draft.preview.columns[column]?.header ??
+    `Column ${column + 1}`;
+  const payErrorColumns = new Set(
+    row.issues
+      .filter((i) => i.severity === 'error' && i.column !== undefined)
+      .map((i) => i.column!),
+  );
   const errorFields = new Set(
     row.issues
       .filter((i) => i.severity === 'error' && i.field)
@@ -1076,11 +1188,31 @@ function RowCard({
   const skippedByUser = draft.state.skips.includes(row.row);
 
   const saveFixes = () => {
-    const fixes = editable.flatMap((field) =>
-      (values[field] ?? '') !== (row.values[field] ?? '')
-        ? [{ row: row.row, field, value: values[field] ?? '' }]
-        : [],
-    );
+    const fixes = [
+      ...editable.flatMap((field) =>
+        (values[field] ?? '') !== (row.values[field] ?? '')
+          ? [
+              {
+                row: row.row,
+                field: field as string,
+                value: values[field] ?? '',
+              },
+            ]
+          : [],
+      ),
+      ...payColumns.flatMap((c) =>
+        (payValues[c.index] ?? '') !== payAmount(c.index) ||
+        payErrorColumns.has(c.index)
+          ? [
+              {
+                row: row.row,
+                field: payItemFixKey(c.index),
+                value: payValues[c.index] ?? '',
+              },
+            ]
+          : [],
+      ),
+    ];
     if (!fixes.length) {
       setEditing(false);
       return;
@@ -1124,13 +1256,31 @@ function RowCard({
               </div>
             ) : null,
           )}
+          {row.payItems.map((p) => (
+            <div key={p.column}>
+              <dt>
+                {p.name}
+                {p.kind === 'deduction' ? ' (deduction)' : ''}
+              </dt>
+              <dd>
+                {p.display}
+                {row.edited.includes(payItemFixKey(p.column)) && (
+                  <span className="edited"> · edited by you</span>
+                )}
+              </dd>
+            </div>
+          ))}
         </dl>
       )}
       {row.issues.length > 0 && (
         <ul className="row-issues">
           {row.issues.map((issue, i) => (
             <li key={i} className={issue.severity}>
-              {issue.field ? <strong>{label(issue.field)}: </strong> : null}
+              {issue.field ? (
+                <strong>{label(issue.field)}: </strong>
+              ) : issue.column !== undefined ? (
+                <strong>{columnLabel(issue.column)}: </strong>
+              ) : null}
               {issue.message}
             </li>
           ))}
@@ -1272,6 +1422,23 @@ function RowCard({
               />
             </label>
           ))}
+          {payColumns.map((c) => (
+            <label
+              key={`pay-${c.index}`}
+              className={payErrorColumns.has(c.index) ? 'has-error' : ''}
+            >
+              {c.payItem!.name}
+              {c.payItem!.kind === 'deduction' ? ' (deduction)' : ''}
+              <input
+                value={payValues[c.index] ?? ''}
+                inputMode="decimal"
+                placeholder="Blank if none"
+                onChange={(e) =>
+                  setPayValues({ ...payValues, [c.index]: e.target.value })
+                }
+              />
+            </label>
+          ))}
         </div>
       )}
       {!row.match && row.skipReason !== 'total-row' && (
@@ -1350,10 +1517,13 @@ function ConfirmStep({
 }: {
   draft: Draft;
   busy: boolean;
-  commit: () => Promise<boolean>;
+  commit: (saveLayout: boolean) => Promise<boolean>;
   back: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  // Worth keeping when the sheet has amounts ZamPayroll works out each month.
+  const amountColumns = hasPayrollAmounts(draft);
+  const [keepLayout, setKeepLayout] = useState(amountColumns);
   const { counts, openingAsOf, rows } = draft.preview;
   const warnings = rows.reduce(
     (n, r) =>
@@ -1362,6 +1532,24 @@ function ConfirmStep({
         ? 0
         : r.issues.filter((i) => i.severity === 'warning').length),
     0,
+  );
+  // People getting each monthly pay item (ADR 0038).
+  const payItems = draft.preview.columns.flatMap((c) =>
+    c.payItem
+      ? [
+          {
+            ...c.payItem,
+            people: rows.filter(
+              (r) =>
+                r.status === 'create' &&
+                r.payItems.some((p) => p.column === c.index),
+            ).length,
+          },
+        ]
+      : [],
+  );
+  const hasAllowances = payItems.some(
+    (p) => p.kind === 'allowance' && p.people > 0,
   );
   return (
     <div className="wizard-panel">
@@ -1372,6 +1560,19 @@ function ConfirmStep({
           monthly basic salaries from 1{' '}
           {monthLabel(draft.state.firstPayrollMonth!)}.
         </li>
+        {payItems.some((p) => p.people > 0) && (
+          <li>
+            Monthly pay items from the same date:{' '}
+            {payItems
+              .filter((p) => p.people > 0)
+              .map(
+                (p) =>
+                  `${p.name}${p.kind === 'deduction' ? ' (deduction)' : ''} for ${p.people} ${p.people === 1 ? 'person' : 'people'}`,
+              )
+              .join('; ')}
+            .
+          </li>
+        )}
         {counts.update > 0 && (
           <li>
             <strong>{counts.update}</strong> existing employees will have only
@@ -1409,6 +1610,30 @@ function ConfirmStep({
         />
         I reviewed these employees and salary amounts.
       </label>
+      {amountColumns && (
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={keepLayout}
+            disabled={busy}
+            onChange={(e) => setKeepLayout(e.target.checked)}
+          />
+          Use this sheet's layout for payroll downloads
+        </label>
+      )}
+      {amountColumns && (
+        <p className="muted">
+          Each payroll can then be downloaded with the same columns and headings
+          as {draft.fileName}, filled with ZamPayroll's figures.
+        </p>
+      )}
+      {hasAllowances && (
+        <Notice tone="info" title="Next: how each allowance is taxed">
+          Before the first payroll, choose each allowance's PAYE, NAPSA and
+          NHIMA treatment in Statutory rules. ZamPayroll doesn't decide how
+          allowances are taxed.
+        </Notice>
+      )}
       <p className="muted">
         Everything is saved together, or nothing is. You can undo this import
         until a payroll run includes any of these employees.
@@ -1425,7 +1650,7 @@ function ConfirmStep({
         <button
           type="button"
           disabled={!confirmed || busy}
-          onClick={() => void commit()}
+          onClick={() => void commit(amountColumns && keepLayout)}
         >
           {busy
             ? 'Importing…'

@@ -161,8 +161,10 @@ export function assertStatutoryConfigurationSchedule(
     versions.add(configuration.version);
   }
 
+  // ADR 0039: only verified rules may not overlap. A retired version stays
+  // pinned to the payroll that used it and doesn't block a successor.
   const applicable = configurations
-    .filter((configuration) => configuration.status !== 'draft')
+    .filter((configuration) => configuration.status === 'verified')
     .toSorted((left, right) =>
       left.effectivePeriod.startsOn.localeCompare(
         right.effectivePeriod.startsOn,

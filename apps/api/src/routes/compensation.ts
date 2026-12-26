@@ -422,7 +422,7 @@ function parseInput<Schema extends z.ZodType>(
   return parsed.data;
 }
 
-async function requireEmployment(
+export async function requireEmployment(
   transaction: TenantTransaction,
   id: string,
 ): Promise<Readonly<Employment>> {
@@ -525,7 +525,7 @@ export async function insertSalary(
   );
 }
 
-async function insertComponent(
+export async function insertComponent(
   transaction: TenantTransaction,
   component: Readonly<CompensationComponent>,
 ) {

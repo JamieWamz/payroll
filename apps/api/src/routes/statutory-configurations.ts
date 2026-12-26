@@ -168,6 +168,49 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
     },
   );
 
+  // ADR 0038: the pay item codes people have now or from a later date, so
+  // the rules form can ask for each allowance's treatment. Codes, names and
+  // head counts only: no amounts and no people.
+  app.get(
+    '/companies/:companyId/pay-items',
+    { config: { permission: 'statutory.view' } },
+    async (request, reply) => {
+      const params = parseInput(companyParamsSchema, request.params);
+      const items = await withAuthorizedCompanyTransaction(
+        options.database,
+        {
+          companyId: params.companyId,
+          environment: options.environment,
+          permission: 'statutory.view',
+          request,
+        },
+        async (transaction) =>
+          (
+            await transaction.query<{
+              kind: 'allowance' | 'deduction';
+              code: string;
+              name: string;
+              people: number;
+            }>(
+              `SELECT c.kind, c.code,
+                 (array_agg(c.name ORDER BY c.starts_on DESC))[1] AS name,
+                 count(DISTINCT m.employee_id)::int AS people
+               FROM app.compensation_components c
+               JOIN app.employments m ON m.company_id = c.company_id AND m.id = c.employment_id
+               JOIN app.employees e ON e.company_id = m.company_id AND e.id = m.employee_id
+               WHERE c.company_id = app.current_company_id() AND e.status = 'active'
+                 AND (c.ends_on IS NULL
+                   OR c.ends_on >= (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Lusaka')::date)
+               GROUP BY c.kind, c.code
+               ORDER BY c.kind, c.code
+               LIMIT 200`,
+            )
+          ).rows,
+      );
+      await reply.header('cache-control', 'no-store').send({ items });
+    },
+  );
+
   app.get(
     '/companies/:companyId/statutory-configurations/:configurationId',
     { config: { permission: 'statutory.view' } },
@@ -339,10 +382,39 @@ async function transitionConfiguration(
           const existing = (await loadDomainConfigurations(transaction)).filter(
             (configuration) => configuration.id !== transitioned.id,
           );
+          const clash = existing.find(
+            (other) =>
+              other.status === 'verified' &&
+              other.effectivePeriod.startsOn <=
+                (transitioned.effectivePeriod.endsOn ?? '9999-12-31') &&
+              transitioned.effectivePeriod.startsOn <=
+                (other.effectivePeriod.endsOn ?? '9999-12-31'),
+          );
+          if (clash)
+            throw new ApiError(
+              409,
+              `These dates overlap the verified rules ${clash.version}. Retire ${clash.version} first, or change this version's dates.`,
+            );
           assertStatutoryConfigurationSchedule(principal.companyId, [
             ...existing,
             transitioned,
           ]);
+        } else {
+          // ADR 0039: payroll in progress keeps the rules it started with
+          // until it is finished or cancelled.
+          const unfinished = await transaction.query<{ code: string }>(
+            `SELECT p.code FROM app.payroll_runs r
+             JOIN app.payroll_periods p ON p.company_id = r.company_id AND p.id = r.payroll_period_id
+             WHERE r.company_id = app.current_company_id() AND r.statutory_configuration_id = $1
+               AND r.status IN ('draft', 'calculated', 'approved') AND r.cancelled_at IS NULL
+             ORDER BY p.starts_on`,
+            [configurationId],
+          );
+          if (unfinished.rows.length)
+            throw new ApiError(
+              409,
+              `Payroll ${unfinished.rows.map((r) => r.code).join(', ')} uses these rules and isn't finalized. Finalize or cancel it first.`,
+            );
         }
         const updated = await updateConfigurationStatus(
           transaction,

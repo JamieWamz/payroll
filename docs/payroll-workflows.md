@@ -14,6 +14,13 @@ normalized component lines in PostgreSQL. Frontend totals come from the API.
    PAYE through the month before the first payroll. Explicitly record zero amounts
    when that is correct. Do not overlap opening balances with finalized history.
 4. Create a period in **Payroll periods** and sourced rules in **Statutory rules**.
+   Every allowance people get is listed there with no treatment chosen: choose
+   its PAYE, NAPSA and NHIMA treatment from the official sources (payroll
+   refuses to calculate until each has one, naming it). To change verified
+   rules from a month, for example to add an allowance mid-year, use **New
+   version from these rules**, retire the current version, then verify the new
+   one from that month ([ADR 0039](decisions/0039-replacing-verified-statutory-rules.md));
+   retiring waits until payroll using it is finalized or cancelled.
    Review official evidence, treatment of each allowance, rates, caps, effective
    dates and rounding before recording verification. Use **Use 2026 rates** to prefill a dated draft, then save and
    verify it after reviewing the evidence and company component treatments. Invalid monthly parameter structures are rejected on creation.
@@ -255,7 +262,17 @@ The wizard has six steps:
    for the company's next import.
    - NRC columns fill the NRC field. The NRC becomes the employee number only
      if the user chooses that, or chooses automatic `EMP-001` numbering.
-   - Gross, net, allowance and deduction-amount columns are never imported.
+   - Allowances and deductions that are the same every month (housing,
+     transport, lunch, staff loan, union dues, insurance…) can become each
+     person's **monthly pay items** ([ADR 0038](decisions/0038-import-pay-items-and-payroll-layout.md)):
+     choose "Monthly allowance" or "Monthly deduction", and check the name and
+     code. They start with the salary. A blank or 0 means the person doesn't
+     get the item; amounts are never rounded. Choices are remembered.
+   - Columns that change every month (overtime, bonus, commission, arrears,
+     advances) aren't imported: add them as one-off amounts in each payroll.
+     Gross, net, totals, balances and PAYE/NAPSA/NHIMA amounts aren't imported
+     either; a gross column is used to check, to the ngwee, that basic salary
+     plus the imported allowances adds up to it.
 4. **Payroll start.** The user picks the first payroll month in ZamPayroll.
    It starts on this month (Zambian calendar), because most businesses set up
    before payday. New salaries start on the 1st of that month, or on the
@@ -290,15 +307,32 @@ The wizard has six steps:
    are row errors. A start date inside the first payroll month is kept
    exactly (employment and salary both start that day) with a warning. Rows matching existing employees by employee number,
    NRC or TPIN default to Skip. "Update only the fields I tick" shows current
-   and new values with nothing pre-ticked. Salary and opening-balance updates
-   are refused where finalized payroll would be contradicted.
+   and new values with nothing pre-ticked. A new or changed pay item can be
+   ticked too: the current one ends the day before the first payroll month
+   and the new amount starts then. Salary, pay item and opening-balance
+   updates are refused where finalized payroll would be contradicted.
 
 6. **Import.** Commit is atomic and requires the reviewed digest. It writes
-   audit events and an import report (CSV download).
+   audit events and an import report (CSV download). When the sheet looks like
+   a payroll (pay items, or gross, net, total or statutory columns), **Use this
+   sheet's layout for payroll downloads** is offered and ticked: see
+   _Payroll sheet in your layout_ below.
 
-**Undo import** removes the employees the import added and restores the details
-it updated. It stays available until a payroll run includes any imported
-employee, and is refused if those records were edited after the import.
+**Undo import** removes the employees the import added, with their pay items,
+and restores the details and pay items it updated. It stays available until a
+payroll run includes any imported employee, and is refused if those records
+were edited after the import (a pay item added by hand counts).
+
+**Payroll sheet in your layout** ([ADR 0038](decisions/0038-import-pay-items-and-payroll-layout.md)):
+once a layout is kept, each calculated, approved or finalized payroll has a
+**Payroll sheet in your layout** download (Excel) on its page: the old
+sheet's columns and headings, in order, one row per person, filled from the
+calculation (basic salary, each pay item, gross, PAYE, NAPSA, NHIMA, total
+deductions, net pay, year-to-date taxable income and PAYE), with exact totals.
+Columns ZamPayroll has nothing for stay empty and are listed under the
+totals. Bank columns are filled only for Owners, Administrators and Payroll
+Managers. **Settings → Payroll sheet layout** shows which file it came from
+and can stop using it. It is a review aid, not a return or a bank file.
 
 Both workforce-write and compensation-write permissions are required.
 Unfinished drafts expire after two hours.
@@ -480,7 +514,7 @@ document deletes the file and keeps a note of it.
 
 ## 2026 monthly statutory starting point
 
-**Statutory rules → Use 2026 rates** prefills a company draft for 1 January–31 December 2026. PAYE retains cumulative monthly bounds K5,100 / K7,100 / K9,200 and rates 0% / 20% / 30% / 37%. NAPSA remains 5% each of covered gross earnings, with the annual contribution cap increased to K1,861.80 each (earnings ceiling K37,236). NHIMA remains 1% each of basic salary, with no monetary cap. Only BASE_SALARY treatment is supplied; add and review every company allowance code.
+**Statutory rules → Use 2026 rates** prefills a company draft for 1 January–31 December 2026. PAYE retains cumulative monthly bounds K5,100 / K7,100 / K9,200 and rates 0% / 20% / 30% / 37%. NAPSA remains 5% each of covered gross earnings, with the annual contribution cap increased to K1,861.80 each (earnings ceiling K37,236). NHIMA remains 1% each of basic salary, with no monetary cap. Only BASE_SALARY treatment is supplied; every allowance people get is listed below it with nothing chosen, and the draft can't be saved until each has a reviewed treatment.
 
 Evidence reviewed 6 September 2026:
 

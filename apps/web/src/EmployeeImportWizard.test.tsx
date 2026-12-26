@@ -58,6 +58,7 @@ const ready: PreviewRow = {
     positionTitle: 'Teacher',
     startsOn: '2015-01-01',
   },
+  payItems: [],
   issues: [],
   changes: [
     {
@@ -80,6 +81,7 @@ const broken: PreviewRow = {
     salary: '9000.00',
   },
   display: { salary: 'K 9,000.00', positionTitle: 'Bursar' },
+  payItems: [],
   issues: [
     {
       field: 'startsOn',
@@ -101,6 +103,7 @@ const existing: PreviewRow = {
     accountNumber: '0001234567',
   },
   display: {},
+  payItems: [],
   issues: [],
   changes: [],
   edited: [],
@@ -634,6 +637,228 @@ describe('employee import wizard', () => {
     );
   });
 
+  describe('monthly pay items (ADR 0038)', () => {
+    const housing = {
+      kind: 'allowance',
+      code: 'HOUSING_ALLOWANCE',
+      name: 'Housing Allowance',
+    } as const;
+    const withHousing = (
+      rows: PreviewRow[],
+      counts: Partial<Draft['preview']['counts']> = {},
+    ) => {
+      const base = draft();
+      return draft(
+        {
+          columns: [
+            ...base.preview.columns,
+            {
+              index: 4,
+              letter: 'E',
+              header: 'Housing Allowance',
+              field: null,
+              note: 'allowance',
+              payItem: housing,
+              samples: ['1,500.00'],
+            },
+          ],
+          rows,
+          counts: { ...base.preview.counts, ...counts },
+        },
+        {
+          mapping: ['employeeNumber', 'fullName', 'salary', null, null],
+          payItems: [null, null, null, null, housing],
+          firstPayrollMonth: '2026-12',
+        },
+      );
+    };
+    const paid: PreviewRow = {
+      ...ready,
+      payItems: [
+        { column: 4, ...housing, amount: '1500.00', display: 'K 1,500.00' },
+      ],
+    };
+
+    it('lets each column become a monthly allowance or deduction with a code and name', async () => {
+      const calls = stubApi({ created: withHousing([paid]) });
+      renderWizard();
+      await uploadFile();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      const housingField = await screen.findByLabelText(
+        'Field for column E (Housing Allowance)',
+      );
+      expect(housingField).toHaveValue('payItem:allowance');
+      expect(screen.getByDisplayValue('Housing Allowance')).toBeInTheDocument();
+      fireEvent.change(screen.getByDisplayValue('HOUSING_ALLOWANCE'), {
+        target: { value: 'housing' },
+      });
+      expect(screen.getByDisplayValue('HOUSING')).toBeInTheDocument();
+
+      // Gross pay can be turned into a deduction, then back again.
+      const gross = screen.getByLabelText('Field for column D (Gross Pay)');
+      fireEvent.change(gross, { target: { value: 'payItem:deduction' } });
+      expect(screen.getByDisplayValue('GROSS_PAY')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Gross Pay')).toBeInTheDocument();
+      fireEvent.change(gross, { target: { value: '' } });
+      expect(screen.queryByDisplayValue('GROSS_PAY')).toBeNull();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save and continue' }),
+      );
+      await screen.findByRole('heading', {
+        name: 'When is your first payroll in ZamPayroll?',
+      });
+      expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({
+        mapping: ['employeeNumber', 'fullName', 'salary', null, null],
+        payItems: [
+          null,
+          null,
+          null,
+          null,
+          { kind: 'allowance', code: 'HOUSING', name: 'Housing Allowance' },
+        ],
+      });
+    });
+
+    it('shows each person’s pay items, names pay item problems and sends amount fixes', async () => {
+      const wrong: PreviewRow = {
+        ...broken,
+        payItems: [],
+        issues: [
+          {
+            column: 4,
+            severity: 'error',
+            message: "Amounts can't be negative here.",
+          },
+        ],
+      };
+      const review = withHousing([paid, wrong], { needsFixing: 1 });
+      const calls = stubApi({
+        created: review,
+        patch: [review, review, review],
+      });
+      await reachReview();
+      const card = screen.getByRole('article', { name: /^Row 5:/ });
+      expect(card).toHaveTextContent(
+        "Housing Allowance: Amounts can't be negative here.",
+      );
+      fireEvent.click(screen.getByRole('tab', { name: /Ready/ }));
+      const first = screen.getByRole('article', { name: /^Row 4:/ });
+      expect(first).toHaveTextContent('Housing AllowanceK 1,500.00');
+      fireEvent.click(within(first).getByRole('button', { name: 'Edit' }));
+      fireEvent.change(within(first).getByLabelText('Housing Allowance'), {
+        target: { value: '1600.00' },
+      });
+      fireEvent.click(
+        within(first).getByRole('button', { name: 'Save fixes' }),
+      );
+      await waitFor(() =>
+        expect(calls.at(-1)!.body).toMatchObject({
+          fixes: [{ row: 4, field: 'payItem:4', value: '1600.00' }],
+        }),
+      );
+    });
+
+    it('sums up pay items before importing and says tax treatment comes next', async () => {
+      const clean = withHousing([paid], {
+        rows: 1,
+        create: 1,
+        skip: 0,
+        needsFixing: 0,
+      });
+      stubApi({ created: clean, patch: [clean, clean] });
+      await reachReview();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue to import' }),
+      );
+      expect(
+        screen.getByText(
+          /Monthly pay items from the same date: Housing Allowance for 1 person\./,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Next: how each allowance is taxed'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('keeps the layout only when asked, and never offers it for a plain staff list', async () => {
+    const staffOnly = draft(
+      {
+        columns: draft().preview.columns.slice(0, 3),
+        rows: [ready],
+        counts: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          needsFixing: 0,
+          warnings: 0,
+          changes: 1,
+        },
+      },
+      {
+        mapping: ['employeeNumber', 'fullName', 'salary'],
+        firstPayrollMonth: '2026-12',
+      },
+    );
+    const calls = stubApi({
+      created: staffOnly,
+      patch: [staffOnly, staffOnly],
+    });
+    await reachReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to import' }));
+    expect(
+      screen.queryByLabelText("Use this sheet's layout for payroll downloads"),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText('I reviewed these employees and salary amounts.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 employees' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.endsWith('/commit'))?.body).toEqual({
+        expectedRevision: 1,
+        previewDigest: 'a'.repeat(64),
+        confirmed: true,
+      }),
+    );
+    cleanup();
+
+    // A payroll sheet offers it, ticked; unticking sends nothing.
+    const payroll = draft(
+      {
+        rows: [ready],
+        counts: {
+          rows: 1,
+          create: 1,
+          update: 0,
+          skip: 0,
+          needsFixing: 0,
+          warnings: 0,
+          changes: 1,
+        },
+      },
+      { firstPayrollMonth: '2026-12' },
+    );
+    const again = stubApi({ created: payroll, patch: [payroll, payroll] });
+    await reachReview();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to import' }));
+    fireEvent.click(
+      screen.getByLabelText("Use this sheet's layout for payroll downloads"),
+    );
+    fireEvent.click(
+      screen.getByLabelText('I reviewed these employees and salary amounts.'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 employees' }));
+    await waitFor(() =>
+      expect(again.find((c) => c.url.endsWith('/commit'))?.body).toEqual({
+        expectedRevision: 1,
+        previewDigest: 'a'.repeat(64),
+        confirmed: true,
+      }),
+    );
+  });
+
   it('commits with the reviewed digest, then offers the report and undo', async () => {
     const clean = draft(
       {
@@ -674,6 +899,11 @@ describe('employee import wizard', () => {
     fireEvent.click(
       screen.getByLabelText('I reviewed these employees and salary amounts.'),
     );
+    // The sheet has a gross pay column, so keeping its layout is offered
+    // and ticked (ADR 0038).
+    expect(
+      screen.getByLabelText("Use this sheet's layout for payroll downloads"),
+    ).toBeChecked();
     fireEvent.click(importButton);
     expect(
       await screen.findByText('Imported: 1 added, 0 updated, 2 skipped.'),
@@ -682,6 +912,7 @@ describe('employee import wizard', () => {
       expectedRevision: 1,
       previewDigest: 'a'.repeat(64),
       confirmed: true,
+      saveLayout: true,
     });
     expect(
       screen.getByRole('button', { name: 'Undo import' }),

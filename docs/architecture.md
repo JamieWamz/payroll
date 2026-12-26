@@ -372,7 +372,9 @@ from Team. Membership rows are readable company-wide only with
 
 Opening an employee's NRC, TPIN, NAPSA, NHIMA or bank details appends
 `employee.sensitive-viewed` with the field groups shown, and every payroll
-document or bank-instruction download appends `payroll.document-downloaded`.
+document or bank-instruction download appends `payroll.document-downloaded`. Keeping
+an imported sheet's payroll layout appends `payroll.layout-saved`, and
+stopping it `payroll.layout-stopped` (ADR 0038).
 
 ## Internal modular-monolith direction — Future
 
