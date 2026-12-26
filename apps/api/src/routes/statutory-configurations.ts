@@ -228,23 +228,40 @@ export const statutoryConfigurationRoutes: FastifyPluginAsync<
           permission: 'statutory.view',
           request,
         },
-        async (transaction) => {
+        async (transaction, principal) => {
           const configuration = await findConfiguration(
             transaction,
             configurationId,
           );
           if (configuration === undefined) return undefined;
+          const verifiedBy = configuration.verifiedByMembershipId;
           return {
             configuration,
             sources: await findSources(transaction, configurationId),
+            verifier: {
+              verifiedByYou: verifiedBy === principal.membershipId,
+              // Names of other people are for those who can see the team.
+              verifiedByName:
+                verifiedBy !== null &&
+                principal.permissionIdentifiers.some(
+                  (permission) => permission === 'users.manage',
+                )
+                  ? await findMemberName(transaction, verifiedBy)
+                  : null,
+            },
           };
         },
       );
       if (result === undefined) {
         throw new ApiError(404, 'Statutory configuration was not found');
       }
+      const summary = serializeConfigurationSummary(result.configuration);
       await reply.header('cache-control', 'no-store').send({
-        ...serializeConfigurationSummary(result.configuration),
+        ...summary,
+        verification: summary.verification && {
+          ...summary.verification,
+          ...result.verifier,
+        },
         parameters: result.configuration.parameters,
         sources: result.sources.map(serializeSource),
       });
@@ -490,6 +507,17 @@ async function findConfiguration(
       [configurationId],
     )
   ).rows[0];
+}
+
+async function findMemberName(
+  transaction: TenantTransaction,
+  membershipId: string,
+): Promise<string | null> {
+  const result = await transaction.query<{ displayName: string }>(
+    `SELECT display_name AS "displayName" FROM app.list_company_team() WHERE id = $1`,
+    [membershipId],
+  );
+  return result.rows[0]?.displayName ?? null;
 }
 
 async function requireConfiguration(

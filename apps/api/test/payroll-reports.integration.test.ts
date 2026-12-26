@@ -375,7 +375,12 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
         ).toBe(cents(rows[4]![column]!));
       expect(rows[5]).toEqual([]);
       expect(rows[6]![0]).toBe('Note');
-      expect(rows[6]![1]).toContain('S10');
+      // Plain words for the customer, never our internal question numbers.
+      expect(rows[6]![1]).toContain('skills development levy');
+      expect(rows[6]![1]).toContain(
+        'not yet been confirmed with an accountant',
+      );
+      expect(rows[6]![1]).not.toMatch(/open question|\bS\d+\b/);
       expect(rows).toHaveLength(7);
     });
 
@@ -389,7 +394,10 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
       expect(text).toContain('EMPLOYER COST · REP-JAN');
       expect(text).toContain(view.totals['employerCost']!.amount);
       expect(text).toContain('R-003');
-      expect(text).toContain('S10');
+      const words = text.replace(/\s+/g, ' ');
+      expect(words).toContain('skills development levy');
+      expect(words).toContain('confirmed with an accountant');
+      expect(words).not.toMatch(/open question|\bS10\b/);
     });
 
     it('is refused for unfinalized runs and other formats, and audited', async () => {

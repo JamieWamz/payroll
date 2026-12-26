@@ -481,7 +481,10 @@ export const authenticationRoutes: FastifyPluginAsync<
         parseSecurityTokenDigest(authenticated.session.csrfTokenDigest),
       )
     ) {
-      clearAuthenticationCookies(reply, options.environment);
+      // Clear only what this request sent. With nothing sent, an answer that
+      // arrives after someone signs in (another tab, say) would sign them out.
+      if (token !== undefined || csrfToken !== undefined)
+        clearAuthenticationCookies(reply, options.environment);
       throw new ApiError(401, 'Authentication is required');
     }
 

@@ -210,6 +210,21 @@ describe.runIf(
       url: '/api/auth/session',
     });
     expect(expiredSession.statusCode).toBe(401);
+    // The ended session's cookies are cleared.
+    expect(expiredSession.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^zampayroll_session=;/),
+        expect.stringMatching(/^zampayroll_csrf=;/),
+      ]),
+    );
+    // With no cookies sent, none are cleared: a late answer to a signed-out
+    // tab must not sign out someone who has just signed in.
+    const signedOut = await requireApp().inject({
+      method: 'GET',
+      url: '/api/auth/session',
+    });
+    expect(signedOut.statusCode).toBe(401);
+    expect(signedOut.headers['set-cookie']).toBeUndefined();
 
     const wrongPassword = await requireApp().inject({
       method: 'POST',
