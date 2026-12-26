@@ -1,0 +1,11 @@
+[Unit]
+Description=ZamPayroll backup-full (scripts/ops/oci/backup.sh)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=ZAMPAYROLL_ENV_FILE=/etc/zampayroll/production.env
+Environment=ZAMPAYROLL_ROOT=/opt/zampayroll
+ExecStart=/opt/zampayroll/scripts/ops/oci/backup.sh full

@@ -2,7 +2,7 @@ name: zampayroll
 
 # Bounded container logs: Docker's json-file driver keeps everything otherwise.
 # 5 x 10 MB per container; ship logs elsewhere for longer retention (see
-# docs/runbook.md and docs/data-protection.md).
+# docs/operations-runbook.md and docs/data-protection.md).
 x-logging: &logging
   driver: json-file
   options:

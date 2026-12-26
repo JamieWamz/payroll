@@ -242,15 +242,17 @@ describe('web Nginx /api/ location', () => {
     expect(site).toContain('proxy_set_header X-Forwarded-For $remote_addr;');
     expect(site).not.toContain('$proxy_add_x_forwarded_for');
     // The public proxy must overwrite X-Real-IP for real_ip to be trusted.
-    expect(read('../../../deploy/nginx/zampayroll.conf.example')).toContain(
-      'proxy_set_header X-Real-IP $remote_addr;',
-    );
+    const host = read('../../../deploy/oci/nginx/zampayroll.conf');
+    expect(host).toContain('proxy_set_header X-Real-IP $remote_addr;');
+    // The host proxy is the first hop: it overwrites, never appends.
+    expect(host).toContain('proxy_set_header X-Forwarded-For $remote_addr;');
+    expect(host).not.toContain('$proxy_add_x_forwarded_for');
   });
 
   it('lets the largest upload the API accepts through', () => {
     for (const path of [
       '../../web/docker/nginx.conf',
-      '../../../deploy/nginx/zampayroll.conf.example',
+      '../../../deploy/oci/nginx/zampayroll.conf',
     ]) {
       const conf = readFileSync(new URL(path, import.meta.url), 'utf8');
       const megabytes = Number(/client_max_body_size (\d+)m;/.exec(conf)?.[1]);

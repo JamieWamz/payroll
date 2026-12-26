@@ -69,7 +69,7 @@ const environmentSchema = z
     ),
     /**
      * Retired keys, comma-separated, same format: still used to decrypt values
-     * written before a rotation, never to encrypt (docs/runbook.md).
+     * written before a rotation, never to encrypt (docs/operations-runbook.md).
      */
     DATA_ENCRYPTION_PREVIOUS_KEYS: z.preprocess(
       blankToUndefined,
@@ -109,6 +109,41 @@ const environmentSchema = z
     MAIL_OUTBOX_DIR: z.string().trim().min(1).max(500).default('.mail-outbox'),
     /** Two-step sign-in for Owners, Administrators and enrolled users. */
     MFA_ENFORCEMENT: z.enum(['required', 'off']).optional(),
+    /**
+     * Where email sending and the daily retention job run (ADR 0035):
+     * inside the API process, or in the separate worker (`dist/worker.js`).
+     */
+    BACKGROUND_JOBS: z.enum(['in-process', 'worker']).default('in-process'),
+    /**
+     * ADR 0031 amendment: retention only reports what it would remove unless
+     * this is set to "apply" deliberately.
+     */
+    RETENTION_MODE: z.enum(['dry-run', 'apply']).default('dry-run'),
+    /**
+     * Whether anyone may create a workspace from the sign-in page, or only
+     * someone holding an operator's workspace invitation (controlled launch).
+     */
+    SELF_SIGNUP: z.enum(['open', 'invitation-only']).default('open'),
+    /** Per-session budget for PDFs, files, exports and calculation. */
+    EXPENSIVE_REQUESTS_PER_MINUTE: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .max(600)
+      .default(30),
+    /** Shown on the sign-in page, About and the footer when set. */
+    SUPPORT_EMAIL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.email().optional(),
+    ),
+    SUPPORT_PHONE: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .trim()
+        .regex(/^[+0-9 ()-]{6,30}$/)
+        .optional(),
+    ),
     EMAIL_OUTBOX_POLL_MS: z.coerce
       .number()
       .int()

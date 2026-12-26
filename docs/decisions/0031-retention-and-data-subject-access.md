@@ -46,3 +46,11 @@ runtime delete, which ADR 0015 limited to the import undo.
   docs/data-protection.md.
 - Registration with the Data Protection Commissioner and the cross-border
   position for the hosting region (P6) remain the owner's to settle.
+
+## Amendment (13 December 2026): dry run by default
+
+Retention now only reports what it would remove unless `RETENTION_MODE=apply`
+is set (ADR 0035). `app.preview_retention()` counts with the same conditions
+as `app.apply_retention()` and changes nothing; the job logs
+`retention_dry_run`. Turning on `apply` in production waits for the owner's
+approval of the retention periods (P5, P9).

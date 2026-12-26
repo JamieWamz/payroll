@@ -1,0 +1,10 @@
+[Unit]
+Description=Run ZamPayroll backup-full on schedule
+
+[Timer]
+OnCalendar=Sun *-*-* 01:00:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

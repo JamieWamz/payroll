@@ -111,6 +111,10 @@ describe.runIf(url && migrationUrl)('payroll reports and payment files', () => {
     const environment = loadEnvironment({
       DATABASE_URL: url,
       NODE_ENV: 'test',
+      // This suite downloads every report kind and format in a few seconds
+      // from one session; the per-session limit has its own tests
+      // (expensive-request-limit.test.ts).
+      EXPENSIVE_REQUESTS_PER_MINUTE: '600',
     });
     app = await buildApp({
       environment,

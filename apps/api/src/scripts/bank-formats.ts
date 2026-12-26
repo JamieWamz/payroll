@@ -1,5 +1,5 @@
 // Operator commands for the global Bank Format Library (ADR 0036). Run with
-// the deployment operator connection; see docs/runbook.md section 10.
+// the deployment operator connection; see docs/operations-runbook.md section 10.
 import { parseArgs } from 'node:util';
 import { Pool } from 'pg';
 
@@ -99,7 +99,7 @@ async function main() {
         break;
       default:
         throw new Error(
-          'Use submissions, show, approve, reject, bank-tested, deprecate or formats. See docs/runbook.md section 10.',
+          'Use submissions, show, approve, reject, bank-tested, deprecate or formats. See docs/operations-runbook.md section 10.',
         );
     }
   } finally {

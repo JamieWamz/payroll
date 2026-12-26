@@ -10,7 +10,7 @@
 # with pg_restore --list and a full read into /dev/null, and its SHA-256 is
 # printed. No password, URL or .env value is printed. For Neon staging and
 # production use the same pg_dump options with a connection service and
-# password file (docs/runbook.md).
+# password file (docs/operations-runbook.md).
 set -Eeuo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -43,7 +43,7 @@ ops_compose exec -T postgres sh -c \
 # objects, and pg_restore must read the whole archive (every data block,
 # decompressed) into /dev/null, which fails on a truncated or corrupt dump.
 # This proves the archive is readable, not that it restores cleanly into a
-# database; that is what the restore drill (docs/runbook.md) is for.
+# database; that is what the restore drill (docs/operations-runbook.md) is for.
 entries="$(ops_compose exec -T postgres pg_restore --list <"$partial" | grep -cv '^;' || true)"
 if [[ "$entries" -lt 1 ]]; then
   echo "Backup check failed: the archive lists no objects." >&2

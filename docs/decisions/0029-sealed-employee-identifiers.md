@@ -51,7 +51,7 @@ TPIN.
 - **The key is now needed to read payroll identifiers.** Losing
   `DATA_ENCRYPTION_KEY` loses every sealed NRC, TPIN and account number.
   Store it in the secrets manager with its own backup, separate from database
-  backups (docs/runbook.md section 3).
+  backups (docs/operations-runbook.md section 3).
 - Without a configured key, development and tests use a per-process key:
   sealed values written by one process cannot be read by the next. Set
   `DATA_ENCRYPTION_KEY` in `.env` for a persistent local database.
