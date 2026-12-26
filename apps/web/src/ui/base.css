@@ -128,9 +128,10 @@ button.text-button:hover {
   background: var(--accent-subtle);
   color: var(--accent);
 }
+/* White on dark red; near-black on the pale red of the dark theme. */
 button.danger {
   background: var(--danger-text);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 
 /* Form controls: 16px text so phones don't zoom on focus */

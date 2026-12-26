@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatutoryRules } from './Settings';
@@ -62,10 +63,12 @@ const verified = {
   verification: {
     verifiedAt: '2026-01-06T08:00:00.000Z',
     verifiedByMembershipId: 'm1',
+    verifiedByYou: false,
+    verifiedByName: 'Mutale Reviewer',
   },
 };
 
-function stubApi() {
+function stubApi(rule: object = verified) {
   const calls: { method: string; url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -96,7 +99,9 @@ function stubApi() {
         });
       if (url.includes('/statutory-configurations?'))
         return json({ items: [verified] });
-      if (url.endsWith('/statutory-configurations/r1')) return json(verified);
+      if (url.endsWith('/statutory-configurations/r1')) return json(rule);
+      if (url.endsWith('/statutory-configurations/r1/retire'))
+        return json({ ...verified, status: 'retired', rowVersion: 3 });
       if (method === 'POST' && url.endsWith('/statutory-configurations'))
         return json({ id: 'r2' }, 201);
       return json({ message: 'unexpected' }, 500);
@@ -192,5 +197,120 @@ describe('statutory rules for pay items (ADR 0038, 0039)', () => {
     expect(screen.getByDisplayValue('BASE_SALARY')).toBeInTheDocument();
     expect(await screen.findByText('HOUSING_ALLOWANCE')).toBeInTheDocument();
     expect(screen.getByLabelText('NAPSA employee rate (%)')).toHaveValue('5');
+  });
+});
+
+const cells = (table: string) =>
+  within(screen.getByRole('table', { name: table }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      [...row.querySelectorAll('th, td')].map((cell) => cell.textContent),
+    );
+
+it('shows the published rates from the API with their sources', async () => {
+  stubApi();
+  render(<StatutoryRules base="/companies/c1" csrf="token" />);
+  await screen.findByRole('table', { name: '2026 rates by authority' });
+  expect(cells('2026 rates by authority')).toEqual([
+    [
+      'ZRA (PAYE)',
+      '0% and 10%',
+      'Nothing',
+      'Taxable pay, in bands ending at K 1,000.00 a month',
+    ],
+    [
+      'NAPSA',
+      '5%, at most K 1,000.00 a month',
+      '5%, at most K 1,000.00 a month',
+      'Gross earnings',
+    ],
+    [
+      'NHIMA',
+      '5%, at most K 1,000.00 a month',
+      '5%, at most K 1,000.00 a month',
+      'Basic salary',
+    ],
+  ]);
+  expect(
+    screen.getByRole('link', { name: 'NAPSA test evidence' }),
+  ).toHaveAttribute('href', 'https://www.napsa.example/');
+  expect(document.body).not.toHaveTextContent('Fictional notes.');
+});
+
+describe('reviewing one version', () => {
+  const open = async () => {
+    render(<StatutoryRules base="/companies/c1" csrf="token" />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review evidence' }),
+    );
+    await screen.findByRole('heading', { name: 'Review TEST-2026' });
+  };
+  it('lays out the rates, limits and treatments, and names the reviewer', async () => {
+    stubApi();
+    await open();
+    expect(cells('PAYE bands for one month')).toEqual([
+      ['Up to K 1,000.00', '0%'],
+      ['Above K 1,000.00', '10%'],
+    ]);
+    expect(cells('NAPSA and NHIMA rates')).toEqual([
+      [
+        'NAPSA',
+        '5%, at most K 1,000.00 a month',
+        '5%, at most K 1,000.00 a month',
+      ],
+      [
+        'NHIMA',
+        '5%, at most K 1,000.00 a month',
+        '5%, at most K 1,000.00 a month',
+      ],
+    ]);
+    expect(cells('Treatment of each earning')).toEqual([
+      ['Basic salary (BASE_SALARY)', 'Taxable', 'Included', 'Included'],
+    ]);
+    expect(
+      screen.getByText('Verified on 6 Jan 2026 by Mutale Reviewer.'),
+    ).toBeVisible();
+    // No stored JSON, timestamps or record numbers.
+    expect(document.body).not.toHaveTextContent('schemaVersion');
+    expect(document.body).not.toHaveTextContent('2026-01-06T');
+    expect(document.body).not.toHaveTextContent('m1');
+  });
+
+  it('shows rules it can’t lay out exactly as stored', async () => {
+    stubApi({
+      ...verified,
+      parameters: { ...verified.parameters, extraLevy: { ratePercent: '2' } },
+      verification: {
+        ...verified.verification,
+        verifiedByYou: true,
+        verifiedByName: null,
+      },
+    });
+    await open();
+    expect(screen.getByText(/"extraLevy"/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('table', { name: 'PAYE bands for one month' }),
+    ).toBeNull();
+    expect(
+      screen.getByText('Verified on 6 Jan 2026 by you.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before retiring a version', async () => {
+    const calls = stubApi();
+    await open();
+    const posts = () => calls.filter((c) => c.method === 'POST');
+    fireEvent.click(screen.getByRole('button', { name: 'Retire version' }));
+    expect(screen.getByText(/can’t be made active again/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it active' }));
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Retire version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retire TEST-2026' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      url: expect.stringContaining('/statutory-configurations/r1/retire'),
+      body: { expectedRowVersion: 2 },
+    });
   });
 });

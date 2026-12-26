@@ -118,6 +118,7 @@ function ReportDetail({
       <section className="card">
         <h2>Documents for {monthName(data.startsOn)}</h2>
         <DataTable
+          caption="Reports to download"
           columns={['Report', 'Purpose', 'Download']}
           rows={[
             [
@@ -247,6 +248,7 @@ function ReportDetail({
       <section className="card">
         <h2>Payroll register preview</h2>
         <DataTable
+          caption="Pay and deductions by employee"
           columns={['Employee', 'Gross', 'PAYE', 'NAPSA', 'NHIMA', 'Net pay']}
           rows={data.employees.map((e) => [
             e.identity?.name,
@@ -338,6 +340,7 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
     <>
       <Section title="Statutory filing register">
         <DataTable
+          caption="Filing status by authority"
           columns={['Authority', 'Readiness', 'Filing status', '']}
           rows={['zra', 'napsa', 'nhima'].map((a) => {
             const event = data.items.find((e) => e.authority === a);
@@ -443,6 +446,7 @@ function FilingDetail({ base, csrf, runId }: CompanyProps & { runId: string }) {
       </EntryForm>
       <Section title="Filing history" variant="plain">
         <DataTable
+          caption="Filing events"
           columns={[
             'Recorded',
             'Authority',

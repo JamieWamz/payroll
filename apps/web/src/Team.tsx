@@ -67,6 +67,8 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
   const grantable = (role: string) =>
     canGrantAdmins || !ownerGrantedRoles.includes(role);
   const [inviting, setInviting] = useState(false);
+  /** The member whose role is being changed; nothing saves until submit. */
+  const [changing, setChanging] = useState<TeamData['members'][number]>();
   const [link, setLink] = useState('');
   const { data, error } = useRemote<TeamData>(`${base}/team`, revision);
   const offered = staffRoles.filter(grantable);
@@ -120,19 +122,31 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
               </select>
             )}
           </Field>
-          <dl className="role-descriptions">
-            {offered.map((role) => (
-              <div key={role}>
-                <dt>{roleLabels[role]}</dt>
-                <dd>
-                  {roleDescriptions[role]}
-                  {twoStepRoles.includes(role) &&
-                    ' Needs an authenticator app to sign in.'}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <RoleDescriptions roles={offered} />
         </Form>
+      </Drawer>
+      <Drawer
+        title={
+          changing ? `Change ${changing.displayName}’s role` : 'Change role'
+        }
+        open={changing !== undefined}
+        onClose={() => setChanging(undefined)}
+      >
+        {changing && (
+          <ChangeRole
+            member={changing}
+            options={[...staffRoles, 'owner'].filter(grantable)}
+            onSave={async (role) => {
+              await request(`${base}/team/members/${changing.id}/role`, {
+                csrf,
+                method: 'PUT',
+                body: { expectedVersion: changing.version, role },
+              });
+              setRevision((v) => v + 1);
+              setChanging(undefined);
+            }}
+          />
+        )}
       </Drawer>
       {link && (
         <Section
@@ -191,18 +205,16 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
                     !m.roles.every(grantable) ? (
                       m.roles.map((r) => roleLabels[r] ?? r).join(', ')
                     ) : (
-                      <RolePicker
-                        member={m}
-                        options={[...staffRoles, 'owner'].filter(grantable)}
-                        onChange={async (role) => {
-                          await request(`${base}/team/members/${m.id}/role`, {
-                            csrf,
-                            method: 'PUT',
-                            body: { expectedVersion: m.version, role },
-                          });
-                          setRevision((v) => v + 1);
-                        }}
-                      />
+                      <span className="role-cell">
+                        {roleLabels[m.roles[0]!] ?? m.roles[0]}
+                        <Button
+                          variant="ghost"
+                          aria-label={`Change role for ${m.displayName}`}
+                          onClick={() => setChanging(m)}
+                        >
+                          Change role
+                        </Button>
+                      </span>
                     ),
                 },
                 {
@@ -340,51 +352,59 @@ export function Team({ base, csrf, permissions = [] }: CompanyProps) {
   );
 }
 
-function RolePicker({
+/** What each role can do, under a role choice. */
+function RoleDescriptions({ roles }: { roles: readonly string[] }) {
+  return (
+    <dl className="role-descriptions">
+      {roles.map((role) => (
+        <div key={role}>
+          <dt>{roleLabels[role] ?? role}</dt>
+          <dd>
+            {roleDescriptions[role]}
+            {twoStepRoles.includes(role) &&
+              ' Needs an authenticator app to sign in.'}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Choose a new role, read what it allows, then save it. */
+function ChangeRole({
   member,
   options,
-  onChange,
+  onSave,
 }: {
   member: TeamData['members'][number];
   options: readonly string[];
-  onChange: (role: string) => Promise<void>;
+  onSave: (role: string) => Promise<void>;
 }) {
   const current = member.roles[0] ?? '';
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const others = options.filter((role) => role !== current);
   return (
-    <span className="action-control">
-      <label className="visually-hidden" htmlFor={`role-${member.id}`}>
-        Role for {member.displayName}
-      </label>
-      <select
-        id={`role-${member.id}`}
-        className="inline-select"
-        value={current}
-        disabled={busy}
-        onChange={(event) => {
-          const role = event.currentTarget.value;
-          setBusy(true);
-          setError('');
-          void onChange(role)
-            .catch((e: unknown) =>
-              setError(e instanceof Error ? e.message : 'Role not changed.'),
-            )
-            .finally(() => setBusy(false));
-        }}
+    <Form
+      submitLabel="Change role"
+      block
+      action={(values) => onSave(values['role'] ?? '')}
+    >
+      <Field
+        label="New role"
+        hint={`${member.displayName}’s role is ${roleLabels[current] ?? current}. Nothing changes until you press Change role.`}
       >
-        {[current, ...options.filter((o) => o !== current)].map((role) => (
-          <option key={role} value={role}>
-            {roleLabels[role] ?? role}
-          </option>
-        ))}
-      </select>
-      {error && (
-        <span role="alert" className="action-error">
-          {error}
-        </span>
-      )}
-    </span>
+        {(control) => (
+          <select {...control} name="role" required defaultValue="">
+            <option value="">Select…</option>
+            {others.map((role) => (
+              <option key={role} value={role}>
+                {roleLabels[role] ?? role}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <RoleDescriptions roles={others} />
+    </Form>
   );
 }
 

@@ -491,14 +491,25 @@ button {
   border-top: 1px solid var(--border);
   padding-top: 20px;
 }
-.advanced-section summary,
-.rule-parameters summary {
+.advanced-section summary {
   cursor: pointer;
   font-weight: 600;
   margin-bottom: 20px;
 }
 .rule-parameters {
   margin: 22px 0;
+}
+.rule-parameters h3 {
+  margin-top: 24px;
+}
+.rule-retire {
+  margin: 16px 0;
+}
+.rule-copy {
+  margin-top: 16px;
+}
+.rule-copy .muted {
+  margin-top: 8px;
 }
 .rule-parameters pre {
   max-height: 360px;
