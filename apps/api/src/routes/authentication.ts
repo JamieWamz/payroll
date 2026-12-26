@@ -93,11 +93,11 @@ export const selfSignupClosedMessage =
   'New workspaces are set up by invitation. Ask us for one, then use the link in the email.';
 
 /**
- * The same words whether the email already has an account or not, so the
- * answer does not confirm who uses ZamPayroll (audit finding S1).
+ * The same words whether the email has an account or only the company code is
+ * taken, so the answer does not confirm who uses ZamPayroll (audit finding S1).
  */
 export const registrationRefusedMessage =
-  'We couldn’t create this workspace with these details. If you already use ZamPayroll, sign in or reset your password.';
+  'We couldn’t create this workspace with these details. If you already use ZamPayroll, sign in or reset your password. Otherwise, try a different company code.';
 
 export const authenticationRoutes: FastifyPluginAsync<
   AuthenticationRoutesOptions
@@ -197,7 +197,7 @@ export const authenticationRoutes: FastifyPluginAsync<
             });
         } catch (error) {
           if (isPostgresError(error, '23505'))
-            throw new ApiError(409, 'Account or company already exists');
+            throw new ApiError(409, registrationRefusedMessage);
           throw error;
         }
       }

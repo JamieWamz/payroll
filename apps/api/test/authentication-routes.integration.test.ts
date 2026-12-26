@@ -130,6 +130,33 @@ describe.runIf(
     expect(again.body).not.toMatch(/already exists|already has an account/i);
   });
 
+  it('gives the same answer for a taken company code, with or without an account', async () => {
+    const answers = [];
+    for (const [email, remoteAddress] of [
+      [selfServiceEmail, '192.0.2.24'],
+      [`new-${selfServiceEmail}`, '192.0.2.25'],
+    ] as const) {
+      const response = await requireApp().inject({
+        method: 'POST',
+        payload: {
+          companyCode: selfServiceCompanyCode,
+          companyName: 'Self Service Route Company',
+          displayName: 'Someone Else',
+          email,
+          password: 'Kafue7#Rv',
+        },
+        remoteAddress,
+        url: '/api/auth/register',
+      });
+      answers.push({
+        message: response.json<{ message: string }>().message,
+        status: response.statusCode,
+      });
+    }
+    const refused = { message: registrationRefusedMessage, status: 409 };
+    expect(answers).toEqual([refused, refused]);
+  });
+
   it('closes sign-up without an invitation when SELF_SIGNUP is invitation-only', async () => {
     const environment = loadEnvironment({
       DATABASE_URL: testDatabaseUrl,
